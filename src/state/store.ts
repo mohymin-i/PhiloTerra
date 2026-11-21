@@ -1,0 +1,59 @@
+import { create } from 'zustand'
+import { nowYear, type TimeMode } from '../time/time'
+import { readUrlState } from './url'
+
+export interface Place {
+  lat: number
+  lon: number
+  /** Display name, filled in by reverse geocoding or search. */
+  name?: string
+}
+
+export interface MapView {
+  lat: number
+  lon: number
+  zoom: number
+}
+
+export interface AppState {
+  view: MapView
+  place: Place | null
+  /** Decimal astronomical year; see src/time/time.ts. */
+  year: number
+  timeMode: TimeMode
+  activeLayers: string[]
+  /** A one-off request for the map to fly somewhere (e.g. from search). */
+  flyRequest: (MapView & { id: number }) | null
+
+  setView(view: MapView): void
+  setPlace(place: Place | null): void
+  setYear(year: number): void
+  setTimeMode(mode: TimeMode): void
+  toggleLayer(id: string): void
+  flyTo(view: MapView): void
+}
+
+export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
+
+const initial = readUrlState(window.location.hash)
+
+export const useAppStore = create<AppState>()((set) => ({
+  view: initial.view ?? DEFAULT_VIEW,
+  place: initial.place ?? null,
+  year: initial.year ?? nowYear(),
+  timeMode: initial.timeMode ?? 'historical',
+  activeLayers: initial.activeLayers ?? [],
+  flyRequest: null,
+
+  setView: (view) => set({ view }),
+  setPlace: (place) => set({ place }),
+  setYear: (year) => set({ year }),
+  setTimeMode: (timeMode) => set({ timeMode }),
+  toggleLayer: (id) =>
+    set((s) => ({
+      activeLayers: s.activeLayers.includes(id)
+        ? s.activeLayers.filter((l) => l !== id)
+        : [...s.activeLayers, id],
+    })),
+  flyTo: (view) => set((s) => ({ flyRequest: { ...view, id: (s.flyRequest?.id ?? 0) + 1 } })),
+}))

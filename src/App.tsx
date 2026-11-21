@@ -1,0 +1,26 @@
+import { useEffect } from 'react'
+import { GlobeMap } from './map/GlobeMap'
+import { SearchBox } from './components/SearchBox'
+import { LayerMenu } from './components/LayerMenu'
+import { PlacePanel } from './components/PlacePanel'
+import { TimeSlider } from './components/TimeSlider'
+import { startUrlSync } from './state/syncUrl'
+
+export default function App() {
+  useEffect(() => startUrlSync(), [])
+
+  return (
+    <div className="app">
+      <GlobeMap />
+      <div className="top-bar">
+        <h1 className="brand">PhiloTerra</h1>
+        <SearchBox />
+        <LayerMenu />
+      </div>
+      <div className="bottom-stack">
+        <PlacePanel />
+        <TimeSlider />
+      </div>
+    </div>
+  )
+}

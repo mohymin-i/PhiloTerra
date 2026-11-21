@@ -1,0 +1,49 @@
+import { useState } from 'react'
+import { LAYERS } from '../layers/registry'
+import { layerSupports, type LayerCategory } from '../layers/types'
+import { useAppStore } from '../state/store'
+
+export function LayerMenu() {
+  const [open, setOpen] = useState(false)
+  const active = useAppStore((s) => s.activeLayers)
+  const year = useAppStore((s) => s.year)
+  const toggleLayer = useAppStore((s) => s.toggleLayer)
+
+  const groups = new Map<LayerCategory, typeof LAYERS>()
+  for (const l of LAYERS) groups.set(l.category, [...(groups.get(l.category) ?? []), l])
+
+  return (
+    <div className="layer-menu panel">
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        Layers {active.length > 0 && `(${active.length})`}
+      </button>
+      {open && (
+        <div className="layer-list">
+          {[...groups].map(([category, layers]) => (
+            <fieldset key={category}>
+              <legend>{category}</legend>
+              {layers.map((l) => {
+                const available = layerSupports(l, year)
+                return (
+                  <label
+                    key={l.id}
+                    className={available ? '' : 'unavailable'}
+                    title={l.description}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={active.includes(l.id)}
+                      onChange={() => toggleLayer(l.id)}
+                    />
+                    {l.name}
+                    {!available && <span className="muted small"> (not at this time)</span>}
+                  </label>
+                )
+              })}
+            </fieldset>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
