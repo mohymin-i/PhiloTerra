@@ -15,6 +15,8 @@ import {
   tonight,
 } from '../../sky/astro'
 import { loadCatalog, starColor, starVector, type Catalog } from '../../sky/catalog'
+import { bortleAt, nightLimit } from '../../sky/skyglow'
+import { useQuery } from '../../lib/useQuery'
 import {
   eqjToHor,
   horizontal,
@@ -60,6 +62,9 @@ export function SkyView({ onClose }: { onClose: () => void }) {
   const pinch = useRef<{ dist: number; zoom: number } | null>(null)
 
   const t = astroTimeForYear(year)
+  const bortle = useQuery(`bortle:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`, () =>
+    bortleAt(place.lat, place.lon),
+  ).data
 
   useEffect(() => {
     loadCatalog().then(setCatalog, () => setFailed(true))
@@ -105,7 +110,8 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const p = { lat: place.lat, lon: place.lon }
     const sun = bodyHorizontal(Body.Sun, p, t)
-    const limit = limitingMagnitude(sun.altitude)
+    // Twilight or light pollution, whichever hides more stars.
+    const limit = Math.min(limitingMagnitude(sun.altitude), nightLimit(bortle ?? 1, year))
     const R = view.radius * view.zoom
     const found: Hit[] = []
     const queued: Label[] = []
@@ -281,7 +287,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     hits.current = found
     // `view` is derived from the listed state.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, place.lat, place.lon, year, size, rotation, zoom, offset, lines, labels])
+  }, [catalog, bortle, place.lat, place.lon, year, size, rotation, zoom, offset, lines, labels])
 
   function screenAngle(x: number, y: number) {
     return (Math.atan2(x - view.cx, view.cy - y) * 180) / Math.PI

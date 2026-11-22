@@ -13,11 +13,17 @@ import {
   visiblePlanets,
 } from '../../sky/astro'
 import type { PanelProps } from '../types'
+import { BORTLE_LABELS, artificialLightFactor, bortleAt } from '../../sky/skyglow'
+import { useQuery } from '../../lib/useQuery'
 import { SkyView } from './SkyView'
 
 export function SkyPanel({ place, year }: PanelProps) {
   const [open, setOpen] = useState(false)
   const t = astroTimeForYear(year)
+  const bortle = useQuery(`bortle:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`, () =>
+    bortleAt(place.lat, place.lon),
+  ).data
+  const lightFactor = artificialLightFactor(year)
 
   const info = useMemo(() => {
     if (!t) return null
@@ -76,6 +82,21 @@ export function SkyPanel({ place, year }: PanelProps) {
                 .map((p) => `${p.name} (${compass(p.azimuth)}, ${Math.round(p.altitude)}°)`)
                 .join(', ')}
           <span className="muted small"> · at {time(night)}</span>
+        </dd>
+        <dt>Sky darkness</dt>
+        <dd>
+          {lightFactor === 0
+            ? 'Naturally dark: before electric lighting'
+            : bortle != null && (
+                <>
+                  Bortle {bortle}, {BORTLE_LABELS[bortle - 1]}
+                  <span className="muted small">
+                    {' '}
+                    · estimated from NASA 2016 night lights
+                    {lightFactor < 1 && ', scaled back for this year'}
+                  </span>
+                </>
+              )}
         </dd>
         <dt>Next solar eclipse here</dt>
         <dd>

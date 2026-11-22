@@ -16,6 +16,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `npm run format`: Prettier (no semicolons, single quotes, width 100)
 - `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s)
 - `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
+- `node scripts/build-skyglow.ts`: rebuild `public/data/sky/skyglow.png` (light-pollution estimate from NASA Black Marble via GIBS)
 - `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 
 ## Constraints
@@ -42,6 +43,7 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 
 ## Gotchas
 
+- Check data licences before self-hosting: the World Atlas of Night Sky Brightness forbids redistribution, so light pollution is estimated from public-domain NASA Black Marble instead.
 - Open-Meteo counts long date ranges as many calls (30 years of daily data ≈ 235). Keep multi-year requests out of the per-place path, or self-host the result.
 - The Wikidata Query Service times out on "people near a big city" and on bulk scans; use QLever (`qlever.dev`) for offline dataset builds. Both return BCE years in astronomical numbering (`-0752` = 753 BCE), matching `src/time/time.ts`.
 - `vite.config.ts` excludes `maplibre-gl` from dependency pre-bundling; otherwise its web worker fails to load in dev and the map stays blank.

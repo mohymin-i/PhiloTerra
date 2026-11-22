@@ -4,6 +4,7 @@ import { dayNightLayer } from './daynight'
 import { eventsLayer } from './events'
 import { graticuleLayer } from './graticule'
 import { peopleLayer } from './people'
+import { nightLightsLayer } from './nightlights'
 import { photosLayer } from './photos'
 import { satellitesLayer } from './satellites'
 import { skyLayer } from './sky'
@@ -19,6 +20,7 @@ export const LAYERS: LayerDef[] = [
   satellitesLayer,
   auroraLayer,
   dayNightLayer,
+  nightLightsLayer,
   peopleLayer,
   eventsLayer,
   graticuleLayer,

@@ -15,7 +15,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'sky')
-const HYG = 'https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv'
+const HYG =
+  'https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv'
 const D3 = 'https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data'
 /** Naked-eye limit under a perfectly dark sky. */
 const MAG_LIMIT = 6.5
@@ -125,7 +126,9 @@ interface NameFeature {
   properties: { name: string }
 }
 
-const linesGeo = JSON.parse(await get(`${D3}/constellations.lines.json`)) as { features: LineFeature[] }
+const linesGeo = JSON.parse(await get(`${D3}/constellations.lines.json`)) as {
+  features: LineFeature[]
+}
 const namesGeo = JSON.parse(await get(`${D3}/constellations.json`)) as { features: NameFeature[] }
 const names = new Map(namesGeo.features.map((f) => [f.id, f.properties.name]))
 
@@ -144,7 +147,9 @@ const constellations = linesGeo.features.map((f) => {
     .filter((l) => l.length >= 2)
   return [f.id, names.get(f.id) ?? f.id, polylines] as const
 })
-console.log(`${constellations.length} constellations; ${unsnapped} vertices without a matching star`)
+console.log(
+  `${constellations.length} constellations; ${unsnapped} vertices without a matching star`,
+)
 
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d
 await mkdir(OUT, { recursive: true })

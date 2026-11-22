@@ -111,7 +111,10 @@ function tileKey(lat: number, lon: number): string {
 
 type Out = (string | number | null)[]
 
-async function writeTiles(dir: string, records: Map<number, { row: Out; points: [number, number][] }>) {
+async function writeTiles(
+  dir: string,
+  records: Map<number, { row: Out; points: [number, number][] }>,
+) {
   const tiles = new Map<string, Out[]>()
   for (const { row, points } of records.values()) {
     for (const k of new Set(points.map(([lat, lon]) => tileKey(lat, lon)))) {
