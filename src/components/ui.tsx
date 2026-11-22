@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { FetchError } from '../lib/fetcher'
 import type { QueryResult } from '../lib/useQuery'
 
 /** Loading / error / empty states for a panel section. */
@@ -14,7 +15,16 @@ export function QueryStatus<T>({
   children: (data: T) => ReactNode
 }) {
   if (query.loading) return <p className="muted small">Loading…</p>
-  if (query.error) return <p className="muted small">Couldn't load this right now.</p>
+  if (query.error) {
+    const limited = query.error instanceof FetchError && query.error.status === 429
+    return (
+      <p className="muted small">
+        {limited
+          ? "This free data service's daily limit has been reached. Try again later."
+          : "Couldn't load this right now."}
+      </p>
+    )
+  }
   if (query.data === undefined) return null
   if (isEmpty?.(query.data)) return <p className="muted small">{empty}</p>
   return <>{children(query.data)}</>

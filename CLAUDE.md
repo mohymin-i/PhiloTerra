@@ -14,6 +14,8 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `npm run lint`: oxlint
 - `npm test`: Vitest (single file: `npx vitest run src/time/time.test.ts`)
 - `npm run format`: Prettier (no semicolons, single quotes, width 100)
+- `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s)
+- `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 
 ## Constraints
 
@@ -28,12 +30,17 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - `src/time/time.ts`: **every moment is one number**, a decimal astronomical year (0 = 1 BCE). Covers Ma through the future. Includes formatting/parsing and the two slider scales (`historical`, log-scale `geologic`).
 - `src/state/store.ts`: zustand store (`view`, `place`, `year`, `timeMode`, `activeLayers`, `flyRequest`). `src/state/url.ts` + `syncUrl.ts` mirror it into the URL hash so views are shareable.
 - `src/lib/fetcher.ts`: **all network access goes through `fetchJson`**: memory + IndexedDB cache with TTL, in-flight de-duplication, per-host rate limits (`DEFAULT_HOST_INTERVALS`), and Wikimedia's `Api-User-Agent` header.
-- `src/lib/geocode.ts`: Photon search/reverse geocoding.
+- `src/lib/geocode.ts`: Photon search/reverse geocoding. `src/lib/wiki.ts`: Wikipedia geosearch + Commons photos. `src/lib/openMeteo.ts`: forecast, recorded weather since 1940, projections, marine.
+- `src/data/`: readers for **self-hosted datasets** in `public/data/` (5°/10° JSON tiles + `index.json`, loaded only near the place). `history.ts` (Wikidata people/events; slider filtering is local), `climate.ts` (TerraClimate normals). Prefer this pattern whenever a live API would be slow or costly per place.
+- `src/components/charts/`: dependency-free SVG `LineChart`/`BarChart` (crosshair tooltip, touch, legend + direct labels). Colors come from `--series-n` tokens validated with the dataviz skill; assign slots in order.
+- `useQuery(key, fn)` (`src/lib/useQuery.ts`) for async data in components; the key must capture every input.
 - `src/layers/`: one folder per feature, registered in `registry.ts`. A `LayerDef` (`types.ts`) can provide a `MapLayer` (adds sources/layers to the map in an effect, removes them on cleanup), a `Panel` (section in the place panel) and `supportsYear`. Keep the definition in `index.ts` and components in their own `.tsx` files (fast-refresh lint rule).
 - `src/map/GlobeMap.tsx`: creates the map, handles clicks/fly requests, renders active layers' `MapLayer`s.
 - `src/components/`: search box, layer menu, place panel, time slider.
 
 ## Gotchas
 
+- Open-Meteo counts long date ranges as many calls (30 years of daily data ≈ 235). Keep multi-year requests out of the per-place path, or self-host the result.
+- The Wikidata Query Service times out on "people near a big city" and on bulk scans; use QLever (`qlever.dev`) for offline dataset builds. Both return BCE years in astronomical numbering (`-0752` = 753 BCE), matching `src/time/time.ts`.
 - `vite.config.ts` excludes `maplibre-gl` from dependency pre-bundling; otherwise its web worker fails to load in dev and the map stays blank.
 - MapLibre's CSS sets `position: relative` on the map container and loads after `index.css`; size the container explicitly and use more specific selectors to override `.maplibregl-*` styles.

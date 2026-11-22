@@ -12,6 +12,9 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 export function GlobeMap() {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
+  const mapRef = useRef<MlMap | null>(null)
+  // The base style failed to load (offline, flaky mobile data, DNS…).
+  const [failed, setFailed] = useState(false)
 
   // Create the map once.
   useEffect(() => {
@@ -31,9 +34,17 @@ export function GlobeMap() {
       corner,
     )
 
+    mapRef.current = m
+    let styleLoaded = false
     m.on('style.load', () => {
+      styleLoaded = true
+      setFailed(false)
       m.setProjection({ type: 'globe' })
       setMap(m)
+    })
+    // Errors before the style loads leave a blank map; later ones are just tiles.
+    m.on('error', () => {
+      if (!styleLoaded) setFailed(true)
     })
     m.on('moveend', () => {
       const c = m.getCenter()
@@ -51,6 +62,7 @@ export function GlobeMap() {
 
     return () => {
       setMap(null)
+      mapRef.current = null
       m.remove()
     }
   }, [])
@@ -59,6 +71,19 @@ export function GlobeMap() {
     <div className="map-root">
       <div ref={container} className="map-canvas" />
       {map && <MapChildren map={map} />}
+      {failed && (
+        <div className="map-error panel" role="alert">
+          <p>The map couldn't load. Check your connection.</p>
+          <button
+            onClick={() => {
+              setFailed(false)
+              mapRef.current?.setStyle(STYLE_URL)
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
     </div>
   )
 }

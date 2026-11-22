@@ -1,0 +1,33 @@
+export function linear(d0: number, d1: number, r0: number, r1: number) {
+  const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0)
+  return (v: number) => r0 + (v - d0) * k
+}
+
+/** About `count` round tick values covering [min, max]. */
+export function niceTicks(min: number, max: number, count = 4): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return []
+  if (min === max) return [min]
+  const raw = (max - min) / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
+  const ticks: number[] = []
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) {
+    // `|| 0` turns -0 into 0 so axes never show "-0".
+    ticks.push(Math.round(v / step) * step || 0)
+  }
+  return ticks
+}
+
+/** Domain padded to tick boundaries so marks don't touch the plot edge. */
+export function niceDomain(values: number[], includeZero = false): [number, number] {
+  const finite = values.filter(Number.isFinite)
+  let lo = Math.min(...finite, ...(includeZero ? [0] : []))
+  let hi = Math.max(...finite, ...(includeZero ? [0] : []))
+  if (lo === hi) {
+    lo -= 1
+    hi += 1
+  }
+  const ticks = niceTicks(lo, hi)
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1
+  return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
+}

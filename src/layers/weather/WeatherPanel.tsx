@@ -1,0 +1,276 @@
+import { ExternalLink, QueryStatus } from '../../components/ui'
+import { LineChart } from '../../components/charts/LineChart'
+import { BarChart } from '../../components/charts/BarChart'
+import { useQuery } from '../../lib/useQuery'
+import { climateNormals } from '../../data/climate'
+import {
+  CLIMATE_MODEL_LABEL,
+  describeWeather,
+  forecast,
+  seaState,
+  snap,
+  temperatureProjection,
+  weatherOn,
+  type AnnualMean,
+} from '../../lib/openMeteo'
+import { formatCalendarYear, nowYear, yearToDate } from '../../time/time'
+import type { PanelProps } from '../types'
+import { FIRST_RECORD_YEAR, formatPrecip, formatTemp, formatTempPrecise, weatherMode } from './mode'
+
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+/** Grid-snapped key: all clicks in one 0.25° cell share requests and cache. */
+function cellKey(lat: number, lon: number) {
+  return `${snap(lat)},${snap(lon)}`
+}
+
+export function WeatherPanel({ place, year }: PanelProps) {
+  const mode = weatherMode(year, nowYear())
+  return (
+    <>
+      {mode === 'forecast' && <ForecastView lat={place.lat} lon={place.lon} />}
+      {mode === 'historical' && <HistoricalDay lat={place.lat} lon={place.lon} year={year} />}
+      {mode === 'projection' && <Projection lat={place.lat} lon={place.lon} year={year} />}
+      {mode === 'before-records' && (
+        <p className="muted small">
+          Weather records start in {FIRST_RECORD_YEAR}. Below is the climate of recent decades, for
+          comparison.
+        </p>
+      )}
+      {mode === 'beyond-projections' && (
+        <p className="muted small">Climate projections here run to 2050.</p>
+      )}
+      <SeaState lat={place.lat} lon={place.lon} />
+      {mode !== 'before-records' && mode !== 'beyond-projections' && (
+        <p className="muted small">
+          Weather data by <ExternalLink href="https://open-meteo.com/">Open-Meteo.com</ExternalLink>{' '}
+          (CC BY 4.0)
+        </p>
+      )}
+      <Normals lat={place.lat} lon={place.lon} />
+    </>
+  )
+}
+
+function ForecastView({ lat, lon }: { lat: number; lon: number }) {
+  const q = useQuery(`fc:${cellKey(lat, lon)}`, () => forecast(lat, lon))
+  return (
+    <QueryStatus query={q} empty="">
+      {(f) => (
+        <>
+          <div className="now-weather">
+            <span className="now-temp">{formatTemp(f.current.temperature)}</span>
+            <div>
+              <div>{describeWeather(f.current.code)}</div>
+              <div className="muted small">
+                Feels like {formatTemp(f.current.feelsLike)} · Humidity {f.current.humidity}% · Wind{' '}
+                {Math.round(f.current.wind)} km/h
+              </div>
+            </div>
+          </div>
+          <table className="forecast-table">
+            <caption className="sr-only">7-day forecast</caption>
+            <tbody>
+              {f.daily.map((d, i) => (
+                <tr key={d.date}>
+                  <th scope="row">
+                    {i === 0
+                      ? 'Today'
+                      : new Date(`${d.date}T12:00:00Z`).toLocaleDateString(undefined, {
+                          weekday: 'short',
+                          timeZone: 'UTC',
+                        })}
+                  </th>
+                  <td className="muted">{describeWeather(d.code)}</td>
+                  <td className="num">
+                    {d.max != null && formatTemp(d.max)}{' '}
+                    <span className="muted">{d.min != null && formatTemp(d.min)}</span>
+                  </td>
+                  <td className="num muted">{d.precip ? formatPrecip(d.precip) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </QueryStatus>
+  )
+}
+
+function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: number }) {
+  const date = yearToDate(year)!.toISOString().slice(0, 10)
+  const q = useQuery(`day:${cellKey(lat, lon)}:${date}`, () => weatherOn(lat, lon, date))
+  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return (
+    <>
+      <h4>Weather on {label}</h4>
+      <QueryStatus query={q} isEmpty={(d) => d === null} empty="No record for this day.">
+        {(d) => (
+          <p>
+            {describeWeather(d!.code)}
+            {d!.max != null && d!.min != null && (
+              <>
+                {' · '}high <strong>{formatTemp(d!.max)}</strong>, low{' '}
+                <strong>{formatTemp(d!.min)}</strong>
+              </>
+            )}
+            {d!.precip != null && ` · ${formatPrecip(d!.precip)} precipitation`}
+            <span className="muted small"> (ERA5 reanalysis)</span>
+          </p>
+        )}
+      </QueryStatus>
+    </>
+  )
+}
+
+function baseline(series: AnnualMean[]): number {
+  const ref = series.filter((a) => a.year >= 1991 && a.year <= 2020)
+  return ref.reduce((s, a) => s + a.mean, 0) / Math.max(1, ref.length)
+}
+
+function Projection({ lat, lon, year }: { lat: number; lon: number; year: number }) {
+  const q = useQuery(`proj:${cellKey(lat, lon)}`, () => temperatureProjection(lat, lon))
+  const y = Math.floor(year)
+  return (
+    <>
+      <h4>Projected climate in {formatCalendarYear(year)}</h4>
+      <QueryStatus query={q} isEmpty={(s) => s.length === 0} empty="No projection for this spot.">
+        {(series) => {
+          const base = baseline(series)
+          const point = series.find((a) => a.year === y)
+          const delta = point ? point.mean - base : null
+          return (
+            <>
+              {point && delta !== null && (
+                <p>
+                  Average temperature <strong>{formatTempPrecise(point.mean)}</strong>,{' '}
+                  {delta >= 0 ? '+' : '−'}
+                  {Math.abs(delta).toFixed(1)}°C compared with 1991–2020.
+                </p>
+              )}
+              <LineChart
+                label={`Modelled annual mean temperature from ${series[0].year} to ${series.at(-1)!.year}`}
+                x={series.map((a) => a.year)}
+                series={[
+                  {
+                    name: 'Annual mean',
+                    color: 'var(--series-1)',
+                    values: series.map((a) => a.mean),
+                  },
+                ]}
+                formatX={(v) => String(v)}
+                formatY={formatTemp}
+                markX={y}
+                referenceY={{ value: base, label: '1991–2020' }}
+              />
+              <p className="muted small">
+                One climate model ({CLIMATE_MODEL_LABEL}); single years vary a lot, so read the
+                trend.
+              </p>
+            </>
+          )
+        }}
+      </QueryStatus>
+    </>
+  )
+}
+
+function SeaState({ lat, lon }: { lat: number; lon: number }) {
+  const q = useQuery(`sea:${cellKey(lat, lon)}`, () => seaState(lat, lon))
+  if (!q.data) return null
+  const s = q.data
+  return (
+    <>
+      <h4>Sea now</h4>
+      <p>
+        Waves <strong>{s.waveHeight.toFixed(1)} m</strong>
+        {s.wavePeriod != null && ` every ${Math.round(s.wavePeriod)} s`}
+        {s.seaTemperature != null && (
+          <>
+            {' · '}water <strong>{formatTemp(s.seaTemperature)}</strong>
+          </>
+        )}
+      </p>
+    </>
+  )
+}
+
+function Normals({ lat, lon }: { lat: number; lon: number }) {
+  const q = useQuery(`normals:${cellKey(lat, lon)}`, () => climateNormals(lat, lon))
+  return (
+    <>
+      <h4>Typical climate (1991–2020)</h4>
+      <QueryStatus query={q} isEmpty={(n) => n === null} empty="No land climate data here.">
+        {(n) => {
+          const normals = n!
+          return (
+            <>
+              <LineChart
+                label="Average daily high and low temperature by month, 1991 to 2020"
+                x={normals.map((n) => n.month)}
+                xTicks={[0, 3, 6, 9]}
+                series={[
+                  { name: 'Low', color: 'var(--series-1)', values: normals.map((n) => n.low) },
+                  { name: 'High', color: 'var(--series-2)', values: normals.map((n) => n.high) },
+                ]}
+                formatX={(m) => MONTH_NAMES[m]}
+                formatY={formatTemp}
+              />
+              <p className="chart-title small">Precipitation per month</p>
+              <BarChart
+                label="Average precipitation by month, 1991 to 2020"
+                labels={MONTHS}
+                values={normals.map((n) => n.precip)}
+                color="var(--series-1)"
+                formatY={(v) => `${Math.round(v)}`}
+              />
+              <details className="small">
+                <summary>Show as table</summary>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      <th scope="col">High</th>
+                      <th scope="col">Low</th>
+                      <th scope="col">Precip.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {normals.map((n) => (
+                      <tr key={n.month}>
+                        <th scope="row">{MONTH_NAMES[n.month]}</th>
+                        <td>{formatTempPrecise(n.high)}</td>
+                        <td>{formatTempPrecise(n.low)}</td>
+                        <td>{formatPrecip(n.precip)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+              <p className="muted small">TerraClimate (University of Idaho), 0.5° grid.</p>
+            </>
+          )
+        }}
+      </QueryStatus>
+    </>
+  )
+}

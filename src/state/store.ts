@@ -34,7 +34,7 @@ export interface AppState {
 }
 
 /** Layer ids (see src/layers/registry.ts) on for first-time visitors; a shared URL overrides this. */
-export const DEFAULT_LAYERS = ['wikipedia', 'photos', 'people', 'events']
+export const DEFAULT_LAYERS = ['wikipedia', 'weather', 'photos', 'people', 'events']
 
 export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 

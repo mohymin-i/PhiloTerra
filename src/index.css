@@ -372,3 +372,141 @@ a:hover {
   width: 28px;
   height: 28px;
 }
+
+/* Charts: validated categorical slots for the dark surface (dataviz skill). */
+:root {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+}
+.place-panel h4 {
+  margin: 10px 0 4px;
+  font-size: 0.9rem;
+}
+.place-panel section p {
+  margin: 4px 0;
+}
+.chart {
+  position: relative;
+  margin: 4px 0;
+}
+.chart svg {
+  display: block;
+  touch-action: pan-y;
+  outline-offset: 2px;
+}
+.chart .grid {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+.chart .axis {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.chart .reference {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+.chart .mark-x {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.chart .crosshair {
+  stroke: rgba(255, 255, 255, 0.35);
+}
+.chart .hover-dot {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.chart .direct-label {
+  fill: var(--text);
+  font-size: 10px;
+}
+.chart-legend {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  margin: 0 0 2px;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.line-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.chart-title {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.now-weather {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.now-temp {
+  font-size: 2rem;
+  font-weight: 600;
+}
+.forecast-table,
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.forecast-table th,
+.data-table th {
+  text-align: left;
+  font-weight: 500;
+}
+.forecast-table td,
+.forecast-table th,
+.data-table td,
+.data-table th {
+  padding: 3px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.num,
+.data-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+details summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.map-error {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 16px;
+  max-width: calc(100% - 2 * var(--gutter));
+}
+.map-error p {
+  margin: 0 0 10px;
+}
