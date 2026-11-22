@@ -510,3 +510,67 @@ details summary {
 .map-error p {
   margin: 0 0 10px;
 }
+
+/* Sky */
+button.primary {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  margin-bottom: 8px;
+}
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  font-size: 0.88rem;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+.sky-view {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #020309;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.sky-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.sky-canvas canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.sky-picked {
+  position: absolute;
+  top: var(--gutter);
+  left: var(--gutter);
+  max-width: 260px;
+}
+.sky-message {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+}
+.sky-controls {
+  margin: 0 var(--gutter) var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sky-controls p {
+  margin: 0;
+}
+.sky-close {
+  margin-left: auto;
+}

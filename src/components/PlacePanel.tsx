@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { getLayer } from '../layers/registry'
 import { reverseGeocode } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
@@ -16,6 +17,11 @@ export function PlacePanel() {
   // Name places that arrive without one (map clicks, shared links).
   const nameKey = place && !place.name ? `${place.lat.toFixed(3)},${place.lon.toFixed(3)}` : null
   const geocoded = useQuery(nameKey, () => reverseGeocode(place!.lat, place!.lon))
+  // Keep the name on the place so other views (e.g. the planetarium) can show it.
+  useEffect(() => {
+    const p = useAppStore.getState().place
+    if (geocoded.data && p && !p.name) setPlace({ ...p, name: geocoded.data })
+  }, [geocoded.data, setPlace])
   if (!place) return null
 
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))

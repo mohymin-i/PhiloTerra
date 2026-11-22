@@ -15,6 +15,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `npm test`: Vitest (single file: `npx vitest run src/time/time.test.ts`)
 - `npm run format`: Prettier (no semicolons, single quotes, width 100)
 - `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s)
+- `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
 - `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 
 ## Constraints
@@ -32,6 +33,7 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - `src/lib/fetcher.ts`: **all network access goes through `fetchJson`**: memory + IndexedDB cache with TTL, in-flight de-duplication, per-host rate limits (`DEFAULT_HOST_INTERVALS`), and Wikimedia's `Api-User-Agent` header.
 - `src/lib/geocode.ts`: Photon search/reverse geocoding. `src/lib/wiki.ts`: Wikipedia geosearch + Commons photos. `src/lib/openMeteo.ts`: forecast, recorded weather since 1940, projections, marine.
 - `src/data/`: readers for **self-hosted datasets** in `public/data/` (5°/10° JSON tiles + `index.json`, loaded only near the place). `history.ts` (Wikidata people/events; slider filtering is local), `climate.ts` (TerraClimate normals). Prefer this pattern whenever a live API would be slow or costly per place.
+- `src/sky/`: astronomy in the browser with astronomy-engine. `astro.ts` (sun/moon/planets/eclipses; times shown in **local solar time**, since time zones are modern and need a lookup), `catalog.ts` (stars + proper motion), `project.ts` (J2000 → horizon via `Rotation_EQJ_HOR`, stereographic dome). The planetarium is `src/layers/sky/SkyView.tsx` (canvas, opened from the Sky panel).
 - `src/components/charts/`: dependency-free SVG `LineChart`/`BarChart` (crosshair tooltip, touch, legend + direct labels). Colors come from `--series-n` tokens validated with the dataviz skill; assign slots in order.
 - `useQuery(key, fn)` (`src/lib/useQuery.ts`) for async data in components; the key must capture every input.
 - `src/layers/`: one folder per feature, registered in `registry.ts`. A `LayerDef` (`types.ts`) can provide a `MapLayer` (adds sources/layers to the map in an effect, removes them on cleanup), a `Panel` (section in the place panel) and `supportsYear`. Keep the definition in `index.ts` and components in their own `.tsx` files (fast-refresh lint rule).

@@ -13,6 +13,7 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "astronomy-engine": "^2.1.19",
     "idb-keyval": "^6.3.0",
     "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",

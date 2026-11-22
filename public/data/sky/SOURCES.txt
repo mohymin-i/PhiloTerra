@@ -1,0 +1,2 @@
+stars.json: derived from the HYG database v4.1 (https://github.com/astronexus/HYG-Database), CC BY-SA 4.0.
+constellations.json: derived from d3-celestial (https://github.com/ofrohn/d3-celestial), BSD-3-Clause, (c) Olaf Frohn.
