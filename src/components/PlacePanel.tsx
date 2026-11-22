@@ -1,4 +1,6 @@
 import { getLayer } from '../layers/registry'
+import { reverseGeocode } from '../lib/geocode'
+import { useQuery } from '../lib/useQuery'
 import { layerSupports } from '../layers/types'
 import { useAppStore } from '../state/store'
 
@@ -11,6 +13,9 @@ export function PlacePanel() {
   const year = useAppStore((s) => s.year)
   const active = useAppStore((s) => s.activeLayers)
   const setPlace = useAppStore((s) => s.setPlace)
+  // Name places that arrive without one (map clicks, shared links).
+  const nameKey = place && !place.name ? `${place.lat.toFixed(3)},${place.lon.toFixed(3)}` : null
+  const geocoded = useQuery(nameKey, () => reverseGeocode(place!.lat, place!.lon))
   if (!place) return null
 
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))
@@ -19,7 +24,7 @@ export function PlacePanel() {
     <aside className="place-panel panel" aria-label="Selected place">
       <header>
         <div>
-          <h2>{place.name ?? 'Selected point'}</h2>
+          <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
           <p className="muted small">
             {formatCoord(place.lat, 'N', 'S')}, {formatCoord(place.lon, 'E', 'W')}
           </p>

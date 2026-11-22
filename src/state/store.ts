@@ -33,6 +33,9 @@ export interface AppState {
   flyTo(view: MapView): void
 }
 
+/** Layer ids (see src/layers/registry.ts) on for first-time visitors; a shared URL overrides this. */
+export const DEFAULT_LAYERS = ['wikipedia', 'photos', 'people', 'events']
+
 export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
 const initial = readUrlState(window.location.hash)
@@ -42,7 +45,7 @@ export const useAppStore = create<AppState>()((set) => ({
   place: initial.place ?? null,
   year: initial.year ?? nowYear(),
   timeMode: initial.timeMode ?? 'historical',
-  activeLayers: initial.activeLayers ?? [],
+  activeLayers: initial.activeLayers ?? DEFAULT_LAYERS,
   flyRequest: null,
 
   setView: (view) => set({ view }),

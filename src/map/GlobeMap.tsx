@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { GlobeControl, Map as MlMap, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAppStore } from '../state/store'
-import { reverseGeocode } from '../lib/geocode'
 import { getLayer } from '../layers/registry'
+import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { layerSupports } from '../layers/types'
 
 /** Free OpenStreetMap vector tiles, no API key required. */
@@ -40,17 +40,13 @@ export function GlobeMap() {
       useAppStore.getState().setView({ lat: c.lat, lon: c.lng, zoom: m.getZoom() })
     })
     m.on('click', (e) => {
+      // Clicks on a layer's dots open that layer's popup instead.
+      const interactive = m.getLayersOrder().filter((id) => id.startsWith(INTERACTIVE_PREFIX))
+      if (interactive.length && m.queryRenderedFeatures(e.point, { layers: interactive }).length) {
+        return
+      }
       const { lat, lng } = e.lngLat.wrap()
-      const { setPlace } = useAppStore.getState()
-      setPlace({ lat, lon: lng })
-      reverseGeocode(lat, lng)
-        .then((name) => {
-          const current = useAppStore.getState().place
-          if (name && current && current.lat === lat && current.lon === lng) {
-            setPlace({ ...current, name })
-          }
-        })
-        .catch(() => {})
+      useAppStore.getState().setPlace({ lat, lon: lng })
     })
 
     return () => {

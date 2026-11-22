@@ -289,3 +289,86 @@ h3 {
     height: 28px;
   }
 }
+
+/* Panel content */
+a {
+  color: #8fb8ff;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+.item-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.item-list p {
+  margin: 2px 0 0;
+}
+.item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.item-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.toggle {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.toggle button {
+  font-size: 0.82rem;
+}
+.photo-grid {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.photo-grid img {
+  display: block;
+  width: 100%;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.photo-credit {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Map popups in the app's dark style */
+.maplibregl-popup-content {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 8px 28px 8px 10px;
+}
+.maplibregl-popup-tip {
+  display: none;
+}
+.maplibregl-popup-close-button {
+  color: var(--muted);
+  font-size: 18px;
+  width: 28px;
+  height: 28px;
+}
