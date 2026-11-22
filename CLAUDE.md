@@ -8,6 +8,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 
 ## Commands
 
+- `./launch.sh` / `launch.cmd` / `npm start`: one-step launcher (`scripts/launch.mjs`): checks Node, installs deps when needed, starts the app and opens the browser. `--prod` builds and serves the production build, `--lan` exposes it on the network, `--no-open`.
 - `npm run dev`: Vite dev server
 - `npm run build`: typecheck + production build to `dist/`
 - `npm run typecheck`: `tsc -b`

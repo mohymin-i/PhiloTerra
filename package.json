@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "start": "node scripts/launch.mjs"
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19",
