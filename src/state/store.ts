@@ -31,6 +31,16 @@ export interface AppState {
   setTimeMode(mode: TimeMode): void
   toggleLayer(id: string): void
   flyTo(view: MapView): void
+  /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
+  goTo(target: Target): void
+}
+
+export interface Target {
+  view: MapView
+  place?: Place | null
+  year?: number
+  timeMode?: TimeMode
+  activeLayers?: string[]
 }
 
 /** Layer ids (see src/layers/registry.ts) on for first-time visitors; a shared URL overrides this. */
@@ -50,7 +60,7 @@ export const DEFAULT_LAYERS = [
 
 export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
-const initial = readUrlState(window.location.hash)
+const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)
 
 export const useAppStore = create<AppState>()((set) => ({
   view: initial.view ?? DEFAULT_VIEW,
@@ -71,4 +81,12 @@ export const useAppStore = create<AppState>()((set) => ({
         : [...s.activeLayers, id],
     })),
   flyTo: (view) => set((s) => ({ flyRequest: { ...view, id: (s.flyRequest?.id ?? 0) + 1 } })),
+  goTo: (t) =>
+    set((s) => ({
+      place: t.place === undefined ? s.place : t.place,
+      year: t.year ?? s.year,
+      timeMode: t.timeMode ?? s.timeMode,
+      activeLayers: t.activeLayers ?? s.activeLayers,
+      flyRequest: { ...t.view, id: (s.flyRequest?.id ?? 0) + 1 },
+    })),
 }))

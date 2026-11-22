@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { GlobeMap } from './map/GlobeMap'
 import { SearchBox } from './components/SearchBox'
+import { ExploreMenu } from './components/ExploreMenu'
 import { LayerMenu } from './components/LayerMenu'
 import { PlacePanel } from './components/PlacePanel'
 import { TimeSlider } from './components/TimeSlider'
@@ -15,6 +16,7 @@ export default function App() {
       <div className="top-bar">
         <h1 className="brand">PhiloTerra</h1>
         <SearchBox />
+        <ExploreMenu />
         <LayerMenu />
       </div>
       <div className="bottom-stack">

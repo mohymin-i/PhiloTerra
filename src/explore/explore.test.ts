@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { DESTINATIONS, destinationTarget, utcYear } from './destinations'
+import { addBookmark, removeBookmark } from './bookmarks'
+import { LAYERS } from '../layers/registry'
+import { formatYear, yearToDate } from '../time/time'
+import { layerSupports } from '../layers/types'
+
+describe('curated destinations', () => {
+  it('computes dates, including BCE', () => {
+    expect(formatYear(utcYear(-43, 3, 15))).toBe('44 BCE')
+    expect(yearToDate(utcYear(1969, 7, 16, 13, 32))!.toISOString()).toBe('1969-07-16T13:32:00.000Z')
+  })
+
+  it('only use real layers, available at their moment', () => {
+    const ids = new Set(LAYERS.map((l) => l.id))
+    for (const d of DESTINATIONS) {
+      const t = destinationTarget(d)
+      for (const id of d.layers) {
+        expect(ids.has(id), `${d.id}: unknown layer ${id}`).toBe(true)
+        const layer = LAYERS.find((l) => l.id === id)!
+        expect(layerSupports(layer, t.year!), `${d.id}: ${id} unavailable`).toBe(true)
+      }
+    }
+  })
+
+  it('have unique ids', () => {
+    expect(new Set(DESTINATIONS.map((d) => d.id)).size).toBe(DESTINATIONS.length)
+  })
+})
+
+describe('bookmarks', () => {
+  it('adds newest first, replaces duplicates and removes', () => {
+    let list = addBookmark([], 'Rome', '#a', 1)
+    list = addBookmark(list, 'Paris', '#b', 2)
+    list = addBookmark(list, 'Rome again', '#a', 3)
+    expect(list.map((b) => b.name)).toEqual(['Rome again', 'Paris'])
+    expect(removeBookmark(list, list[1].id).map((b) => b.name)).toEqual(['Rome again'])
+  })
+})
