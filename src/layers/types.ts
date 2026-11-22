@@ -28,6 +28,8 @@ export interface LayerDef {
   /** Whether this layer has data for the given year. Defaults to always. */
   supportsYear?: (year: number) => boolean
   MapLayer?: ComponentType<MapLayerProps>
+  /** The layer draws its own place marker (e.g. at an ancient position). */
+  hidesPlaceMarker?: boolean
   Panel?: ComponentType<PanelProps>
 }
 

@@ -1,0 +1,68 @@
+/**
+ * Plate-tectonic reconstructions from the GPlates Web Service (EarthByte,
+ * University of Sydney; free, CORS-enabled), using the Müller et al. 2022
+ * model, which covers 0–1000 Ma. Results never change, so they are cached
+ * for a year, and times are snapped to steps so nearby slider positions
+ * share requests.
+ */
+import type { FeatureCollection } from 'geojson'
+import { DAY, fetchJson } from '../lib/fetcher'
+
+const GWS = 'https://gws.gplates.org'
+export const PLATE_MODEL = 'MULLER2022'
+export const MAX_MA = 1000
+
+/** Snap a time in Ma to 1/5/10 Ma steps depending on how far back it is. */
+export function snapMa(ma: number): number {
+  const step = ma < 10 ? 1 : ma < 100 ? 5 : 10
+  return Math.min(MAX_MA, Math.max(1, Math.round(ma / step) * step))
+}
+
+export function coastlines(ma: number): Promise<FeatureCollection> {
+  return fetchJson<FeatureCollection>(
+    `${GWS}/reconstruct/coastlines/?time=${snapMa(ma)}&model=${PLATE_MODEL}`,
+    { ttlMs: 365 * DAY },
+  )
+}
+
+/** Where the ground at a present-day point was at `ma`, or null if not on a plate. */
+export async function paleoPosition(
+  lat: number,
+  lon: number,
+  ma: number,
+): Promise<{ lat: number; lon: number } | null> {
+  const url = `${GWS}/reconstruct/reconstruct_points/?points=${lon.toFixed(2)},${lat.toFixed(2)}&time=${snapMa(ma)}&model=${PLATE_MODEL}`
+  const r = await fetchJson<{ coordinates?: [number, number][] }>(url, { ttlMs: 365 * DAY })
+  const c = r.coordinates?.[0]
+  return c ? { lon: c[0], lat: c[1] } : null
+}
+
+export interface Period {
+  name: string
+  start: number // Ma
+  end: number
+  note: string
+}
+
+/** Geologic periods (ICS chart 2023), with one line on what was happening. */
+export const PERIODS: Period[] = [
+  { name: 'Quaternary', end: 0, start: 2.58, note: 'Ice ages come and go; humans spread across the world.' },
+  { name: 'Neogene', end: 2.58, start: 23.03, note: 'Grasslands spread; the first hominins appear in Africa.' },
+  { name: 'Paleogene', end: 23.03, start: 66, note: 'Mammals diversify after the dinosaurs; India nears Asia.' },
+  { name: 'Cretaceous', end: 66, start: 145, note: 'Flowering plants appear; ends with the asteroid impact.' },
+  { name: 'Jurassic', end: 145, start: 201.4, note: 'Giant dinosaurs; the first birds; Pangaea splits apart.' },
+  { name: 'Triassic', end: 201.4, start: 251.9, note: 'Life recovers from the great extinction; first dinosaurs.' },
+  { name: 'Permian', end: 251.9, start: 298.9, note: 'The supercontinent Pangaea; ends in the largest extinction.' },
+  { name: 'Carboniferous', end: 298.9, start: 358.9, note: 'Vast coal swamp forests; giant insects; first reptiles.' },
+  { name: 'Devonian', end: 358.9, start: 419.2, note: 'The age of fishes; the first forests and four-legged animals.' },
+  { name: 'Silurian', end: 419.2, start: 443.8, note: 'Plants and arthropods begin to colonise land.' },
+  { name: 'Ordovician', end: 443.8, start: 485.4, note: 'Marine life diversifies; the first land plants.' },
+  { name: 'Cambrian', end: 485.4, start: 538.8, note: 'The Cambrian explosion: most animal groups appear.' },
+  { name: 'Ediacaran', end: 538.8, start: 635, note: 'The first large, complex multicellular organisms.' },
+  { name: 'Cryogenian', end: 635, start: 720, note: '"Snowball Earth": ice may have reached the equator.' },
+  { name: 'Tonian', end: 720, start: 1000, note: 'The supercontinent Rodinia; early eukaryotes.' },
+] // prettier-ignore
+
+export function periodAt(ma: number): Period | null {
+  return PERIODS.find((p) => ma >= p.end && ma < p.start) ?? null
+}

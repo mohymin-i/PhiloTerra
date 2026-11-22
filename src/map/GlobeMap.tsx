@@ -96,13 +96,18 @@ function MapChildren({ map }: { map: MlMap }) {
   const activeLayers = useAppStore((s) => s.activeLayers)
   const year = useAppStore((s) => s.year)
 
+  const hideMarker = activeLayers.some((id) => {
+    const l = getLayer(id)
+    return l?.hidesPlaceMarker && layerSupports(l, year)
+  })
+
   useEffect(() => {
-    if (!place) return
+    if (!place || hideMarker) return
     const marker = new Marker({ color: '#f5b642' }).setLngLat([place.lon, place.lat]).addTo(map)
     return () => {
       marker.remove()
     }
-  }, [map, place])
+  }, [map, place, hideMarker])
 
   useEffect(() => {
     if (flyRequest) map.flyTo({ center: [flyRequest.lon, flyRequest.lat], zoom: flyRequest.zoom })

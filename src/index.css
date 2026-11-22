@@ -574,3 +574,12 @@ button.primary {
 .sky-close {
   margin-left: auto;
 }
+
+.map-status {
+  position: absolute;
+  top: calc(64px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
