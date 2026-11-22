@@ -18,6 +18,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
 - `node scripts/build-skyglow.ts`: rebuild `public/data/sky/skyglow.png` (light-pollution estimate from NASA Black Marble via GIBS)
 - `node scripts/build-earth-data.ts`: rebuild `public/data/earth/` (Smithsonian volcanoes snapshot + 0.25° ETOPO elevation/depth grid)
+- `node scripts/build-culture-data.ts`: rebuild `public/data/culture/countries.json` (capital, languages, currency per ISO code, from Wikidata)
 - `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 
 ## Constraints

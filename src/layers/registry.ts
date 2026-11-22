@@ -1,4 +1,5 @@
 import type { LayerDef } from './types'
+import { countryLayer } from './country'
 import { volcanoesLayer } from './volcanoes'
 import { speciesLayer } from './species'
 import { seaLevelLayer } from './sealevel'
@@ -37,6 +38,7 @@ export const LAYERS: LayerDef[] = [
   speciesLayer,
   seaLevelLayer,
   bathymetryLayer,
+  countryLayer,
   graticuleLayer,
 ]
 

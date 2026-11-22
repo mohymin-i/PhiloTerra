@@ -45,6 +45,7 @@ export const DEFAULT_LAYERS = [
   'deeptime',
   'species',
   'sealevel',
+  'country',
 ]
 
 export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }

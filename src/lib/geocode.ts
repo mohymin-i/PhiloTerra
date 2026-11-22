@@ -13,6 +13,7 @@ interface PhotonFeature {
     city?: string
     state?: string
     country?: string
+    countrycode?: string
     type?: string
     extent?: [number, number, number, number]
   }
@@ -62,11 +63,22 @@ export async function searchPlaces(query: string): Promise<GeocodeResult[]> {
   return res.features.map(toResult)
 }
 
-/** Name for a clicked point, or null at sea / in unmapped areas. */
-export async function reverseGeocode(lat: number, lon: number): Promise<string | null> {
+/** Details for a point: display name and ISO country code (both null at sea). */
+export async function reverseGeocodeDetails(
+  lat: number,
+  lon: number,
+): Promise<{ name: string | null; countryCode: string | null }> {
   // Round to ~100 m so nearby clicks share a cache entry.
   const url = `${PHOTON}/reverse?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&lang=en`
   const res = await fetchJson<PhotonResponse>(url, { ttlMs: 30 * DAY })
-  const f = res.features[0]
-  return f ? labelFor(f.properties) : null
+  const p = res.features[0]?.properties
+  return {
+    name: p ? labelFor(p) : null,
+    countryCode: p?.countrycode?.toUpperCase() ?? null,
+  }
+}
+
+/** Name for a clicked point, or null at sea / in unmapped areas. */
+export async function reverseGeocode(lat: number, lon: number): Promise<string | null> {
+  return (await reverseGeocodeDetails(lat, lon)).name
 }
