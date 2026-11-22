@@ -37,8 +37,17 @@ export function yearToDate(year: number): Date | null {
   return new Date(start + (year - y) * (end - start))
 }
 
+let nowCache = { ms: -Infinity, year: 0 }
+
+/**
+ * The present as a decimal year. Cached for a second: it is called from hot
+ * paths (filters over thousands of items while the slider moves), and a
+ * second makes no visible difference.
+ */
 export function nowYear(): number {
-  return dateToYear(new Date())
+  const ms = Date.now()
+  if (ms - nowCache.ms > 1000) nowCache = { ms, year: dateToYear(new Date(ms)) }
+  return nowCache.year
 }
 
 /** Millions of years before present, to an astronomical year. */

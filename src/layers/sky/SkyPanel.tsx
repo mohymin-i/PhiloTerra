@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   astroTimeForYear,
@@ -15,7 +15,10 @@ import {
 import type { PanelProps } from '../types'
 import { BORTLE_LABELS, artificialLightFactor, bortleAt } from '../../sky/skyglow'
 import { useQuery } from '../../lib/useQuery'
-import { SkyView } from './SkyView'
+import { lazyNamed } from '../lazy'
+
+/** The planetarium (canvas, star catalog) loads only when opened. */
+const SkyView = lazyNamed(() => import('./SkyView'), 'SkyView')
 
 export function SkyPanel({ place, year }: PanelProps) {
   const [open, setOpen] = useState(false)
@@ -25,6 +28,9 @@ export function SkyPanel({ place, year }: PanelProps) {
   ).data
   const lightFactor = artificialLightFactor(year)
 
+  // Everything below is per local day (sunrise, tonight's planets, next
+  // eclipses), so only recompute when the day changes, not on every slider step.
+  const day = t ? Math.floor(t.ut + 0.5 + place.lon / 360) : null
   const info = useMemo(() => {
     if (!t) return null
     const p = { lat: place.lat, lon: place.lon }
@@ -37,9 +43,9 @@ export function SkyPanel({ place, year }: PanelProps) {
       solar: nextLocalSolarEclipse(p, t),
       lunar: nextLunarEclipse(p, t),
     }
-    // Recompute when the place or the moment changes.
+    // Keyed by local day (see above); `t` is derived from it.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [place.lat, place.lon, year])
+  }, [place.lat, place.lon, day])
 
   if (!t || !info) return <p className="muted small">The sky can't be shown for this date.</p>
   const { sun, moon, night, planets, solar, lunar } = info
@@ -112,7 +118,19 @@ export function SkyPanel({ place, year }: PanelProps) {
       <p className="muted small">
         Times are local solar time, which can differ from clock time by an hour or more.
       </p>
-      {open && createPortal(<SkyView onClose={() => setOpen(false)} />, document.body)}
+      {open &&
+        createPortal(
+          <Suspense
+            fallback={
+              <div className="sky-view" role="status">
+                Loading planetarium…
+              </div>
+            }
+          >
+            <SkyView onClose={() => setOpen(false)} />
+          </Suspense>,
+          document.body,
+        )}
     </>
   )
 }

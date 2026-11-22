@@ -145,6 +145,18 @@ export function lifespan(p: { birth: number | null; death: number | null }): str
   return `${b}–${d}`
 }
 
+/** People around a year (computes the time window once for the whole list). */
+export function peopleAround<T extends Person>(list: T[], year: number): T[] {
+  const window = timeWindow(year)
+  return list.filter((p) => personAround(p, year, window))
+}
+
+/** Events around a year (computes the time window once for the whole list). */
+export function eventsAround<T extends HistoryEvent>(list: T[], year: number): T[] {
+  const window = timeWindow(year)
+  return list.filter((e) => eventAround(e, year, window))
+}
+
 export function eventAround(e: HistoryEvent, year: number, window = timeWindow(year)): boolean {
   return Math.abs(e.year - year) <= window
 }

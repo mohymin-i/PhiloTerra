@@ -1,8 +1,8 @@
 import type { LayerDef } from '../types'
+import { DeepTimePanel } from './DeepTimePanel'
+import { DeepTimeMapLayer } from './DeepTimeMapLayer'
 import { MAX_MA } from '../../data/deepTime'
 import { yearToMa } from '../../time/time'
-import { DeepTimeMapLayer } from './DeepTimeMapLayer'
-import { DeepTimePanel } from './DeepTimePanel'
 
 export const deepTimeLayer: LayerDef = {
   id: 'deeptime',

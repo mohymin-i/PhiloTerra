@@ -6,7 +6,7 @@
  *  - a minimum interval per host, to respect free APIs' fair-use limits
  *  - the Api-User-Agent header that Wikimedia asks clients to send
  */
-import { createStore, get as idbGet, set as idbSet } from 'idb-keyval'
+import { createStore, delMany, entries, get as idbGet, set as idbSet } from 'idb-keyval'
 
 export interface CacheEntry {
   expires: number
@@ -16,7 +16,16 @@ export interface CacheEntry {
 export interface PersistentCache {
   get(key: string): Promise<CacheEntry | undefined>
   set(key: string, entry: CacheEntry): Promise<void>
+  /** Remove expired entries (so on-device storage doesn't grow forever). */
+  prune?(now: number): Promise<void>
 }
+
+/**
+ * Entries kept in memory. Some responses are large once parsed (a borders
+ * snapshot is several MB), so the least recently used are dropped beyond
+ * this; they are still in IndexedDB.
+ */
+export const MEMORY_ENTRIES = 80
 
 export class FetchError extends Error {
   readonly status: number
@@ -64,6 +73,11 @@ function idbCache(): PersistentCache | null {
     return {
       get: (key) => idbGet<CacheEntry>(key, store),
       set: (key, entry) => idbSet(key, entry, store),
+      prune: async (now) => {
+        const all = await entries<string, CacheEntry>(store)
+        const expired = all.filter(([, e]) => !e || e.expires <= now).map(([k]) => k)
+        if (expired.length) await delMany(expired, store)
+      },
     }
   } catch {
     return null
@@ -76,7 +90,13 @@ export function createFetcher(deps: FetcherDeps = {}) {
   const now = deps.now ?? Date.now
   const intervals = deps.hostIntervals ?? DEFAULT_HOST_INTERVALS
 
+  // A Map keeps insertion order, so re-inserting on use makes it an LRU.
   const memory = new Map<string, CacheEntry>()
+  function remember(url: string, entry: CacheEntry) {
+    memory.delete(url)
+    memory.set(url, entry)
+    if (memory.size > MEMORY_ENTRIES) memory.delete(memory.keys().next().value!)
+  }
   const inFlight = new Map<string, Promise<unknown>>()
   const nextSlot = new Map<string, number>()
 
@@ -101,7 +121,7 @@ export function createFetcher(deps: FetcherDeps = {}) {
     const ttl = opts.ttlMs ?? DAY
     const stored = await readPersistent(url)
     if (stored && stored.expires > now()) {
-      memory.set(url, stored)
+      remember(url, stored)
       return stored.data as T
     }
 
@@ -115,7 +135,7 @@ export function createFetcher(deps: FetcherDeps = {}) {
     const data = (await res.json()) as T
 
     const entry = { expires: now() + ttl, data }
-    memory.set(url, entry)
+    remember(url, entry)
     persistent?.set(url, entry).catch(() => {})
     return data
   }
@@ -123,7 +143,10 @@ export function createFetcher(deps: FetcherDeps = {}) {
   /** Fetches JSON through the caches and rate limiter. */
   function fetchJson<T>(url: string, opts: FetchOptions = {}): Promise<T> {
     const cached = memory.get(url)
-    if (cached && cached.expires > now()) return Promise.resolve(cached.data as T)
+    if (cached && cached.expires > now()) {
+      remember(url, cached)
+      return Promise.resolve(cached.data as T)
+    }
 
     const pending = inFlight.get(url)
     if (pending) return pending as Promise<T>
@@ -133,7 +156,19 @@ export function createFetcher(deps: FetcherDeps = {}) {
     return p
   }
 
-  return { fetchJson }
+  /** Drop expired entries from on-device storage. */
+  function prune(): Promise<void> {
+    return persistent?.prune?.(now()).catch(() => {}) ?? Promise.resolve()
+  }
+
+  return { fetchJson, prune }
 }
 
-export const { fetchJson } = createFetcher()
+const shared = createFetcher()
+export const { fetchJson } = shared
+
+// Tidy on-device storage once per session, when the browser is idle.
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1))
+  setTimeout(() => idle(() => void shared.prune()), 15_000)
+}

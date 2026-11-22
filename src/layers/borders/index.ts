@@ -1,6 +1,6 @@
 import type { LayerDef } from '../types'
-import { BordersMapLayer } from './BordersMapLayer'
 import { BordersPanel } from './BordersPanel'
+import { BordersMapLayer } from './BordersMapLayer'
 
 export const bordersLayer: LayerDef = {
   id: 'borders',

@@ -1,6 +1,6 @@
 import type { LayerDef } from '../types'
-import { WikipediaMapLayer } from './WikipediaMapLayer'
 import { WikipediaPanel } from './WikipediaPanel'
+import { WikipediaMapLayer } from './WikipediaMapLayer'
 
 export const wikipediaLayer: LayerDef = {
   id: 'wikipedia',

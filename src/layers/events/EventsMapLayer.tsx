@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
-import { eventAround, eventsInBBox, type HistoryEvent } from '../../data/history'
+import { eventsAround, eventsInBBox, type HistoryEvent } from '../../data/history'
 import { usePopupOnClick } from '../../map/usePopupOnClick'
 import { EMPTY, INTERACTIVE_PREFIX, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import { wikidataArticleUrl } from '../../lib/wiki'
@@ -46,7 +46,7 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
   }, [map])
 
   const geojson = useMemo<FeatureCollection>(() => {
-    const visible = events.filter((e) => eventAround(e, year)).slice(0, MAX_SHOWN)
+    const visible = eventsAround(events, year).slice(0, MAX_SHOWN)
     if (visible.length === 0) return EMPTY
     return {
       type: 'FeatureCollection',

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ExternalLink, QueryStatus, Toggle } from '../../components/ui'
-import { eventAround, eventsNear, type HistoryEvent } from '../../data/history'
+import { eventsAround, eventsNear, type HistoryEvent } from '../../data/history'
 import { formatDistance, distanceKm } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
 import { wikidataArticleUrl } from '../../lib/wiki'
@@ -33,9 +33,7 @@ export function EventsPanel({ place, year }: PanelProps) {
       <QueryStatus query={query} empty="No dated events or places recorded near here.">
         {(events) => {
           const list =
-            scope === 'all'
-              ? events
-              : events.filter((e) => eventAround(e, year)).sort((a, b) => a.year - b.year)
+            scope === 'all' ? events : eventsAround(events, year).sort((a, b) => a.year - b.year)
           if (list.length === 0) {
             return (
               <p className="muted small">

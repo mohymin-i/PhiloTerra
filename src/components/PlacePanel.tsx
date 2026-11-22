@@ -1,8 +1,10 @@
-import { useEffect } from 'react'
+import { memo, Suspense, useEffect } from 'react'
 import { getLayer } from '../layers/registry'
 import { reverseGeocode } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
-import { layerSupports } from '../layers/types'
+import { layerSupports, type LayerDef } from '../layers/types'
+import { useSettledValue } from '../lib/useSettledValue'
+import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
 
 function formatCoord(value: number, pos: string, neg: string): string {
@@ -11,7 +13,8 @@ function formatCoord(value: number, pos: string, neg: string): string {
 
 export function PlacePanel() {
   const place = useAppStore((s) => s.place)
-  const year = useAppStore((s) => s.year)
+  // Panels follow the slider once it rests, not on every step of a drag.
+  const year = useSettledValue(useAppStore((s) => s.year))
   const active = useAppStore((s) => s.activeLayers)
   const setPlace = useAppStore((s) => s.setPlace)
   // Name places that arrive without one (map clicks, shared links).
@@ -42,16 +45,29 @@ export function PlacePanel() {
       {panels.length === 0 ? (
         <p className="muted">Turn on layers to see what's here.</p>
       ) : (
-        panels.map((l) => {
-          const Panel = l!.Panel!
-          return (
-            <section key={l!.id}>
-              <h3>{l!.name}</h3>
-              <Panel place={place} year={year} />
-            </section>
-          )
-        })
+        panels.map((l) => <PanelSection key={l!.id} layer={l!} place={place} year={year} />)
       )}
     </aside>
   )
 }
+
+/** Memoized so a panel re-renders only when its place or (settled) year changes. */
+const PanelSection = memo(function PanelSection({
+  layer,
+  place,
+  year,
+}: {
+  layer: LayerDef
+  place: Place
+  year: number
+}) {
+  const Panel = layer.Panel!
+  return (
+    <section>
+      <h3>{layer.name}</h3>
+      <Suspense fallback={<p className="muted small">Loading…</p>}>
+        <Panel place={place} year={year} />
+      </Suspense>
+    </section>
+  )
+})

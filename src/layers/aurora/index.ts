@@ -1,7 +1,7 @@
 import type { LayerDef } from '../types'
-import { nowYear } from '../../time/time'
-import { AuroraMapLayer } from './AuroraMapLayer'
 import { AuroraPanel } from './AuroraPanel'
+import { AuroraMapLayer } from './AuroraMapLayer'
+import { nowYear } from '../../time/time'
 
 export const auroraLayer: LayerDef = {
   id: 'aurora',

@@ -97,3 +97,33 @@ describe('fetcher', () => {
     expect(await fetchJson('https://example.com/x')).toEqual({ ok: true })
   })
 })
+
+describe('fetcher memory limits', () => {
+  it('evicts the least recently used entries beyond the cap', async () => {
+    const { MEMORY_ENTRIES } = await import('./fetcher')
+    const fetchImpl = vi.fn(async () => jsonResponse({}))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null })
+    for (let i = 0; i <= MEMORY_ENTRIES; i++) await fetchJson(`https://example.com/${i}`)
+    expect(fetchImpl).toHaveBeenCalledTimes(MEMORY_ENTRIES + 1)
+    await fetchJson('https://example.com/0') // evicted already (cap exceeded) → refetch
+    expect(fetchImpl).toHaveBeenCalledTimes(MEMORY_ENTRIES + 2)
+    await fetchJson(`https://example.com/${MEMORY_ENTRIES}`) // recent → still cached
+    expect(fetchImpl).toHaveBeenCalledTimes(MEMORY_ENTRIES + 2)
+  })
+
+  it('prunes expired entries from the persistent cache', async () => {
+    const store = new Map<string, CacheEntry>([
+      ['old', { expires: 5, data: 1 }],
+      ['fresh', { expires: 50, data: 2 }],
+    ])
+    const cache: PersistentCache = {
+      get: async (k) => store.get(k),
+      set: async (k, e) => void store.set(k, e),
+      prune: async (t) => {
+        for (const [k, e] of store) if (e.expires <= t) store.delete(k)
+      },
+    }
+    await createFetcher({ cache, now: () => 10 }).prune()
+    expect([...store.keys()]).toEqual(['fresh'])
+  })
+})

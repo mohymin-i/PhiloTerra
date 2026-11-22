@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ExternalLink, QueryStatus, Toggle } from '../../components/ui'
-import { lifespan, peopleNear, personAround, type NearbyPerson } from '../../data/history'
+import { lifespan, peopleAround, peopleNear, type NearbyPerson } from '../../data/history'
 import { useQuery } from '../../lib/useQuery'
 import { wikidataArticleUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
@@ -31,7 +31,7 @@ export function PeoplePanel({ place, year }: PanelProps) {
       />
       <QueryStatus query={query} empty="No notable people recorded near here.">
         {(people) => {
-          const list = scope === 'all' ? people : people.filter((p) => personAround(p, year))
+          const list = scope === 'all' ? people : peopleAround(people, year)
           if (list.length === 0) {
             return (
               <p className="muted small">

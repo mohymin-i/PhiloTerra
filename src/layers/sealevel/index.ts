@@ -1,6 +1,6 @@
 import type { LayerDef } from '../types'
-import { SEA_LEVEL_RANGE } from '../../data/earth'
 import { SeaLevelPanel } from './SeaLevelPanel'
+import { SEA_LEVEL_RANGE } from '../../data/earth'
 
 export const seaLevelLayer: LayerDef = {
   id: 'sealevel',

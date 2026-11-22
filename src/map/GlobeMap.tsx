@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { GlobeControl, Map as MlMap, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
@@ -119,7 +119,11 @@ function MapChildren({ map }: { map: MlMap }) {
         const layer = getLayer(id)
         if (!layer?.MapLayer || !layerSupports(layer, year)) return null
         const { MapLayer } = layer
-        return <MapLayer key={id} map={map} year={year} />
+        return (
+          <Suspense key={id} fallback={null}>
+            <MapLayer map={map} year={year} />
+          </Suspense>
+        )
       })}
     </>
   )

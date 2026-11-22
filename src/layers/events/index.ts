@@ -1,6 +1,6 @@
 import type { LayerDef } from '../types'
-import { EventsMapLayer } from './EventsMapLayer'
 import { EventsPanel } from './EventsPanel'
+import { EventsMapLayer } from './EventsMapLayer'
 
 export const eventsLayer: LayerDef = {
   id: 'events',

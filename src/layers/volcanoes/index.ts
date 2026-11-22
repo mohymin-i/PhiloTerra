@@ -1,6 +1,6 @@
 import type { LayerDef } from '../types'
-import { VolcanoesMapLayer } from './VolcanoesMapLayer'
 import { VolcanoesPanel } from './VolcanoesPanel'
+import { VolcanoesMapLayer } from './VolcanoesMapLayer'
 
 export const volcanoesLayer: LayerDef = {
   id: 'volcanoes',
