@@ -11,4 +11,6 @@ export default defineConfig({
   // moves the main module away from it and the worker fails to load.
   optimizeDeps: { exclude: ['maplibre-gl'] },
   build: { chunkSizeWarningLimit: 1500 },
+  // MapLibre's worker is an ES module (see src/map/maplibreWorker.ts).
+  worker: { format: 'es' },
 })

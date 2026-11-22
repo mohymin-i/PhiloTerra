@@ -46,5 +46,7 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - Check data licences before self-hosting: the World Atlas of Night Sky Brightness forbids redistribution, so light pollution is estimated from public-domain NASA Black Marble instead.
 - Open-Meteo counts long date ranges as many calls (30 years of daily data ≈ 235). Keep multi-year requests out of the per-place path, or self-host the result.
 - The Wikidata Query Service times out on "people near a big city" and on bulk scans; use QLever (`qlever.dev`) for offline dataset builds. Both return BCE years in astronomical numbering (`-0752` = 753 BCE), matching `src/time/time.ts`.
-- `vite.config.ts` excludes `maplibre-gl` from dependency pre-bundling; otherwise its web worker fails to load in dev and the map stays blank.
+- MapLibre v6's web worker needs two fixes: `vite.config.ts` excludes `maplibre-gl` from dependency pre-bundling (dev), and `src/map/maplibreWorker.ts` bundles the worker via `?worker&url` + `setWorkerUrl` with `worker.format: 'es'` (production). Without them the map stays blank.
+- `satellite.js` is pinned to 6.0.2: v7 bundles a WASM/pthreads build that breaks the Vite production build.
+- Always check the **exit code** of `npm run build` (don't pipe it through `tail`): a failing build can still print a plausible last line.
 - MapLibre's CSS sets `position: relative` on the map container and loads after `index.css`; size the container explicitly and use more specific selectors to override `.maplibregl-*` styles.

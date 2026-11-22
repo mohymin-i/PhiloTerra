@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GlobeControl, Map as MlMap, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import './maplibreWorker'
 import { useAppStore } from '../state/store'
 import { getLayer } from '../layers/registry'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
