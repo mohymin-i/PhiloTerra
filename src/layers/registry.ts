@@ -1,4 +1,9 @@
 import type { LayerDef } from './types'
+import { volcanoesLayer } from './volcanoes'
+import { speciesLayer } from './species'
+import { seaLevelLayer } from './sealevel'
+import { earthquakesLayer } from './earthquakes'
+import { bathymetryLayer } from './bathymetry'
 import { auroraLayer } from './aurora'
 import { bordersLayer } from './borders'
 import { dayNightLayer } from './daynight'
@@ -27,6 +32,11 @@ export const LAYERS: LayerDef[] = [
   eventsLayer,
   bordersLayer,
   deepTimeLayer,
+  earthquakesLayer,
+  volcanoesLayer,
+  speciesLayer,
+  seaLevelLayer,
+  bathymetryLayer,
   graticuleLayer,
 ]
 

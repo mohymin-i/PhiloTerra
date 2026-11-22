@@ -22,6 +22,14 @@ export function QueryStatus<T>({
         {limited
           ? "This free data service's daily limit has been reached. Try again later."
           : "Couldn't load this right now."}
+        {!limited && query.retry && (
+          <>
+            {' '}
+            <button className="link-button" onClick={query.retry}>
+              Try again
+            </button>
+          </>
+        )}
       </p>
     )
   }

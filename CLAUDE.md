@@ -17,6 +17,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s)
 - `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
 - `node scripts/build-skyglow.ts`: rebuild `public/data/sky/skyglow.png` (light-pollution estimate from NASA Black Marble via GIBS)
+- `node scripts/build-earth-data.ts`: rebuild `public/data/earth/` (Smithsonian volcanoes snapshot + 0.25° ETOPO elevation/depth grid)
 - `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 
 ## Constraints
@@ -36,7 +37,8 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - `src/data/`: readers for **self-hosted datasets** in `public/data/` (5°/10° JSON tiles + `index.json`, loaded only near the place). `history.ts` (Wikidata people/events; slider filtering is local), `climate.ts` (TerraClimate normals). Prefer this pattern whenever a live API would be slow or costly per place.
 - `src/sky/`: astronomy in the browser with astronomy-engine. `astro.ts` (sun/moon/planets/eclipses; times shown in **local solar time**, since time zones are modern and need a lookup), `catalog.ts` (stars + proper motion), `project.ts` (J2000 → horizon via `Rotation_EQJ_HOR`, stereographic dome). The planetarium is `src/layers/sky/SkyView.tsx` (canvas, opened from the Sky panel).
 - `src/components/charts/`: dependency-free SVG `LineChart`/`BarChart` (crosshair tooltip, touch, legend + direct labels). Colors come from `--series-n` tokens validated with the dataviz skill; assign slots in order.
-- `useQuery(key, fn)` (`src/lib/useQuery.ts`) for async data in components; the key must capture every input.
+- `useQuery(key, fn)` (`src/lib/useQuery.ts`) for async data in components; the key must capture every input. `QueryStatus` (`src/components/ui.tsx`) renders loading/empty/error states, with a Try again button for failures.
+- `src/map/usePopupOnClick.ts` for clickable map features (layer ids start with `INTERACTIVE_PREFIX` so clicks don't move the selected place).
 - `src/layers/`: one folder per feature, registered in `registry.ts`. A `LayerDef` (`types.ts`) can provide a `MapLayer` (adds sources/layers to the map in an effect, removes them on cleanup), a `Panel` (section in the place panel) and `supportsYear`. Keep the definition in `index.ts` and components in their own `.tsx` files (fast-refresh lint rule).
 - `src/map/GlobeMap.tsx`: creates the map, handles clicks/fly requests, renders active layers' `MapLayer`s.
 - `src/components/`: search box, layer menu, place panel, time slider.

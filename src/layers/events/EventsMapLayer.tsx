@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Popup, type MapLayerMouseEvent } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { eventAround, eventsInBBox, type HistoryEvent } from '../../data/history'
+import { usePopupOnClick } from '../../map/usePopupOnClick'
 import { EMPTY, INTERACTIVE_PREFIX, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import { wikidataArticleUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
@@ -90,25 +90,10 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
     },
   ])
 
-  useEffect(() => {
-    const onClick = (e: MapLayerMouseEvent) => {
-      const f = e.features?.[0]
-      if (!f || f.geometry.type !== 'Point') return
-      const a = document.createElement('a')
-      a.href = wikidataArticleUrl(Number(f.properties.id))
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      a.textContent = String(f.properties.label)
-      new Popup({ offset: 8 })
-        .setLngLat(f.geometry.coordinates as [number, number])
-        .setDOMContent(a)
-        .addTo(map)
-    }
-    map.on('click', DOTS, onClick)
-    return () => {
-      map.off('click', DOTS, onClick)
-    }
-  }, [map])
+  usePopupOnClick(map, DOTS, (p) => ({
+    title: String(p.label),
+    url: wikidataArticleUrl(Number(p.id)),
+  }))
 
   return null
 }

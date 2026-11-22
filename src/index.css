@@ -583,3 +583,15 @@ button.primary {
   font-size: 0.85rem;
   white-space: nowrap;
 }
+.photo-placeholder {
+  height: 96px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #8fb8ff;
+  text-decoration: underline;
+}

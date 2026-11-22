@@ -43,6 +43,8 @@ export const DEFAULT_LAYERS = [
   'events',
   'borders',
   'deeptime',
+  'species',
+  'sealevel',
 ]
 
 export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
