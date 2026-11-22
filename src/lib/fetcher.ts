@@ -44,6 +44,7 @@ export const DEFAULT_HOST_INTERVALS: Record<string, number> = {
   'photon.komoot.io': 300,
   'query.wikidata.org': 500,
   'api.inaturalist.org': 1000,
+  'celestrak.org': 2000,
 }
 
 const WIKIMEDIA_HOST = /(^|\.)(wikipedia|wikimedia|wikidata)\.org$/

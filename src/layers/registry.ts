@@ -1,9 +1,11 @@
 import type { LayerDef } from './types'
+import { auroraLayer } from './aurora'
 import { dayNightLayer } from './daynight'
 import { eventsLayer } from './events'
 import { graticuleLayer } from './graticule'
 import { peopleLayer } from './people'
 import { photosLayer } from './photos'
+import { satellitesLayer } from './satellites'
 import { skyLayer } from './sky'
 import { weatherLayer } from './weather'
 import { wikipediaLayer } from './wikipedia'
@@ -14,6 +16,8 @@ export const LAYERS: LayerDef[] = [
   photosLayer,
   weatherLayer,
   skyLayer,
+  satellitesLayer,
+  auroraLayer,
   dayNightLayer,
   peopleLayer,
   eventsLayer,
