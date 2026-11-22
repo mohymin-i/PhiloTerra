@@ -85,7 +85,10 @@ csv.forEach((line, i) => {
   const [, , alt] = line.split(',')
   const srcRow = Math.floor(i / COLS)
   const col = i % COLS
-  grid[(ROWS - 1 - srcRow) * COLS + col] = Math.max(-32768, Math.min(32767, Math.round(Number(alt))))
+  grid[(ROWS - 1 - srcRow) * COLS + col] = Math.max(
+    -32768,
+    Math.min(32767, Math.round(Number(alt))),
+  )
 })
 await writeFile(join(OUT, 'elevation.bin'), new Uint8Array(grid.buffer))
 await writeFile(
