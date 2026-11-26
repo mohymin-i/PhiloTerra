@@ -14,17 +14,20 @@ type LayerWithoutSource = Omit<LayerSpecification, 'source'> & { type: string }
 
 /**
  * Adds a GeoJSON source plus layers for the component's lifetime and keeps
- * the source's data in sync.
+ * the source's data in sync. Layers go on top, or just below `beforeId`.
  */
 export function useGeoJsonLayer(
   map: MlMap,
   sourceId: string,
   data: FeatureCollection,
   layers: LayerWithoutSource[],
+  beforeId?: string,
 ) {
   useEffect(() => {
     map.addSource(sourceId, { type: 'geojson', data: EMPTY })
-    for (const layer of layers) map.addLayer({ ...layer, source: sourceId } as LayerSpecification)
+    for (const layer of layers) {
+      map.addLayer({ ...layer, source: sourceId } as LayerSpecification, beforeId)
+    }
     return () => {
       for (const layer of layers) if (map.getLayer(layer.id)) map.removeLayer(layer.id)
       if (map.getSource(sourceId)) map.removeSource(sourceId)

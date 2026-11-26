@@ -6,6 +6,7 @@ import { useAppStore } from '../state/store'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
+import { rememberBaseLayers } from './baseLayers'
 import { layerSupports } from '../layers/types'
 
 /** Free OpenStreetMap vector tiles, no API key required. */
@@ -41,6 +42,8 @@ export function GlobeMap() {
     m.on('style.load', () => {
       styleLoaded = true
       setFailed(false)
+      // Before any app layer exists, so deep time knows which layers are the modern map.
+      rememberBaseLayers(m)
       m.setProjection({ type: 'globe' })
       setMap(m)
     })
