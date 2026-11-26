@@ -142,6 +142,121 @@ export async function nearbyPhotos(lat: number, lon: number, radiusM = 2000): Pr
   })
 }
 
+export type NatureTopic = 'geology' | 'flora' | 'fauna'
+
+export interface NatureLink {
+  topic: NatureTopic
+  /** Article title, with " § Section" when the link goes to a section. */
+  label: string
+  url: string
+}
+
+/** Title patterns for each topic, best first ("Fauna of Kenya" redirects to "Wildlife of Kenya"). */
+const NATURE_PATTERNS: [NatureTopic, string][] = [
+  ['geology', 'Geology of'],
+  ['flora', 'Flora of'],
+  ['fauna', 'Fauna of'],
+  ['fauna', 'Wildlife of'],
+]
+
+/** Characters a MediaWiki title can't contain (and "|" would split the query). */
+const NOT_IN_TITLES = /[#<>[\]{}|]/
+
+/** The API's limit on titles per query. */
+const MAX_TITLES = 50
+
+export interface NatureCandidate {
+  topic: NatureTopic
+  area: string
+  title: string
+}
+
+/**
+ * Titles to try for the areas a place lies in, most specific first (city,
+ * state, country): "Geology of California", "Flora of the United States"…
+ * Some countries need "the", so both forms are tried.
+ */
+export function natureCandidates(areas: (string | null | undefined)[]): NatureCandidate[] {
+  const names = [...new Set(areas.filter((a): a is string => !!a && !NOT_IN_TITLES.test(a)))]
+  return names
+    .flatMap((area) =>
+      NATURE_PATTERNS.flatMap(([topic, prefix]) =>
+        [`${prefix} ${area}`, `${prefix} the ${area}`].map((title) => ({ topic, area, title })),
+      ),
+    )
+    .slice(0, MAX_TITLES)
+}
+
+export interface TitleQuery {
+  query?: {
+    normalized?: { from: string; to: string }[]
+    redirects?: { from: string; to: string; tofragment?: string }[]
+    pages?: { title: string; missing?: boolean; invalid?: boolean }[]
+  }
+}
+
+function articleUrl(title: string, section?: string): string {
+  const part = (s: string) => encodeURIComponent(s.replace(/ /g, '_'))
+  return `https://${WIKI_LANG}.wikipedia.org/wiki/${part(title)}${section ? `#${part(section)}` : ''}`
+}
+
+/**
+ * The articles that exist among the candidates, following redirects
+ * (including to a section, e.g. "Geography of Kenya § Geology"), at most
+ * `perTopic` per topic, most specific area first.
+ */
+export function pickNatureLinks(
+  candidates: NatureCandidate[],
+  res: TitleQuery,
+  perTopic = 2,
+): NatureLink[] {
+  const q = res.query ?? {}
+  const normalized = new Map(q.normalized?.map((n) => [n.from, n.to]))
+  const redirects = new Map(q.redirects?.map((r) => [r.from, r]))
+  const existing = new Set(q.pages?.filter((p) => !p.missing && !p.invalid).map((p) => p.title))
+  const areas = new Set(candidates.map((c) => c.area))
+  const seen = new Set<string>()
+  const count: Record<NatureTopic, number> = { geology: 0, flora: 0, fauna: 0 }
+  const links: NatureLink[] = []
+  for (const c of candidates) {
+    if (count[c.topic] >= perTopic) continue
+    const title = normalized.get(c.title) ?? c.title
+    const redirect = redirects.get(title)
+    const target = redirect?.to ?? title
+    const section = redirect?.tofragment
+    if (!existing.has(target)) continue
+    // A redirect to the area's own article says nothing about its nature.
+    if (!section && areas.has(target)) continue
+    // Two candidates can land on one article (Fauna of Kenya → Wildlife of Kenya).
+    const key = `${c.topic}:${target}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    count[c.topic]++
+    links.push({
+      topic: c.topic,
+      label: section ? `${target} § ${section}` : target,
+      url: articleUrl(target, section),
+    })
+  }
+  return links
+}
+
+/** Wikipedia articles on the geology, flora and fauna of a place's areas (one request). */
+export async function natureArticles(areas: (string | null | undefined)[]): Promise<NatureLink[]> {
+  const candidates = natureCandidates(areas)
+  if (candidates.length === 0) return []
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    formatversion: '2',
+    origin: '*',
+    redirects: '1',
+    titles: candidates.map((c) => c.title).join('|'),
+  })
+  const url = `https://${WIKI_LANG}.wikipedia.org/w/api.php?${params}`
+  return pickNatureLinks(candidates, await fetchJson<TitleQuery>(url, { ttlMs: 30 * DAY }))
+}
+
 /** Link to an item's Wikipedia article, falling back to the Wikidata page. */
 export function wikidataArticleUrl(qid: number): string {
   return `https://www.wikidata.org/wiki/Special:GoToLinkedPage/${WIKI_LANG}wiki/Q${qid}`
