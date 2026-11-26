@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { quakesForYear } from '../../data/earth'
 import { useQuery } from '../../lib/useQuery'
+import { useSettledValue } from '../../lib/useSettledValue'
 import { EMPTY, INTERACTIVE_PREFIX, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import { usePopupOnClick } from '../../map/usePopupOnClick'
 import { nowYear } from '../../time/time'
@@ -11,9 +12,13 @@ const DOTS = `${INTERACTIVE_PREFIX}quakes`
 
 /** Earthquakes: last week's near the present, otherwise the selected year's M6+. */
 export function EarthquakesMapLayer({ map, year }: MapLayerProps) {
-  const live = Math.abs(year - nowYear()) < 7 / 365.25
-  const key = live ? 'quakes:live' : `quakes:${Math.floor(year)}`
-  const { data } = useQuery(key, () => quakesForYear(year))
+  // Fetch for the year the slider rests on, not every year a drag passes through.
+  const settled = useSettledValue(year)
+  const now = nowYear()
+  const live = Math.abs(settled - now) < 7 / 365.25
+  // Nothing has been recorded in the future, so there is nothing to fetch.
+  const key = live ? 'quakes:live' : settled > now ? null : `quakes:${Math.floor(settled)}`
+  const { data } = useQuery(key, () => quakesForYear(settled))
 
   const geojson = useMemo<FeatureCollection>(
     () =>

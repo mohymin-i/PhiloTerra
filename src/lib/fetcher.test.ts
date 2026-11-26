@@ -57,6 +57,19 @@ describe('fetcher', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the app's own files to the HTTP cache, so rebuilt data shows at once", async () => {
+    const app = 'https://app.example'
+    const url = `${app}/data/climate/index.json`
+    const cache = memoryCache()
+    cache.entries.set(url, { expires: Infinity, data: { v: 'old' } })
+    const fetchImpl = vi.fn(async () => jsonResponse({ v: 'new' }))
+    expect(await createFetcher({ fetchImpl, cache, appOrigin: app }).fetchJson(url)).toEqual({
+      v: 'new',
+    })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(cache.entries.get(url)?.data).toEqual({ v: 'old' }) // never written either
+  })
+
   it('spaces out requests to rate-limited hosts', async () => {
     vi.useFakeTimers()
     const calls: number[] = []
@@ -111,19 +124,20 @@ describe('fetcher memory limits', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(MEMORY_ENTRIES + 2)
   })
 
-  it('prunes expired entries from the persistent cache', async () => {
+  it('prunes expired entries, and app files older versions stored', async () => {
     const store = new Map<string, CacheEntry>([
-      ['old', { expires: 5, data: 1 }],
-      ['fresh', { expires: 50, data: 2 }],
+      ['https://example.com/old', { expires: 5, data: 1 }],
+      ['https://example.com/fresh', { expires: 50, data: 2 }],
+      ['https://app.example/data/sky/stars.json', { expires: 50, data: 3 }],
     ])
     const cache: PersistentCache = {
       get: async (k) => store.get(k),
       set: async (k, e) => void store.set(k, e),
-      prune: async (t) => {
-        for (const [k, e] of store) if (e.expires <= t) store.delete(k)
+      prune: async (isStale) => {
+        for (const [k, e] of store) if (isStale(k, e)) store.delete(k)
       },
     }
-    await createFetcher({ cache, now: () => 10 }).prune()
-    expect([...store.keys()]).toEqual(['fresh'])
+    await createFetcher({ cache, now: () => 10, appOrigin: 'https://app.example' }).prune()
+    expect([...store.keys()]).toEqual(['https://example.com/fresh'])
   })
 })

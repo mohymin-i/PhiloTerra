@@ -344,6 +344,12 @@ h3 {
   .time-range {
     height: 28px;
   }
+  /* iOS Safari zooms the page into any input under 16px when it gets focus. */
+  input:not([type]),
+  input[type='search'] {
+    font-size: 16px;
+    min-height: 40px;
+  }
 }
 
 /* Panel content */
@@ -554,7 +560,8 @@ details summary {
   clip: rect(0 0 0 0);
 }
 
-.map-error {
+.map-error,
+.app-error {
   position: absolute;
   top: 40%;
   left: 50%;
@@ -563,7 +570,8 @@ details summary {
   padding: 16px;
   max-width: calc(100% - 2 * var(--gutter));
 }
-.map-error p {
+.map-error p,
+.app-error p {
   margin: 0 0 10px;
 }
 

@@ -51,6 +51,14 @@ export function nightLimit(bortle: number, year: number): number {
   return natural - artificialLightFactor(year) * (natural - limitForBortle(bortle))
 }
 
+/**
+ * The Bortle class for a given year: today's class, scaled back the way
+ * `nightLimit` scales the limiting magnitude (classes 1–8 are 0.5 mag apart).
+ */
+export function bortleInYear(bortle: number, year: number): number {
+  return Math.round(1 + artificialLightFactor(year) * (bortle - 1))
+}
+
 let grid: Promise<Uint8ClampedArray | null> | null = null
 
 function load(): Promise<Uint8ClampedArray | null> {

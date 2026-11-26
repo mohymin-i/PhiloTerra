@@ -99,8 +99,13 @@ export function parseYearInput(input: string): number | null {
   if (m) return -Number(m[1])
   m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (m) {
-    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12))
-    return Number.isNaN(d.getTime()) ? null : dateToYear(d)
+    const [year, month, day] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])]
+    // setUTCFullYear, unlike Date.UTC, keeps years 0–99 (Date.UTC makes them 1900–1999).
+    const d = new Date(0)
+    d.setUTCFullYear(year, month, day)
+    d.setUTCHours(12, 0, 0, 0)
+    // Reject dates that would roll over, such as 2024-02-30.
+    return d.getUTCMonth() === month && d.getUTCDate() === day ? dateToYear(d) : null
   }
   return null
 }

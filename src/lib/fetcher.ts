@@ -16,8 +16,8 @@ export interface CacheEntry {
 export interface PersistentCache {
   get(key: string): Promise<CacheEntry | undefined>
   set(key: string, entry: CacheEntry): Promise<void>
-  /** Remove expired entries (so on-device storage doesn't grow forever). */
-  prune?(now: number): Promise<void>
+  /** Remove the entries `isStale` picks (so on-device storage doesn't grow forever). */
+  prune?(isStale: (key: string, entry: CacheEntry | undefined) => boolean): Promise<void>
 }
 
 /**
@@ -64,6 +64,8 @@ interface FetcherDeps {
   cache?: PersistentCache | null
   now?: () => number
   hostIntervals?: Record<string, number>
+  /** The app's own origin; its files skip IndexedDB (see `persists`). */
+  appOrigin?: string | null
 }
 
 function idbCache(): PersistentCache | null {
@@ -73,10 +75,10 @@ function idbCache(): PersistentCache | null {
     return {
       get: (key) => idbGet<CacheEntry>(key, store),
       set: (key, entry) => idbSet(key, entry, store),
-      prune: async (now) => {
+      prune: async (isStale) => {
         const all = await entries<string, CacheEntry>(store)
-        const expired = all.filter(([, e]) => !e || e.expires <= now).map(([k]) => k)
-        if (expired.length) await delMany(expired, store)
+        const stale = all.filter(([k, e]) => isStale(k, e)).map(([k]) => k)
+        if (stale.length) await delMany(stale, store)
       },
     }
   } catch {
@@ -89,6 +91,21 @@ export function createFetcher(deps: FetcherDeps = {}) {
   const persistent = deps.cache === undefined ? idbCache() : deps.cache
   const now = deps.now ?? Date.now
   const intervals = deps.hostIntervals ?? DEFAULT_HOST_INTERVALS
+  const appOrigin =
+    deps.appOrigin === undefined
+      ? typeof location === 'undefined'
+        ? null
+        : location.origin
+      : deps.appOrigin
+
+  /**
+   * The app's own files (public/data) are left to the browser's HTTP cache,
+   * which revalidates them, so a rebuilt dataset reaches users at once;
+   * IndexedDB would keep serving the old copy until its TTL ran out.
+   */
+  function persists(url: string): boolean {
+    return new URL(url).origin !== appOrigin
+  }
 
   // A Map keeps insertion order, so re-inserting on use makes it an LRU.
   const memory = new Map<string, CacheEntry>()
@@ -119,7 +136,8 @@ export function createFetcher(deps: FetcherDeps = {}) {
 
   async function load<T>(url: string, opts: FetchOptions): Promise<T> {
     const ttl = opts.ttlMs ?? DAY
-    const stored = await readPersistent(url)
+    const persist = persists(url)
+    const stored = persist ? await readPersistent(url) : undefined
     if (stored && stored.expires > now()) {
       remember(url, stored)
       return stored.data as T
@@ -136,7 +154,7 @@ export function createFetcher(deps: FetcherDeps = {}) {
 
     const entry = { expires: now() + ttl, data }
     remember(url, entry)
-    persistent?.set(url, entry).catch(() => {})
+    if (persist) persistent?.set(url, entry).catch(() => {})
     return data
   }
 
@@ -156,9 +174,18 @@ export function createFetcher(deps: FetcherDeps = {}) {
     return p
   }
 
-  /** Drop expired entries from on-device storage. */
+  /** Drop expired entries from on-device storage, and app files stored by older versions. */
   function prune(): Promise<void> {
-    return persistent?.prune?.(now()).catch(() => {}) ?? Promise.resolve()
+    const t = now()
+    const isStale = (key: string, e: CacheEntry | undefined) => {
+      if (!e || e.expires <= t) return true
+      try {
+        return !persists(key)
+      } catch {
+        return true // not a URL: nothing this version would read
+      }
+    }
+    return persistent?.prune?.(isStale).catch(() => {}) ?? Promise.resolve()
   }
 
   return { fetchJson, prune }

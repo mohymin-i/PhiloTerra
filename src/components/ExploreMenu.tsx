@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '../state/store'
-import { readUrlState, writeUrlState } from '../state/url'
+import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
 import { DESTINATIONS, destinationTarget } from '../explore/destinations'
 import { surprise } from '../explore/random'
@@ -66,14 +66,7 @@ export function ExploreMenu() {
   }
 
   function openBookmark(b: Bookmark) {
-    const u = readUrlState(b.hash)
-    goTo({
-      view: u.view ?? useAppStore.getState().view,
-      place: u.place ?? null,
-      year: u.year,
-      timeMode: u.timeMode,
-      activeLayers: u.activeLayers,
-    })
+    goTo(targetFromHash(b.hash, useAppStore.getState().view))
     setOpen(false)
   }
 

@@ -42,13 +42,16 @@ function dataUrl(path: string): string {
 const indexes = new Map<Kind, Promise<Set<string>>>()
 
 function tileIndex(kind: Kind): Promise<Set<string>> {
-  let p = indexes.get(kind)
-  if (!p) {
-    p = fetchJson<string[]>(dataUrl(`${kind}/index.json`), { ttlMs: DAY })
-      .then((keys) => new Set(keys))
-      .catch(() => new Set<string>())
-    indexes.set(kind, p)
-  }
+  const cached = indexes.get(kind)
+  if (cached) return cached
+  const p = fetchJson<string[]>(dataUrl(`${kind}/index.json`), { ttlMs: DAY }).then(
+    (keys) => new Set(keys),
+  )
+  indexes.set(kind, p)
+  // Forget a failed load, so the panel shows the error and "Try again" really retries.
+  p.catch(() => {
+    if (indexes.get(kind) === p) indexes.delete(kind)
+  })
   return p
 }
 

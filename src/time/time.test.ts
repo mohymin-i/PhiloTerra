@@ -54,6 +54,12 @@ describe('formatting and parsing', () => {
     expect(parseYearInput('soon')).toBeNull()
   })
 
+  it('parses ISO dates in years 0–99 as antiquity, and rejects impossible dates', () => {
+    expect(Math.floor(parseYearInput('0079-08-24')!)).toBe(79)
+    expect(parseYearInput('2024-02-30')).toBeNull()
+    expect(parseYearInput('2024-13-01')).toBeNull()
+  })
+
   it('converts Ma both ways', () => {
     expect(yearToMa(maToYear(252))).toBeCloseTo(252)
   })
