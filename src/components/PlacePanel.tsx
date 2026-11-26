@@ -1,5 +1,6 @@
 import { memo, Suspense, useEffect } from 'react'
 import { getLayer } from '../layers/registry'
+import { ErrorBoundary } from './ErrorBoundary'
 import { reverseGeocode } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
 import { layerSupports, type LayerDef } from '../layers/types'
@@ -65,9 +66,21 @@ const PanelSection = memo(function PanelSection({
   return (
     <section>
       <h3>{layer.name}</h3>
-      <Suspense fallback={<p className="muted small">Loading…</p>}>
-        <Panel place={place} year={year} />
-      </Suspense>
+      <ErrorBoundary
+        resetKey={`${place.lat},${place.lon},${year}`}
+        fallback={(reset) => (
+          <p className="muted small">
+            This section couldn't be shown.{' '}
+            <button className="link-button" onClick={reset}>
+              Try again
+            </button>
+          </p>
+        )}
+      >
+        <Suspense fallback={<p className="muted small">Loading…</p>}>
+          <Panel place={place} year={year} />
+        </Suspense>
+      </ErrorBoundary>
     </section>
   )
 })

@@ -21,8 +21,10 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
   const [events, setEvents] = useState<HistoryEvent[]>([])
 
   useEffect(() => {
-    let cancelled = false
+    // Only the latest view's result counts: an older, slower load must not overwrite it.
+    let latest = 0
     const load = () => {
+      const id = ++latest
       if (map.getZoom() < EVENTS_MIN_ZOOM) {
         setEvents([])
         return
@@ -34,13 +36,16 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
         west: b.getWest(),
         east: b.getEast(),
       })
-        .then((list) => !cancelled && setEvents(list))
+        .then((list) => {
+          // Most notable first, once per load, so the MAX_SHOWN cap keeps the best-known.
+          if (id === latest) setEvents(list.sort((a, b) => b.sitelinks - a.sitelinks))
+        })
         .catch(() => {})
     }
     load()
     map.on('moveend', load)
     return () => {
-      cancelled = true
+      latest = -1
       map.off('moveend', load)
     }
   }, [map])

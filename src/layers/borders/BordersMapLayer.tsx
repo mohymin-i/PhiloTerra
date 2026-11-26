@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { colorIndex } from '../../data/borders'
+import { useSettledValue } from '../../lib/useSettledValue'
 import { EMPTY, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import type { MapLayerProps } from '../types'
 import { useBorders } from './useBorders'
@@ -18,7 +19,11 @@ const TINTS = [
 ]
 
 export function BordersMapLayer({ map, year }: MapLayerProps) {
-  const { data } = useBorders(year)
+  // Snapshots are several MB: load one when the slider rests, not one per snapshot a drag crosses.
+  const { data: loaded } = useBorders(useSettledValue(year))
+  // Keep the previous snapshot on the map until the next one arrives, instead of a blank globe.
+  const [data, setData] = useState(loaded)
+  if (loaded && loaded !== data) setData(loaded)
 
   const geojson = useMemo<FeatureCollection>(() => {
     if (!data) return EMPTY

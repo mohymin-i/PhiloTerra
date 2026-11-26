@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { artificialLightFactor, bortleFromValue, limitForBortle, nightLimit } from './skyglow'
+import {
+  artificialLightFactor,
+  bortleFromValue,
+  bortleInYear,
+  limitForBortle,
+  nightLimit,
+} from './skyglow'
 
 describe('skyglow estimate', () => {
   it('classifies sample places sensibly', () => {
@@ -23,5 +29,12 @@ describe('skyglow estimate', () => {
     expect(artificialLightFactor(2026)).toBe(1)
     expect(nightLimit(9, -43)).toBe(7.6)
     expect(nightLimit(9, 2026)).toBe(4.0)
+  })
+
+  it('scales the Bortle class back for past years, like the limiting magnitude', () => {
+    expect(bortleInYear(9, 2026)).toBe(9)
+    expect(bortleInYear(9, 1935)).toBe(5)
+    expect(bortleInYear(9, 1492)).toBe(1)
+    expect(limitForBortle(bortleInYear(7, 1935))).toBeCloseTo(nightLimit(7, 1935))
   })
 })

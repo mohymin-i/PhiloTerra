@@ -13,7 +13,7 @@ import {
   visiblePlanets,
 } from '../../sky/astro'
 import type { PanelProps } from '../types'
-import { BORTLE_LABELS, artificialLightFactor, bortleAt } from '../../sky/skyglow'
+import { BORTLE_LABELS, artificialLightFactor, bortleAt, bortleInYear } from '../../sky/skyglow'
 import { useQuery } from '../../lib/useQuery'
 import { lazyNamed } from '../lazy'
 
@@ -27,6 +27,8 @@ export function SkyPanel({ place, year }: PanelProps) {
     bortleAt(place.lat, place.lon),
   ).data
   const lightFactor = artificialLightFactor(year)
+  // The class for the slider's year, matching the planetarium's star count.
+  const then = bortle == null ? null : bortleInYear(bortle, year)
 
   // Everything below is per local day (sunrise, tonight's planets, next
   // eclipses), so only recompute when the day changes, not on every slider step.
@@ -93,13 +95,13 @@ export function SkyPanel({ place, year }: PanelProps) {
         <dd>
           {lightFactor === 0
             ? 'Naturally dark: before electric lighting'
-            : bortle != null && (
+            : then != null && (
                 <>
-                  Bortle {bortle}, {BORTLE_LABELS[bortle - 1]}
+                  Bortle {then}, {BORTLE_LABELS[then - 1]}
                   <span className="muted small">
                     {' '}
                     · estimated from NASA 2016 night lights
-                    {lightFactor < 1 && ', scaled back for this year'}
+                    {lightFactor < 1 && `, scaled back from Bortle ${bortle} for this year`}
                   </span>
                 </>
               )}

@@ -45,7 +45,14 @@ export function decode(values: number[]): MonthlyNormal[] {
 }
 
 async function cell(r: number, c: number): Promise<number[] | undefined> {
-  index ??= fetchJson<string[]>(url('index.json'), { ttlMs: DAY }).then((k) => new Set(k))
+  if (!index) {
+    const p = fetchJson<string[]>(url('index.json'), { ttlMs: DAY }).then((k) => new Set(k))
+    // Forget a failed load, so "Try again" really retries.
+    p.catch(() => {
+      if (index === p) index = null
+    })
+    index = p
+  }
   const key = `${Math.floor(r / TILE_CELLS)}_${Math.floor(c / TILE_CELLS)}`
   if (!(await index).has(key)) return undefined
   const tile = await fetchJson<Tile>(url(`${key}.json`), { ttlMs: 365 * DAY })

@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useAppStore } from '../state/store'
 import { getLayer } from '../layers/registry'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { layerSupports } from '../layers/types'
 
@@ -119,10 +120,13 @@ function MapChildren({ map }: { map: MlMap }) {
         const layer = getLayer(id)
         if (!layer?.MapLayer || !layerSupports(layer, year)) return null
         const { MapLayer } = layer
+        // A failing layer disappears from the map; the rest of the app keeps working.
         return (
-          <Suspense key={id} fallback={null}>
-            <MapLayer map={map} year={year} />
-          </Suspense>
+          <ErrorBoundary key={id} fallback={() => null}>
+            <Suspense fallback={null}>
+              <MapLayer map={map} year={year} />
+            </Suspense>
+          </ErrorBoundary>
         )
       })}
     </>
