@@ -1,0 +1,270 @@
+{
+  "losAngeles": {
+    "batchcomplete": true,
+    "query": {
+      "redirects": [
+        {
+          "from": "Wildlife of the United States",
+          "to": "Fauna of the United States"
+        },
+        {
+          "from": "Wildlife of California",
+          "to": "Fauna of California"
+        },
+        {
+          "from": "Geology of California",
+          "to": "Geology and geological history of California"
+        },
+        {
+          "from": "Flora of California",
+          "to": "List of California native plants"
+        }
+      ],
+      "pages": [
+        {
+          "ns": 0,
+          "title": "Wildlife of United States",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of United States",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of United States",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of United States",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of the California",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of the California",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of the California",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of the California",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of the Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of the Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of the Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of the Los Angeles",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of Los Angeles",
+          "missing": true
+        },
+        {
+          "pageid": 593915,
+          "ns": 0,
+          "title": "Geology of the United States"
+        },
+        {
+          "pageid": 5183239,
+          "ns": 0,
+          "title": "List of California native plants"
+        },
+        {
+          "pageid": 8853256,
+          "ns": 0,
+          "title": "Fauna of the United States"
+        },
+        {
+          "pageid": 13523184,
+          "ns": 0,
+          "title": "Flora of the United States"
+        },
+        {
+          "pageid": 39042490,
+          "ns": 0,
+          "title": "Fauna of California"
+        },
+        {
+          "pageid": 63961963,
+          "ns": 0,
+          "title": "Geology and geological history of California"
+        }
+      ]
+    }
+  },
+  "nairobi": {
+    "batchcomplete": true,
+    "query": {
+      "redirects": [
+        {
+          "from": "Fauna of Kenya",
+          "to": "Wildlife of Kenya"
+        },
+        {
+          "from": "Geology of Kenya",
+          "to": "Geography of Kenya",
+          "tofragment": "Geology"
+        }
+      ],
+      "pages": [
+        {
+          "ns": 0,
+          "title": "Wildlife of the Kenya",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of the Kenya",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of the Kenya",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of Kenya",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of the Kenya",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of the Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of the Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of the Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of the Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of Nairobi County",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of the Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Wildlife of Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of the Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Fauna of Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of the Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Flora of Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of the Nairobi",
+          "missing": true
+        },
+        {
+          "ns": 0,
+          "title": "Geology of Nairobi",
+          "missing": true
+        },
+        {
+          "pageid": 16654,
+          "ns": 0,
+          "title": "Geography of Kenya"
+        },
+        {
+          "pageid": 12310843,
+          "ns": 0,
+          "title": "Wildlife of Kenya"
+        }
+      ]
+    }
+  }
+}

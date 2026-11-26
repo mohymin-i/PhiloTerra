@@ -63,18 +63,30 @@ export async function searchPlaces(query: string): Promise<GeocodeResult[]> {
   return res.features.map(toResult)
 }
 
-/** Details for a point: display name and ISO country code (both null at sea). */
-export async function reverseGeocodeDetails(
-  lat: number,
-  lon: number,
-): Promise<{ name: string | null; countryCode: string | null }> {
+export interface PlaceDetails {
+  /** Display name, or null at sea / in unmapped areas. */
+  name: string | null
+  countryCode: string | null
+  /** English names of the areas around the point (any may be missing). */
+  city?: string
+  state?: string
+  country?: string
+}
+
+/** Details for a point: display name, country and the areas it lies in. */
+export async function reverseGeocodeDetails(lat: number, lon: number): Promise<PlaceDetails> {
   // Round to ~100 m so nearby clicks share a cache entry.
   const url = `${PHOTON}/reverse?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&lang=en`
   const res = await fetchJson<PhotonResponse>(url, { ttlMs: 30 * DAY })
   const p = res.features[0]?.properties
+  // A result that is itself a city (or state, country) names it in `name`.
+  const own = (type: string) => (p?.type === type ? p.name : undefined)
   return {
     name: p ? labelFor(p) : null,
     countryCode: p?.countrycode?.toUpperCase() ?? null,
+    city: p?.city ?? own('city'),
+    state: p?.state ?? own('state'),
+    country: p?.country ?? own('country'),
   }
 }
 

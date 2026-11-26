@@ -6,7 +6,8 @@ export const wikipediaLayer: LayerDef = {
   id: 'wikipedia',
   name: 'Wikipedia',
   category: 'Place',
-  description: 'Wikipedia articles about things near the selected place.',
+  description:
+    'Wikipedia articles about landmarks near the selected place, and about the geology, flora and fauna of its area.',
   Panel: WikipediaPanel,
   MapLayer: WikipediaMapLayer,
 }
