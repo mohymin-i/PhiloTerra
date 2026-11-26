@@ -11,6 +11,16 @@ describe('curated destinations', () => {
     expect(yearToDate(utcYear(1969, 7, 16, 13, 32))!.toISOString()).toBe('1969-07-16T13:32:00.000Z')
   })
 
+  it('give Gregorian dates, converting those historians give in the Julian calendar', () => {
+    const date = (id: string) => {
+      const when = DESTINATIONS.find((d) => d.id === id)!.when as number
+      return yearToDate(when)!.toISOString().split('T')[0]
+    }
+    expect(date('ides-of-march')).toBe('-000043-03-13')
+    expect(date('constantinople')).toBe('1453-06-07')
+    expect(date('apollo-11')).toBe('1969-07-16')
+  })
+
   it('only use real layers, available at their moment', () => {
     const ids = new Set(LAYERS.map((l) => l.id))
     for (const d of DESTINATIONS) {

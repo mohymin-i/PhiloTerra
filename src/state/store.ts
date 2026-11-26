@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { nowYear, type TimeMode } from '../time/time'
+import { readJson, writeJson } from '../lib/storage'
+import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
 import { readUrlState } from './url'
 
 export interface Place {
@@ -24,6 +25,8 @@ export interface AppState {
   activeLayers: string[]
   /** A one-off request for the map to fly somewhere (e.g. from search). */
   flyRequest: (MapView & { id: number }) | null
+  /** How times of day are shown. A per-device preference, not part of shared links. */
+  clock: ClockFormat
 
   setView(view: MapView): void
   setPlace(place: Place | null): void
@@ -31,6 +34,7 @@ export interface AppState {
   setTimeMode(mode: TimeMode): void
   toggleLayer(id: string): void
   flyTo(view: MapView): void
+  setClock(clock: ClockFormat): void
   /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
   goTo(target: Target): void
 }
@@ -62,6 +66,8 @@ export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
 const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)
 
+const CLOCK_KEY = 'philoterra.clock.v1'
+
 export const useAppStore = create<AppState>()((set) => ({
   view: initial.view ?? DEFAULT_VIEW,
   place: initial.place ?? null,
@@ -69,6 +75,7 @@ export const useAppStore = create<AppState>()((set) => ({
   timeMode: initial.timeMode ?? 'historical',
   activeLayers: initial.activeLayers ?? DEFAULT_LAYERS,
   flyRequest: null,
+  clock: readJson<unknown>(CLOCK_KEY, '24h') === '12h' ? '12h' : '24h',
 
   setView: (view) => set({ view }),
   setPlace: (place) => set({ place }),
@@ -81,6 +88,10 @@ export const useAppStore = create<AppState>()((set) => ({
         : [...s.activeLayers, id],
     })),
   flyTo: (view) => set((s) => ({ flyRequest: { ...view, id: (s.flyRequest?.id ?? 0) + 1 } })),
+  setClock: (clock) => {
+    writeJson(CLOCK_KEY, clock)
+    set({ clock })
+  },
   goTo: (t) =>
     set((s) => ({
       place: t.place === undefined ? s.place : t.place,

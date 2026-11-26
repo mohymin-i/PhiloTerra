@@ -21,7 +21,7 @@ import {
   SearchRiseSet,
   SiderealTime,
 } from 'astronomy-engine'
-import { yearToDate } from '../time/time'
+import { formatClock, yearToDate, type ClockFormat } from '../time/time'
 
 const J2000_MS = Date.UTC(2000, 0, 1, 12)
 const MS_PER_DAY = 86_400_000
@@ -50,12 +50,15 @@ export function localMidnight(t: AstroTime, lon: number): AstroTime {
   return new AstroTime(Math.floor(localDays) - 0.5 - solarOffsetDays(lon))
 }
 
-/** Local solar clock time, e.g. "06:42". */
-export function formatSolarTime(t: AstroTime | null, lon: number): string {
+/** Local solar clock time, e.g. "06:42" (or "6:42 AM" on a 12-hour clock). */
+export function formatSolarTime(
+  t: AstroTime | null,
+  lon: number,
+  clock: ClockFormat = '24h',
+): string {
   if (!t) return '—'
   const local = t.ut + 0.5 + solarOffsetDays(lon)
-  const minutes = Math.round((local - Math.floor(local)) * 1440) % 1440
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  return formatClock((local - Math.floor(local)) * 1440, clock)
 }
 
 /** Fraction of the local solar day (0 = midnight, 0.5 = solar noon). */

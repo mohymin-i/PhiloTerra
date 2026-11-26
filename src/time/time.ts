@@ -3,6 +3,10 @@
  * *astronomical* year. Year 0 is 1 BCE, -1 is 2 BCE, and 2026.5 is roughly
  * the middle of 2026. One number covers deep geologic time, history, the
  * present and the future, and every layer reads the same value.
+ *
+ * Every date is in the Gregorian calendar, extended back before its 1582
+ * introduction (as JS Date does). Dates that sources give in the Julian
+ * calendar are converted with `fromJulianCalendar`.
  */
 
 /** Reference year for "before present" (BP), following the radiocarbon convention. */
@@ -35,6 +39,41 @@ export function yearToDate(year: number): Date | null {
   const start = startOfYearMs(y)
   const end = startOfYearMs(y + 1)
   return new Date(start + (year - y) * (end - start))
+}
+
+/** Days from 1970-01-01 to the Julian Day Number epoch's day count. */
+const UNIX_EPOCH_JDN = 2_440_588
+
+/**
+ * Decimal (Gregorian) year for a date given in the Julian calendar, as
+ * historians give dates before 1582: Julian 29 May 1453 is 7 June, Gregorian.
+ * `year` is astronomical (-43 = 44 BCE); hour and minute are UTC.
+ */
+export function fromJulianCalendar(
+  year: number,
+  month: number,
+  day: number,
+  hour = 12,
+  minute = 0,
+): number {
+  // Julian calendar date → Julian Day Number (Fliegel & Van Flandern).
+  const a = Math.floor((14 - month) / 12)
+  const y = year + 4800 - a
+  const m = month + 12 * a - 3
+  const jdn = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32_083
+  const ms = (jdn - UNIX_EPOCH_JDN) * 86_400_000 + (hour * 60 + minute) * 60_000
+  return dateToYear(new Date(ms))
+}
+
+export type ClockFormat = '24h' | '12h'
+
+/** A time of day from minutes after midnight: "18:05", or "6:05 PM" on a 12-hour clock. */
+export function formatClock(minutes: number, clock: ClockFormat = '24h'): string {
+  const total = ((Math.round(minutes) % 1440) + 1440) % 1440
+  const h = Math.floor(total / 60)
+  const mm = String(total % 60).padStart(2, '0')
+  if (clock === '12h') return `${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`
+  return `${String(h).padStart(2, '0')}:${mm}`
 }
 
 let nowCache = { ms: -Infinity, year: 0 }

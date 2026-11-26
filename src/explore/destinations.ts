@@ -1,8 +1,10 @@
 /**
  * Curated place-and-moment highlights for "Explore". Years are astronomical
  * (0 = 1 BCE) with the fraction giving the date; 'now' means the present.
+ * Dates are Gregorian, like everywhere in the app: events that historians
+ * date in the Julian calendar are entered that way and converted.
  */
-import { dateToYear, maToYear, nowYear, type TimeMode } from '../time/time'
+import { dateToYear, fromJulianCalendar, maToYear, nowYear, type TimeMode } from '../time/time'
 import type { Target } from '../state/store'
 
 export interface Destination {
@@ -30,11 +32,12 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'ides-of-march',
     title: 'The Ides of March, Rome',
-    blurb: 'Julius Caesar is assassinated near the Theatre of Pompey.',
+    blurb:
+      '13 March 44 BCE (the Ides, 15 March, in the Julian calendar): Caesar is assassinated near the Theatre of Pompey.',
     lat: 41.8955,
     lon: 12.4733,
     zoom: 13,
-    when: utcYear(-43, 3, 15, 10),
+    when: fromJulianCalendar(-43, 3, 15, 10),
     layers: ['people', 'events', 'borders', 'sky'],
   },
   {
@@ -64,7 +67,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 40.7489,
     lon: 14.4848,
     zoom: 11,
-    when: utcYear(79, 10, 24, 13),
+    when: fromJulianCalendar(79, 10, 24, 13),
     layers: ['volcanoes', 'events', 'people', 'borders'],
   },
   {
@@ -110,11 +113,11 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'constantinople',
     title: 'The fall of Constantinople',
-    blurb: '29 May 1453: the end of the Byzantine Empire.',
+    blurb: '7 June 1453 (29 May in the Julian calendar): the end of the Byzantine Empire.',
     lat: 41.0086,
     lon: 28.9802,
     zoom: 12,
-    when: utcYear(1453, 5, 29, 6),
+    when: fromJulianCalendar(1453, 5, 29, 6),
     layers: ['borders', 'events', 'people'],
   },
   {
