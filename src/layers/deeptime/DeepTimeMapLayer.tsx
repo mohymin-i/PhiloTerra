@@ -6,6 +6,7 @@ import { coastlines, paleoPosition, snapMa } from '../../data/deepTime'
 import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
 import { EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import { baseLayerIds, bottomLayerId } from '../../map/baseLayers'
 import { yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
 
@@ -13,8 +14,9 @@ const OCEAN = '#1d4f7a'
 const LAND = '#b9a77a'
 
 /**
- * Replaces the modern map with reconstructed continents for the slider's
- * time: the base layers are hidden while this layer is shown.
+ * Replaces the modern base map with reconstructed continents for the
+ * slider's time. Only the base style's layers are hidden; app overlays
+ * (grid, Wikipedia dots, ocean depth…) stay visible on top.
  */
 export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
   const target = snapMa(yearToMa(year))
@@ -25,9 +27,10 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
     return () => clearTimeout(t)
   }, [target])
 
-  // Hide the modern base map, and restore it on cleanup.
+  // Hide the modern base map (not app overlays), and restore it on cleanup.
   useEffect(() => {
-    const base: LayerSpecification[] = map.getStyle().layers
+    const ids = baseLayerIds(map)
+    const base: LayerSpecification[] = map.getStyle().layers.filter((l) => ids.has(l.id))
     const hidden = base.filter((l) => l.type !== 'background' && l.layout?.visibility !== 'none')
     for (const l of hidden) map.setLayoutProperty(l.id, 'visibility', 'none')
     const bg = base.find((l) => l.type === 'background')
@@ -57,10 +60,17 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
   }, [map, paleo])
   const geojson = useMemo<FeatureCollection>(() => data ?? EMPTY, [data])
 
-  useGeoJsonLayer(map, 'deeptime', geojson, [
-    { id: 'deeptime-land', type: 'fill', paint: { 'fill-color': LAND, 'fill-opacity': 1 } },
-    { id: 'deeptime-coast', type: 'line', paint: { 'line-color': '#6f6040', 'line-width': 0.6 } },
-  ])
+  // Drawn where the base map was (just above its background), so overlays stay on top.
+  useGeoJsonLayer(
+    map,
+    'deeptime',
+    geojson,
+    [
+      { id: 'deeptime-land', type: 'fill', paint: { 'fill-color': LAND, 'fill-opacity': 1 } },
+      { id: 'deeptime-coast', type: 'line', paint: { 'line-color': '#6f6040', 'line-width': 0.6 } },
+    ],
+    bottomLayerId(map),
+  )
   return loading ? (
     <div className="map-status panel" role="status">
       Moving the continents to {ma} million years ago…

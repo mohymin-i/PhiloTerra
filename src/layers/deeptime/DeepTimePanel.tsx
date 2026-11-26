@@ -46,7 +46,8 @@ export function DeepTimePanel({ place, year }: PanelProps) {
       </QueryStatus>
       <p className="muted small">
         Plate reconstruction: GPlates Web Service, Müller et al. (2022). Coastlines show today's
-        continental outlines moved back in time, not ancient sea levels.
+        continental outlines moved back in time, not ancient sea levels. Other map layers (the grid,
+        Wikipedia dots, ocean depth) stay at today's positions.
       </p>
     </>
   )
