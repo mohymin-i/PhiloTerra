@@ -15,6 +15,8 @@ import {
 import type { PanelProps } from '../types'
 import { BORTLE_LABELS, artificialLightFactor, bortleAt, bortleInYear } from '../../sky/skyglow'
 import { useQuery } from '../../lib/useQuery'
+import { Toggle } from '../../components/ui'
+import { useAppStore } from '../../state/store'
 import { lazyNamed } from '../lazy'
 
 /** The planetarium (canvas, star catalog) loads only when opened. */
@@ -22,6 +24,8 @@ const SkyView = lazyNamed(() => import('./SkyView'), 'SkyView')
 
 export function SkyPanel({ place, year }: PanelProps) {
   const [open, setOpen] = useState(false)
+  const clock = useAppStore((s) => s.clock)
+  const setClock = useAppStore((s) => s.setClock)
   const t = astroTimeForYear(year)
   const bortle = useQuery(`bortle:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`, () =>
     bortleAt(place.lat, place.lon),
@@ -51,7 +55,7 @@ export function SkyPanel({ place, year }: PanelProps) {
 
   if (!t || !info) return <p className="muted small">The sky can't be shown for this date.</p>
   const { sun, moon, night, planets, solar, lunar } = info
-  const time = (x: Parameters<typeof formatSolarTime>[0]) => formatSolarTime(x, place.lon)
+  const time = (x: Parameters<typeof formatSolarTime>[0]) => formatSolarTime(x, place.lon, clock)
   const date = (x: NonNullable<typeof night>) => formatSolarDate(x, place.lon)
 
   return (
@@ -117,8 +121,18 @@ export function SkyPanel({ place, year }: PanelProps) {
           {lunar.visible ? ', visible here' : ', not visible here'}
         </dd>
       </dl>
+      <Toggle
+        label="Clock"
+        value={clock}
+        onChange={setClock}
+        options={[
+          { value: '24h', label: '24-hour' },
+          { value: '12h', label: '12-hour' },
+        ]}
+      />
       <p className="muted small">
-        Times are local solar time, which can differ from clock time by an hour or more.
+        Times are local solar time, which can differ from clock time by an hour or more. Dates are
+        Gregorian, extended back before 1582.
       </p>
       {open &&
         createPortal(

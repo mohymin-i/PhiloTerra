@@ -3,6 +3,7 @@ import { QueryStatus } from '../../components/ui'
 import { compass, formatSolarDate, formatSolarTime } from '../../sky/astro'
 import { stationPasses, type Pass } from '../../sky/satellites'
 import { useQuery } from '../../lib/useQuery'
+import { useAppStore } from '../../state/store'
 import { yearToDate } from '../../time/time'
 import type { PanelProps } from '../types'
 
@@ -14,7 +15,8 @@ export function SatellitesPanel({ place, year }: PanelProps) {
   // Recompute per ~10 minutes of slider time and per ~1 km of place.
   const key = `${place.lat.toFixed(2)},${place.lon.toFixed(2)},${Math.floor(from.getTime() / 600_000)}`
   const query = useQuery(key, () => stationPasses(place, from))
-  const time = (d: Date) => formatSolarTime(at(d), place.lon)
+  const clock = useAppStore((s) => s.clock)
+  const time = (d: Date) => formatSolarTime(at(d), place.lon, clock)
 
   return (
     <QueryStatus

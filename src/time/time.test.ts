@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   dateToYear,
+  formatClock,
   formatYear,
+  fromJulianCalendar,
   geologicScale,
   historicalScale,
   maToYear,
@@ -58,6 +60,26 @@ describe('formatting and parsing', () => {
     expect(Math.floor(parseYearInput('0079-08-24')!)).toBe(79)
     expect(parseYearInput('2024-02-30')).toBeNull()
     expect(parseYearInput('2024-13-01')).toBeNull()
+  })
+
+  it('converts Julian-calendar dates to Gregorian', () => {
+    const gregorian = (y: number) => yearToDate(y)!.toISOString().split('T')[0]
+    // The 1582 switch: Julian 4 October was followed by Gregorian 15 October.
+    expect(gregorian(fromJulianCalendar(1582, 10, 5))).toBe('1582-10-15')
+    expect(gregorian(fromJulianCalendar(1453, 5, 29))).toBe('1453-06-07')
+    // The calendars agree from 1 March 200 to 28 February 300.
+    expect(gregorian(fromJulianCalendar(250, 6, 1))).toBe('0250-06-01')
+    // The Ides of March, 44 BCE, was 13 March in the extended Gregorian calendar.
+    expect(gregorian(fromJulianCalendar(-43, 3, 15))).toBe('-000043-03-13')
+  })
+
+  it('formats clock times, 24-hour by default', () => {
+    expect(formatClock(6 * 60 + 5)).toBe('06:05')
+    expect(formatClock(18 * 60 + 5)).toBe('18:05')
+    expect(formatClock(1439.6)).toBe('00:00')
+    expect(formatClock(0, '12h')).toBe('12:00 AM')
+    expect(formatClock(12 * 60, '12h')).toBe('12:00 PM')
+    expect(formatClock(18 * 60 + 5, '12h')).toBe('6:05 PM')
   })
 
   it('converts Ma both ways', () => {

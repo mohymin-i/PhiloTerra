@@ -45,6 +45,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
   const place = useAppStore((s) => s.place)!
   const year = useAppStore((s) => s.year)
   const setYear = useAppStore((s) => s.setYear)
+  const clock = useAppStore((s) => s.clock)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const hits = useRef<Hit[]>([])
@@ -397,7 +398,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
         <div className="time-row">
           <strong>{place.name ?? 'Selected place'}</strong>
           <span className="time-label">
-            {t && `${formatSolarDate(t, place.lon)} · ${formatSolarTime(t, place.lon)}`}
+            {t && `${formatSolarDate(t, place.lon)} · ${formatSolarTime(t, place.lon, clock)}`}
           </span>
           <button onClick={onClose} aria-label="Close planetarium" className="sky-close">
             Close
@@ -412,7 +413,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
             value={Math.round(solarDayFraction(t, place.lon) * 1440) % 1440}
             onChange={(e) => setSolarTime(Number(e.target.value) / 1440)}
             aria-label="Local solar time"
-            aria-valuetext={formatSolarTime(t, place.lon)}
+            aria-valuetext={formatSolarTime(t, place.lon, clock)}
           />
         )}
         <div className="time-row">
@@ -438,7 +439,8 @@ export function SkyView({ onClose }: { onClose: () => void }) {
         </div>
         <p className="muted small">
           Stars: HYG database (CC BY-SA 4.0). Constellation figures: d3-celestial. Positions include
-          precession and proper motion; far from today they are approximate.
+          precession and proper motion; far from today they are approximate. Dates are Gregorian,
+          extended back before 1582.
         </p>
       </div>
     </div>
