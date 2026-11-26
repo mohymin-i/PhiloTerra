@@ -1,3 +1,5 @@
 dist
 node_modules
 package-lock.json
+# Generated datasets (minified on purpose; rebuilt by scripts/build-*.ts)
+public/data
