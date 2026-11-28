@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useDismiss } from '../lib/useDismiss'
 import { LAYERS } from '../layers/registry'
 import { layerSupports, type LayerCategory } from '../layers/types'
 import { useAppStore } from '../state/store'
 
 export function LayerMenu() {
   const [open, setOpen] = useState(false)
+  const menu = useDismiss<HTMLDivElement>(open, setOpen)
   const active = useAppStore((s) => s.activeLayers)
   const year = useAppStore((s) => s.year)
   const toggleLayer = useAppStore((s) => s.toggleLayer)
@@ -15,7 +17,7 @@ export function LayerMenu() {
   for (const l of LAYERS) groups.set(l.category, [...(groups.get(l.category) ?? []), l])
 
   return (
-    <div className="layer-menu panel">
+    <div className="layer-menu panel" ref={menu}>
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         Layers {shown > 0 && `(${shown})`}
       </button>

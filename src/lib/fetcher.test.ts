@@ -104,12 +104,35 @@ describe('fetcher', () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ reason: 'busy' }, 503))
+      .mockResolvedValueOnce(jsonResponse({ reason: 'busy' }, 503))
       .mockResolvedValueOnce(jsonResponse({ ok: true }))
-    const { fetchJson } = createFetcher({ fetchImpl, cache: null })
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
     const error = await fetchJson('https://example.com/x').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(FetchError)
     expect((error as FetchError).body).toContain('busy')
     expect(await fetchJson('https://example.com/x')).toEqual({ ok: true })
+  })
+})
+
+describe('fetcher retries', () => {
+  it('retries a dropped connection or an overloaded server once', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+      .mockResolvedValueOnce(jsonResponse({}, 429))
+      .mockResolvedValueOnce(jsonResponse({ ok: 2 }))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    expect(await fetchJson('https://example.com/a')).toEqual({ ok: 1 })
+    expect(await fetchJson('https://example.com/b')).toEqual({ ok: 2 })
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not retry a request the server refused (4xx)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, 404))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    await expect(fetchJson('https://example.com/missing')).rejects.toBeInstanceOf(FetchError)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 })
 

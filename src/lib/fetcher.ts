@@ -76,6 +76,28 @@ interface FetcherDeps {
   hostIntervals?: Record<string, number>
   /** The app's own origin; its files skip IndexedDB (see `persists`). */
   appOrigin?: string | null
+  /** Pause before retrying a transient failure. */
+  retryDelayMs?: number
+}
+
+/** A dropped connection, or a server that is overloaded or rate-limiting: worth one more try. */
+function isTransient(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof FetchError && (error.status >= 500 || error.status === 429))
+  )
+}
+
+const warned = new Set<string>()
+
+/**
+ * The on-device cache only saves requests; when it fails (private browsing,
+ * a full disk) the app carries on from the network, and says why once.
+ */
+function cacheTrouble(what: string, error: unknown) {
+  if (warned.has(what)) return
+  warned.add(what)
+  console.warn(`PhiloTerra: couldn't ${what} the on-device cache; using the network.`, error)
 }
 
 function idbCache(): PersistentCache | null {
@@ -91,7 +113,8 @@ function idbCache(): PersistentCache | null {
         if (stale.length) await delMany(stale, store)
       },
     }
-  } catch {
+  } catch (e) {
+    cacheTrouble('open', e)
     return null
   }
 }
@@ -101,6 +124,7 @@ export function createFetcher(deps: FetcherDeps = {}) {
   const persistent = deps.cache === undefined ? idbCache() : deps.cache
   const now = deps.now ?? Date.now
   const intervals = deps.hostIntervals ?? DEFAULT_HOST_INTERVALS
+  const retryDelayMs = deps.retryDelayMs ?? 1000
   const appOrigin =
     deps.appOrigin === undefined
       ? typeof location === 'undefined'
@@ -139,7 +163,8 @@ export function createFetcher(deps: FetcherDeps = {}) {
   async function readPersistent(key: string): Promise<CacheEntry | undefined> {
     try {
       return await persistent?.get(key)
-    } catch {
+    } catch (e) {
+      cacheTrouble('read', e)
       return undefined
     }
   }
@@ -154,17 +179,25 @@ export function createFetcher(deps: FetcherDeps = {}) {
     }
 
     const host = new URL(url).hostname
-    await waitForSlot(host)
-
     const headers = new Headers(opts.init?.headers)
     if (WIKIMEDIA_HOST.test(host)) headers.set('Api-User-Agent', USER_AGENT)
-    const res = await fetchImpl(url, { ...opts.init, headers })
-    if (!res.ok) throw await failure(url, res)
+    const request = async () => {
+      await waitForSlot(host)
+      const res = await fetchImpl(url, { ...opts.init, headers })
+      if (!res.ok) throw await failure(url, res)
+      return res
+    }
+    // Free services drop the odd request; one quiet retry saves a "Try again".
+    const res = await request().catch(async (e: unknown) => {
+      if (!isTransient(e)) throw e
+      await new Promise((r) => setTimeout(r, retryDelayMs))
+      return request()
+    })
     const data = (await res.json()) as T
 
     const entry = { expires: now() + ttl, data }
     remember(url, entry)
-    if (persist) persistent?.set(url, entry).catch(() => {})
+    if (persist) persistent?.set(url, entry).catch((e: unknown) => cacheTrouble('write to', e))
     return data
   }
 
@@ -195,7 +228,10 @@ export function createFetcher(deps: FetcherDeps = {}) {
         return true // not a URL: nothing this version would read
       }
     }
-    return persistent?.prune?.(isStale).catch(() => {}) ?? Promise.resolve()
+    return (
+      persistent?.prune?.(isStale).catch((e: unknown) => cacheTrouble('tidy', e)) ??
+      Promise.resolve()
+    )
   }
 
   return { fetchJson, prune }

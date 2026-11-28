@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { accuracyWarning } from '../data/deepTime'
 import { DEEP_TIME_RELEASED } from '../features'
 import { useAppStore } from '../state/store'
@@ -21,8 +21,10 @@ export function TimeSlider() {
   const mode = useAppStore((s) => s.timeMode)
   const { setYear, setTimeMode } = useAppStore.getState()
   const [typed, setTyped] = useState('')
-  const [invalid, setInvalid] = useState(false)
+  // Why the typed date was turned away, or null.
+  const [rejected, setRejected] = useState<string | null>(null)
   const scale = scaleFor(mode)
+  const position = Math.round(scale.toPosition(year) * STEPS)
   // The slider stops at GEO_MAX_MA; earlier dates can be typed in, with a warning.
   const warning = accuracyWarning(yearToMa(year))
 
@@ -35,12 +37,16 @@ export function TimeSlider() {
 
   function submitTyped() {
     const y = parseYearInput(typed)
-    // Dates before the History slider belong to deep time, which is shelved for now.
-    if (y === null || (!DEEP_TIME_RELEASED && y < HISTORICAL_MIN_YEAR)) {
-      setInvalid(true)
+    if (y === null) {
+      setRejected('Try a year like 1492 or 44 BCE, or a date like 2024-04-08.')
       return
     }
-    setInvalid(false)
+    // Dates before the History slider belong to deep time, which is shelved for now.
+    if (!DEEP_TIME_RELEASED && y < HISTORICAL_MIN_YEAR) {
+      setRejected('Dates before 10,000 BCE aren’t available yet.')
+      return
+    }
+    setRejected(null)
     setTyped('')
     setTimeMode(y < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical')
     setYear(y)
@@ -72,11 +78,12 @@ export function TimeSlider() {
             value={typed}
             onChange={(e) => {
               setTyped(e.target.value)
-              setInvalid(false)
+              setRejected(null)
             }}
             placeholder={DEEP_TIME_RELEASED ? '1492, 44 BCE, 66 Ma…' : '1492, 44 BCE…'}
             aria-label="Go to date"
-            aria-invalid={invalid}
+            aria-invalid={rejected !== null}
+            aria-describedby={rejected ? 'date-rejected' : undefined}
           />
         </form>
         <button
@@ -93,7 +100,9 @@ export function TimeSlider() {
         className="time-range"
         min={0}
         max={STEPS}
-        value={Math.round(scale.toPosition(year) * STEPS)}
+        value={position}
+        // How far the gold fill reaches along the track (index.css).
+        style={{ '--p': position / STEPS } as CSSProperties}
         onChange={(e) => setYear(scale.toYear(Number(e.target.value) / STEPS))}
         aria-label="Time"
         aria-valuetext={formatYear(year)}
@@ -114,6 +123,11 @@ export function TimeSlider() {
           </>
         )}
       </div>
+      {rejected && (
+        <p id="date-rejected" className="time-note small" role="alert">
+          {rejected}
+        </p>
+      )}
       {warning && (
         <p className="time-warning small" role="status">
           {warning}
