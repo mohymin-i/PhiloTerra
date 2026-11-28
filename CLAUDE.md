@@ -50,6 +50,7 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - `src/layers/`: one folder per feature, registered in `registry.ts`. A `LayerDef` (`types.ts`) can provide a `MapLayer` (adds sources/layers to the map in an effect, removes them on cleanup), a `Panel` (section in the place panel) and `supportsYear`. Keep the definition in `index.ts` and components in their own `.tsx` files (fast-refresh lint rule).
 - `src/map/GlobeMap.tsx`: creates the map, handles clicks/fly requests, renders active layers' `MapLayer`s (each in an error boundary). `src/map/baseLayers.ts` records the base style's layers. Hide them with `hideBaseLayers` (counted, so two overlays can't undo each other: deep time hides the whole base map, historical borders hide today's borders and country names). `areaLayerSlot` puts area overlays under the base water (clean coasts) or, while a raster overlay covers it, just above that raster. Historical borders draw one label per polity, moved into view when its usual spot is off screen (`src/layers/borders/mapData.ts`).
 - `src/components/`: search box, layer menu, place panel, time slider.
+- `site/`: the landing page (static HTML, screenshots in `site/img/`). `.github/workflows/pages.yml` publishes it to GitHub Pages on pushes to `main`, with the app at `/app/`, so app paths must stay relative; `ci.yml` runs Prettier, lint, tests and the build on pull requests. Deep links into the app are URL hashes (`writeUrlState`).
 
 ## Gotchas
 
