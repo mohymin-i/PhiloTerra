@@ -23,6 +23,13 @@ describe('curated destinations', () => {
     expect(date('apollo-11')).toBe('1969-07-16')
   })
 
+  it('open at the year their blurbs give (astronomical years are one off before 1 CE)', () => {
+    const year = (id: string) => formatYear(DESTINATIONS.find((d) => d.id === id)!.when as number)
+    expect(year('doggerland')).toBe('8000 BCE')
+    expect(year('giza')).toBe('2560 BCE')
+    expect(year('parthenon')).toBe('432 BCE')
+  })
+
   it('only use real layers, available at their moment', () => {
     const ids = new Set(LAYERS.map((l) => l.id))
     for (const d of DESTINATIONS) {

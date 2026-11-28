@@ -187,7 +187,7 @@ const ALL_DESTINATIONS: Destination[] = [
     lat: 54.5,
     lon: 2.5,
     zoom: 5,
-    when: gregorianYear(-8000, 6, 1),
+    when: gregorianYear(-7999, 6, 1), // astronomical year −7999 = 8000 BCE
     layers: ['sealevel', 'bathymetry'],
   },
   {
