@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PhiloTerra: any place on Earth, any moment in history</title>
+    <meta
+      name="description"
+      content="A free globe for exploring time. Pick a place and a date from 10,000 BCE to 3000 and see who lived there, what happened, which empire held it, the weather and the night sky."
+    />
+    <meta name="theme-color" content="#0b0f17" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PhiloTerra: any place on Earth, any moment in history" />
+    <meta
+      property="og:description"
+      content="A free globe for exploring time: history, weather, climate and the night sky for any place, from 10,000 BCE to 3000."
+    />
+    <meta property="og:image" content="https://mohymin-i.github.io/PhiloTerra/img/hero.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg: #0b0f17;
+        --surface: #121927;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #e6e9ef;
+        --muted: #98a2b3;
+        --accent: #f5b642;
+        --accent-ink: #1d1503;
+        --link: #8fb8ff;
+        --radius: 14px;
+        --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      body {
+        margin: 0;
+        font: 17px/1.6 var(--sans);
+        color: var(--text);
+        background:
+          radial-gradient(1200px 600px at 80% -10%, rgba(143, 184, 255, 0.12), transparent 60%),
+          radial-gradient(900px 500px at -10% 10%, rgba(245, 182, 66, 0.08), transparent 60%),
+          var(--bg);
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--link);
+      }
+      a:focus-visible,
+      .button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .wrap {
+        width: min(1120px, 100% - 40px);
+        margin-inline: auto;
+      }
+
+      /* Header */
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(11, 15, 23, 0.82);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        min-height: 64px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 19px;
+        color: var(--text);
+        text-decoration: none;
+        letter-spacing: 0.01em;
+      }
+      .brand img {
+        width: 32px;
+        height: 32px;
+      }
+      .top nav {
+        display: flex;
+        gap: 20px;
+        margin-left: auto;
+      }
+      .top nav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 15px;
+        padding: 10px 0;
+      }
+      .top nav a:hover {
+        color: var(--text);
+      }
+      @media (max-width: 760px) {
+        .top nav {
+          display: none;
+        }
+        .top .button {
+          margin-left: auto;
+        }
+      }
+
+      /* Buttons */
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 10px 20px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        font-weight: 600;
+        font-size: 16px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .button:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      .button.primary:hover {
+        background: #ffc75c;
+      }
+      .top .button {
+        min-height: 40px;
+        padding: 8px 16px;
+        font-size: 15px;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 72px 0 48px;
+        text-align: center;
+      }
+      .eyebrow {
+        margin: 0 0 12px;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0 auto;
+        max-width: 16ch;
+        font-size: clamp(38px, 6vw, 64px);
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+      }
+      h1 span {
+        color: var(--accent);
+      }
+      .lede {
+        margin: 20px auto 0;
+        max-width: 60ch;
+        color: var(--muted);
+        font-size: 19px;
+      }
+      .cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .fine {
+        margin: 14px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .shot {
+        margin: 0;
+        border-radius: var(--radius);
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+      }
+      .hero .shot {
+        margin-top: 48px;
+      }
+
+      /* Sections */
+      section {
+        padding: 64px 0;
+      }
+      section + section {
+        border-top: 1px solid var(--border);
+      }
+      h2 {
+        margin: 0;
+        font-size: clamp(28px, 4vw, 38px);
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+      }
+      .intro {
+        margin: 12px 0 32px;
+        max-width: 62ch;
+        color: var(--muted);
+      }
+
+      /* Moments */
+      .moments {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 14px;
+      }
+      .moments a {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        height: 100%;
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        text-decoration: none;
+      }
+      .moments a:hover {
+        border-color: rgba(245, 182, 66, 0.6);
+        background: #161f30;
+      }
+      .moments .when {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .moments .title {
+        font-weight: 650;
+        font-size: 17px;
+        line-height: 1.3;
+      }
+      .moments .blurb {
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.45;
+      }
+
+      /* Features */
+      .feature {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 48px;
+        align-items: center;
+        padding: 36px 0;
+      }
+      .feature:nth-of-type(even) .copy {
+        order: 2;
+      }
+      .feature h3 {
+        margin: 0 0 10px;
+        font-size: 24px;
+        line-height: 1.25;
+      }
+      .feature p {
+        margin: 0 0 12px;
+        color: var(--muted);
+      }
+      .feature ul {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--muted);
+      }
+      .feature li + li {
+        margin-top: 4px;
+      }
+      .feature .narrow {
+        max-width: 320px;
+        justify-self: center;
+      }
+      @media (max-width: 860px) {
+        .feature {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+        .feature:nth-of-type(even) .copy {
+          order: 0;
+        }
+      }
+
+      /* Principles */
+      .principles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 14px;
+        margin-top: 32px;
+      }
+      .principles div {
+        padding: 20px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+      .principles h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+      }
+      .principles p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      /* Run it */
+      .steps {
+        margin: 0;
+        padding-left: 22px;
+        color: var(--muted);
+      }
+      .steps li + li {
+        margin-top: 10px;
+      }
+      .steps strong {
+        color: var(--text);
+      }
+      code {
+        font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        font-size: 0.9em;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+      }
+
+      /* Credits */
+      .credits {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 8px 32px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .credits strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 32px 0 calc(32px + env(safe-area-inset-bottom, 0px));
+        color: var(--muted);
+        font-size: 14px;
+      }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        justify-content: space-between;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="PhiloTerra, back to top">
+          <img src="favicon.svg" alt="" width="32" height="32" />
+          PhiloTerra
+        </a>
+        <nav aria-label="Sections">
+          <a href="#moments">Moments</a>
+          <a href="#features">Features</a>
+          <a href="#run">Run it yourself</a>
+          <a href="#credits">Credits</a>
+        </nav>
+        <a class="button primary" href="app/">Open the app</a>
+      </div>
+    </header>
+
+    <main id="top">
+      <div class="hero wrap">
+        <p class="eyebrow">A globe for exploring time</p>
+        <h1>Any place on Earth. <span>Any moment in history.</span></h1>
+        <p class="lede">
+          Pick a spot and a date, from 10,000 BCE to the year 3000. PhiloTerra shows who lived
+          there, what happened, which empire held it, the weather and climate, and the night sky
+          overhead.
+        </p>
+        <div class="cta">
+          <a class="button primary" href="app/">Open PhiloTerra</a>
+          <a class="button" href="#moments">Jump to a moment</a>
+        </div>
+        <p class="fine">Free. No account. Runs in your browser, on a computer or a phone.</p>
+        <figure class="shot">
+          <img
+            src="img/hero.jpg"
+            width="1440"
+            height="900"
+            alt="PhiloTerra showing Europe in 1492: the borders of the Holy Roman Empire, France, the Papal States and their neighbours, with Rome selected and a panel listing Michelangelo, Raphael and others who died there."
+          />
+        </figure>
+      </div>
+
+      <section id="moments">
+        <div class="wrap">
+          <h2>Jump straight in</h2>
+          <p class="intro">
+            Each link opens the globe at that place and moment, with the right layers already on.
+            From there, drag the time slider or click anywhere else on Earth.
+          </p>
+          <ul class="moments">
+            <li>
+              <a
+                href="app/#v=41.8955,12.4733,13.00&p=41.89550,12.47330&t=-42.804338&m=h&l=people,events,borders,sky"
+              >
+                <span class="when">44 BCE</span>
+                <span class="title">The Ides of March, Rome</span>
+                <span class="blurb">Caesar is assassinated near the Theatre of Pompey.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=29.9792,31.1342,13.00&p=29.97920,31.13420&t=-2558.529110&m=h&l=borders,sky,events,wikipedia"
+              >
+                <span class="when">2560 BCE</span>
+                <span class="title">The Great Pyramid rises</span>
+                <span class="blurb">Giza, under the stars the builders aligned it to.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=40.7489,14.4848,11.00&p=40.74890,14.48480&t=79.806963&m=h&l=volcanoes,events,people,borders"
+              >
+                <span class="when">79 CE</span>
+                <span class="title">Vesuvius buries Pompeii</span>
+                <span class="blurb">The eruption, seen from the doomed town.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=41.0086,28.9802,12.00&p=41.00860,28.98020&t=1453.430822&m=h&l=borders,events,people"
+              >
+                <span class="when">1453</span>
+                <span class="title">The fall of Constantinople</span>
+                <span class="blurb">The end of the Byzantine Empire.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=-6.1020,105.4230,9.00&p=-6.10200,105.42300&t=1883.652397&m=h&l=volcanoes,events,bathymetry"
+              >
+                <span class="when">1883</span>
+                <span class="title">Krakatoa explodes</span>
+                <span class="blurb">One of the loudest sounds in recorded history.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=28.6084,-80.6043,11.00&p=28.60840,-80.60430&t=1969.538531&m=h&l=weather,events,sky,wikipedia"
+              >
+                <span class="when">1969</span>
+                <span class="title">Apollo 11 lifts off</span>
+                <span class="blurb">Cape Canaveral, and the weather on launch morning.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=32.7800,-96.8000,8.00&p=32.78000,-96.80000&t=2024.269888&m=h&l=sky,daynight,weather"
+              >
+                <span class="when">2024</span>
+                <span class="title">Total eclipse over Dallas</span>
+                <span class="blurb">Totality crosses North America.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=69.6500,18.9600,6.00&p=69.65000,18.96000&m=h&l=aurora,sky,weather,daynight"
+              >
+                <span class="when">Tonight</span>
+                <span class="title">Aurora over Tromsø</span>
+                <span class="blurb">The live northern lights forecast and sky.</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="wrap">
+          <h2>What you can see</h2>
+          <p class="intro">
+            Switch layers on and off from the Layers menu. Click a place to open its panel, then
+            move the time slider: everything follows the moment you pick.
+          </p>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>History, as it was</h3>
+              <p>
+                Borders of countries and empires for the year you choose, with the notable people
+                who were born or died nearby and the events and foundings around that time.
+              </p>
+              <ul>
+                <li>Historical borders from 10,000 BCE to 2000</li>
+                <li>People and events from Wikidata, filtered to your moment</li>
+                <li>Today's country: languages, capital, currency, living standards</li>
+              </ul>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/globe-1914.jpg"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="The globe in 1914, tinted by country and empire: the Russian Empire, Austria-Hungary, the Ottoman Empire, British Raj and colonial Africa."
+              />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>The night sky, then and now</h3>
+              <p>
+                Sunrise and sunset, the Moon's phase, the planets and the next eclipses for any
+                place and date, plus a planetarium you can turn and zoom.
+              </p>
+              <ul>
+                <li>Star positions corrected for precession and proper motion</li>
+                <li>How dark the sky is, estimated from NASA's night lights</li>
+                <li>Space station passes and the aurora forecast</li>
+              </ul>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/planetarium.jpg"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="The planetarium over Giza on a June night in 2560 BCE, with constellations, Venus, Jupiter and bright stars labelled."
+              />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>Weather and climate</h3>
+              <p>
+                The forecast for the coming week, the recorded weather on any day since 1940,
+                climate projections, and what a typical year looks like there.
+              </p>
+              <ul>
+                <li>Current sea state for coasts and open water</li>
+                <li>Monthly temperature and rainfall normals (1991–2020)</li>
+              </ul>
+            </div>
+            <figure class="shot narrow">
+              <img
+                src="img/weather.jpg"
+                width="360"
+                height="800"
+                loading="lazy"
+                alt="The weather panel for Reykjavik: current conditions, a seven-day forecast, the sea state, and charts of typical monthly temperature and precipitation."
+              />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>The living planet</h3>
+              <p>
+                Layers for the Earth itself: where it shakes, where it erupts, what lives where and
+                how the coastline has moved.
+              </p>
+              <ul>
+                <li>Earthquakes since 1900 and the world's volcanoes</li>
+                <li>Wildlife people have recorded nearby</li>
+                <li>Ocean depth, elevation and past and future sea level</li>
+                <li>Earth at night, and the day–night line for any moment</li>
+              </ul>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/night-lights.jpg"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="Europe at night from NASA's Black Marble imagery, with city lights from London and Paris to Istanbul and Moscow."
+              />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>Made to wander</h3>
+              <p>
+                Search for a place, pick a highlight, or let Surprise me choose a moment for you.
+                Every view has its own link, so you can save it or send it to someone.
+              </p>
+              <ul>
+                <li>Works with touch on phones and tablets</li>
+                <li>Wikipedia articles and photos for wherever you are</li>
+              </ul>
+            </div>
+            <figure class="shot narrow">
+              <img
+                src="img/phone.jpg"
+                width="390"
+                height="844"
+                loading="lazy"
+                alt="PhiloTerra on a phone: Kyoto in 1600, with historical borders, events on the map and a panel saying the place was in Japan during the Warring States period."
+              />
+            </figure>
+          </div>
+
+          <div class="principles">
+            <div>
+              <h3>Free, with no account</h3>
+              <p>No sign-up, no ads, no tracking. Your saved views stay on your device.</p>
+            </div>
+            <div>
+              <h3>Open data</h3>
+              <p>Built on free, open sources, credited below, and datasets bundled with the app.</p>
+            </div>
+            <div>
+              <h3>Honest about gaps</h3>
+              <p>When something can't be known or loaded, it says so instead of guessing.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="run">
+        <div class="wrap">
+          <h2>Run it on your computer</h2>
+          <p class="intro">
+            PhiloTerra is a static web app, so it runs anywhere Node.js does, with nothing to set up
+            and no keys to get.
+          </p>
+          <ol class="steps">
+            <li>
+              Install <a href="https://nodejs.org">Node.js</a> (the current LTS version works).
+            </li>
+            <li>Download the code from GitHub.</li>
+            <li>
+              Start it: <code>./launch.sh</code> on macOS or Linux, double-click
+              <code>launch.cmd</code> on Windows, or run <code>npm start</code> anywhere. The first
+              run installs what it needs, then opens the app in your browser.
+            </li>
+            <li>
+              Add <code>--lan</code> to try it on your phone over your home network, or
+              <code>--prod</code> to serve the optimised build.
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="credits">
+        <div class="wrap">
+          <h2>Data and credits</h2>
+          <p class="intro">
+            PhiloTerra stands on the work of these projects. Each panel in the app also names its
+            source.
+          </p>
+          <ul class="credits">
+            <li>
+              <strong>Map:</strong> <a href="https://openfreemap.org">OpenFreeMap</a>,
+              <a href="https://openmaptiles.org">OpenMapTiles</a>, ©
+              <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors
+            </li>
+            <li>
+              <strong>Places:</strong> <a href="https://photon.komoot.io">Photon</a> by komoot
+            </li>
+            <li>
+              <strong>Articles and photos:</strong>
+              <a href="https://www.wikipedia.org">Wikipedia</a>,
+              <a href="https://commons.wikimedia.org">Wikimedia Commons</a>
+            </li>
+            <li>
+              <strong>People, events, countries:</strong>
+              <a href="https://www.wikidata.org">Wikidata</a> (via
+              <a href="https://qlever.dev">QLever</a>),
+              <a href="https://data.worldbank.org">World Bank</a>
+            </li>
+            <li>
+              <strong>Historical borders:</strong>
+              <a href="https://github.com/aourednik/historical-basemaps">historical-basemaps</a>
+              (GPL-3.0)
+            </li>
+            <li>
+              <strong>Weather:</strong> <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0)
+            </li>
+            <li>
+              <strong>Climate normals:</strong>
+              <a href="https://www.climatologylab.org/terraclimate.html">TerraClimate</a>,
+              University of Idaho
+            </li>
+            <li>
+              <strong>Stars:</strong> <a href="https://github.com/astronexus/HYG-Database">HYG</a>
+              (CC BY-SA 4.0),
+              <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>,
+              <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>
+            </li>
+            <li>
+              <strong>Night lights:</strong>
+              <a href="https://earthdata.nasa.gov/gibs">NASA Black Marble via GIBS</a>
+            </li>
+            <li>
+              <strong>Space and aurora:</strong> <a href="https://celestrak.org">CelesTrak</a>,
+              <a href="https://www.swpc.noaa.gov">NOAA SWPC</a>
+            </li>
+            <li>
+              <strong>Earthquakes and volcanoes:</strong>
+              <a href="https://earthquake.usgs.gov">USGS</a>,
+              <a href="https://volcano.si.edu">Smithsonian Global Volcanism Program</a>
+            </li>
+            <li>
+              <strong>Oceans and terrain:</strong> <a href="https://www.gebco.net">GEBCO</a>,
+              <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO</a>,
+              Copernicus DEM
+            </li>
+            <li>
+              <strong>Wildlife:</strong> <a href="https://www.inaturalist.org">iNaturalist</a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>PhiloTerra is a personal, non-commercial project.</span>
+        <span>
+          <a href="app/">Open the app</a> ·
+          <a href="https://github.com/mohymin-i/PhiloTerra">Source on GitHub</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
