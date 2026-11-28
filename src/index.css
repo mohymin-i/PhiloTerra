@@ -303,6 +303,14 @@ h3 {
   display: flex;
   justify-content: space-between;
 }
+/* A date typed in beyond the slider's range (deep time before 500 Ma). */
+.time-warning {
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
 
 @media (max-width: 700px) {
   .brand {
@@ -340,6 +348,19 @@ h3 {
   button,
   .layer-list label {
     min-height: 40px;
+  }
+  button {
+    min-width: 40px;
+  }
+  .map-root .maplibregl-ctrl-group button {
+    width: 40px;
+    height: 40px;
+  }
+  /* Taller hit areas for links in lists, without moving the text (padding offset by margin). */
+  .item-list a {
+    display: inline-block;
+    padding: 11px 0;
+    margin: -11px 0;
   }
   .time-range {
     height: 28px;
@@ -639,13 +660,27 @@ button.primary {
   margin-left: auto;
 }
 
-.map-status {
+.map-status,
+.map-status-stack {
   position: absolute;
   top: calc(64px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
+}
+.map-status {
   font-size: 0.85rem;
   white-space: nowrap;
+}
+/* Map layers' status lines, one under another. */
+.map-status-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.map-status-stack > .map-status {
+  position: static;
+  transform: none;
 }
 .photo-placeholder {
   height: 96px;

@@ -19,11 +19,8 @@ export function AuroraPanel({ place }: PanelProps) {
     <QueryStatus query={query} empty="">
       {(grid) => {
         const { overhead, horizon } = auroraOutlook(grid, place.lat, place.lon)
-        const at = new Date(grid.forecastTime)
-        // Leave the time out if NOAA ever sends one we can't read.
-        const time = Number.isNaN(at.getTime())
-          ? null
-          : formatClock(at.getUTCHours() * 60 + at.getUTCMinutes(), clock)
+        const at = grid.forecastTime
+        const time = formatClock(at.getUTCHours() * 60 + at.getUTCMinutes(), clock)
         return (
           <>
             <p>
@@ -37,8 +34,7 @@ export function AuroraPanel({ place }: PanelProps) {
               )}
             </p>
             <p className="muted small">
-              NOAA SWPC OVATION forecast{time && ` for ${time} UTC`}. Aurora needs a dark, clear
-              sky.
+              NOAA SWPC OVATION forecast for {time} UTC. Aurora needs a dark, clear sky.
             </p>
           </>
         )

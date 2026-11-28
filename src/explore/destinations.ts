@@ -4,8 +4,16 @@
  * Dates are Gregorian, like everywhere in the app: events that historians
  * date in the Julian calendar are entered that way and converted.
  */
-import { dateToYear, fromJulianCalendar, maToYear, nowYear, type TimeMode } from '../time/time'
+import {
+  fromJulianCalendar,
+  gregorianYear,
+  HISTORICAL_MIN_YEAR,
+  maToYear,
+  nowYear,
+  type TimeMode,
+} from '../time/time'
 import type { Target } from '../state/store'
+import { DEEP_TIME_RELEASED } from '../features'
 
 export interface Destination {
   id: string
@@ -20,15 +28,7 @@ export interface Destination {
   layers: string[]
 }
 
-/** Decimal year for a UTC date, including BCE (astronomical year numbers). */
-export function utcYear(year: number, month: number, day: number, hour = 12, minute = 0): number {
-  const d = new Date(0)
-  d.setUTCFullYear(year, month - 1, day)
-  d.setUTCHours(hour, minute, 0, 0)
-  return dateToYear(d)
-}
-
-export const DESTINATIONS: Destination[] = [
+const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'ides-of-march',
     title: 'The Ides of March, Rome',
@@ -47,7 +47,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 29.9792,
     lon: 31.1342,
     zoom: 13,
-    when: utcYear(-2559, 6, 21, 21),
+    when: gregorianYear(-2559, 6, 21, 21),
     layers: ['borders', 'sky', 'events', 'wikipedia'],
   },
   {
@@ -57,7 +57,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 37.9715,
     lon: 23.7267,
     zoom: 13,
-    when: utcYear(-431, 7, 1),
+    when: gregorianYear(-431, 7, 1),
     layers: ['people', 'events', 'borders', 'wikipedia'],
   },
   {
@@ -77,7 +77,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 13.4125,
     lon: 103.867,
     zoom: 12,
-    when: utcYear(1150, 1, 1),
+    when: gregorianYear(1150, 1, 1),
     layers: ['borders', 'events', 'sky', 'wikipedia'],
   },
   {
@@ -87,7 +87,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 16.7666,
     lon: -3.0026,
     zoom: 11,
-    when: utcYear(1324, 1, 1),
+    when: gregorianYear(1324, 1, 1),
     layers: ['borders', 'people', 'events', 'wikipedia'],
   },
   {
@@ -97,7 +97,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 39.9163,
     lon: 116.3972,
     zoom: 13,
-    when: utcYear(1420, 6, 1),
+    when: gregorianYear(1420, 6, 1),
     layers: ['borders', 'events', 'wikipedia'],
   },
   {
@@ -107,7 +107,7 @@ export const DESTINATIONS: Destination[] = [
     lat: -13.1631,
     lon: -72.545,
     zoom: 13,
-    when: utcYear(1450, 6, 21, 3),
+    when: gregorianYear(1450, 6, 21, 3),
     layers: ['borders', 'sky', 'events', 'sealevel'],
   },
   {
@@ -127,7 +127,7 @@ export const DESTINATIONS: Destination[] = [
     lat: -6.102,
     lon: 105.423,
     zoom: 9,
-    when: utcYear(1883, 8, 27, 3),
+    when: gregorianYear(1883, 8, 27, 3),
     layers: ['volcanoes', 'events', 'bathymetry'],
   },
   {
@@ -137,7 +137,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 37.77,
     lon: -122.42,
     zoom: 9,
-    when: utcYear(1906, 4, 18, 13, 12),
+    when: gregorianYear(1906, 4, 18, 13, 12),
     layers: ['earthquakes', 'events', 'people', 'wikipedia'],
   },
   {
@@ -147,7 +147,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 60.886,
     lon: 101.894,
     zoom: 7,
-    when: utcYear(1908, 6, 30, 0, 14),
+    when: gregorianYear(1908, 6, 30, 0, 14),
     layers: ['events', 'sky', 'daynight'],
   },
   {
@@ -157,7 +157,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 27.9881,
     lon: 86.925,
     zoom: 11,
-    when: utcYear(1953, 5, 29, 6),
+    when: gregorianYear(1953, 5, 29, 6),
     layers: ['weather', 'sealevel', 'people', 'wikipedia'],
   },
   {
@@ -167,7 +167,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 28.6084,
     lon: -80.6043,
     zoom: 11,
-    when: utcYear(1969, 7, 16, 13, 32),
+    when: gregorianYear(1969, 7, 16, 13, 32),
     layers: ['weather', 'events', 'sky', 'wikipedia'],
   },
   {
@@ -177,7 +177,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 32.78,
     lon: -96.8,
     zoom: 8,
-    when: utcYear(2024, 4, 8, 18, 42),
+    when: gregorianYear(2024, 4, 8, 18, 42),
     layers: ['sky', 'daynight', 'weather'],
   },
   {
@@ -187,7 +187,7 @@ export const DESTINATIONS: Destination[] = [
     lat: 54.5,
     lon: 2.5,
     zoom: 5,
-    when: utcYear(-8000, 6, 1),
+    when: gregorianYear(-8000, 6, 1),
     layers: ['sealevel', 'bathymetry'],
   },
   {
@@ -244,13 +244,18 @@ export const DESTINATIONS: Destination[] = [
   },
 ]
 
+/** The trips on offer: deep-time ones wait until deep time is released (src/features.ts). */
+export const DESTINATIONS = ALL_DESTINATIONS.filter(
+  (d) => DEEP_TIME_RELEASED || d.mode !== 'geologic',
+)
+
 export function destinationTarget(d: Destination): Target {
   const year = d.when === 'now' ? nowYear() : d.when
   return {
     view: { lat: d.lat, lon: d.lon, zoom: d.zoom },
     place: { lat: d.lat, lon: d.lon },
     year,
-    timeMode: d.mode ?? (year < -10_000 ? 'geologic' : 'historical'),
+    timeMode: d.mode ?? (year < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical'),
     activeLayers: d.layers,
   }
 }

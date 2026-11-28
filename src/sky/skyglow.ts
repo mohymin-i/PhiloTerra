@@ -3,6 +3,10 @@
  * NASA Black Marble 2016 by scripts/build-skyglow.ts). It is a rough model,
  * good to about ±1–2 Bortle classes, and is labelled as an estimate in the UI.
  */
+import { fetchFile } from '../lib/fetcher'
+import { clamp, interpolate, mod } from '../lib/math'
+import { dataUrl, loadOnce } from '../lib/selfHosted'
+
 const COLS = 1440
 const ROWS = 720
 const STEP = 0.25
@@ -31,7 +35,7 @@ export function bortleFromValue(v: number): number {
 }
 
 export function limitForBortle(bortle: number): number {
-  return BORTLE_LIMIT[Math.min(9, Math.max(1, bortle)) - 1]
+  return BORTLE_LIMIT[clamp(bortle, 1, 9) - 1]
 }
 
 /**
@@ -40,9 +44,13 @@ export function limitForBortle(bortle: number): number {
  * A deliberately simple ramp; the imagery itself is from 2016.
  */
 export function artificialLightFactor(year: number): number {
-  if (year < 1880) return 0
-  if (year >= 1990) return 1
-  return (year - 1880) / 110
+  return interpolate(
+    [
+      [1880, 0],
+      [1990, 1],
+    ],
+    year,
+  )
 }
 
 /** Limiting magnitude at night for a Bortle class, scaled back for the past. */
@@ -59,33 +67,21 @@ export function bortleInYear(bortle: number, year: number): number {
   return Math.round(1 + artificialLightFactor(year) * (bortle - 1))
 }
 
-let grid: Promise<Uint8ClampedArray | null> | null = null
+/** The grid's pixels (RGBA; the red channel holds the encoded skyglow). */
+const loadGrid = loadOnce(async () => {
+  const bitmap = await createImageBitmap(await (await fetchFile(dataUrl('sky/skyglow.png'))).blob())
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(bitmap, 0, 0)
+  return ctx.getImageData(0, 0, COLS, ROWS).data
+})
 
-function load(): Promise<Uint8ClampedArray | null> {
-  grid ??= (async () => {
-    try {
-      const url = new URL(`${import.meta.env.BASE_URL}data/sky/skyglow.png`, window.location.href)
-      const blob = await (await fetch(url)).blob()
-      const bitmap = await createImageBitmap(blob)
-      const canvas = document.createElement('canvas')
-      canvas.width = bitmap.width
-      canvas.height = bitmap.height
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-      ctx.drawImage(bitmap, 0, 0)
-      return ctx.getImageData(0, 0, COLS, ROWS).data
-    } catch {
-      grid = null
-      return null
-    }
-  })()
-  return grid
-}
-
-/** Estimated Bortle class for a place today, or null if the grid can't load. */
-export async function bortleAt(lat: number, lon: number): Promise<number | null> {
-  const data = await load()
-  if (!data) return null
-  const r = Math.min(ROWS - 1, Math.max(0, Math.floor((90 - lat) / STEP)))
-  const c = ((Math.floor((lon + 180) / STEP) % COLS) + COLS) % COLS
+/** Estimated Bortle class for a place today. */
+export async function bortleAt(lat: number, lon: number): Promise<number> {
+  const data = await loadGrid()
+  const r = clamp(Math.floor((90 - lat) / STEP), 0, ROWS - 1)
+  const c = mod(Math.floor((lon + 180) / STEP), COLS)
   return bortleFromValue(data[(r * COLS + c) * 4])
 }

@@ -1,74 +1,131 @@
-import { useMemo, useState } from 'react'
-import type { FeatureCollection } from 'geojson'
-import { colorIndex } from '../../data/borders'
+import { useEffect, useMemo, useState } from 'react'
+import type { Map as MlMap } from 'maplibre-gl'
+import { MapLayerStatus } from '../../components/ui'
+import { useLastDefined } from '../../lib/useLastDefined'
 import { useSettledValue } from '../../lib/useSettledValue'
+import { areaLayerSlot, hideBaseLayers } from '../../map/baseLayers'
 import { EMPTY, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import type { MapLayerProps } from '../types'
+import { boxesAround, type Box } from '../../lib/polygons'
+import { borderLabels, borderMapData, isModernBorder } from './mapData'
 import { useBorders } from './useBorders'
 
-/** Muted tints for polities: a map wash, not data encoding, so 8 hues are reused. */
-const TINTS = [
-  '#c9a227',
-  '#3f8f6b',
-  '#b5533c',
-  '#4f6fb3',
-  '#8d5fa8',
-  '#3e9aa8',
-  '#a8794a',
-  '#7c8f3a',
-]
+const AREA_LAYERS = ['borders-fill', 'borders-line']
 
 export function BordersMapLayer({ map, year }: MapLayerProps) {
   // Snapshots are several MB: load one when the slider rests, not one per snapshot a drag crosses.
-  const { data: loaded } = useBorders(useSettledValue(year))
+  const query = useBorders(useSettledValue(year))
   // Keep the previous snapshot on the map until the next one arrives, instead of a blank globe.
-  const [data, setData] = useState(loaded)
-  if (loaded && loaded !== data) setData(loaded)
+  const data = useLastDefined(query.data)
+  const drawn = useMemo(() => (data ? borderMapData(data) : null), [data])
+  const view = useViewBox(map)
+  const labels = useMemo(() => (drawn ? borderLabels(drawn.polities, view) : EMPTY), [drawn, view])
 
-  const geojson = useMemo<FeatureCollection>(() => {
-    if (!data) return EMPTY
-    return {
-      type: 'FeatureCollection',
-      features: data.features
-        .filter((f) => f.properties?.NAME)
-        .map((f) => ({
-          ...f,
-          properties: {
-            ...f.properties,
-            // The map's font has no glyphs outside the Basic Multilingual Plane.
-            NAME: f.properties.NAME?.replace(/[\u{10000}-\u{10FFFF}]/gu, ''),
-            tint: TINTS[colorIndex(f.properties.NAME)],
-          },
-        })),
-    }
-  }, [data])
+  // Today's borders and country names would mix with the historical ones.
+  useEffect(() => hideBaseLayers(map, isModernBorder), [map])
 
-  useGeoJsonLayer(map, 'borders', geojson, [
-    {
-      id: 'borders-fill',
-      type: 'fill',
-      paint: {
-        'fill-color': ['get', 'tint'],
-        'fill-opacity': 0.28,
+  // Areas and outlines go under the base map's water, which trims the data's
+  // coarse coastlines to the real ones (or above a raster overlay that covers
+  // it, see areaLayerSlot). Labels go on top.
+  const slot = useAreaSlot(map)
+  useGeoJsonLayer(
+    map,
+    'borders',
+    drawn?.areas ?? EMPTY,
+    [
+      {
+        id: 'borders-fill',
+        type: 'fill',
+        // No antialiasing: where data splits a polity at ±180°, the two halves' soft
+        // edges would overlap in a visible seam. Every other edge has an outline on it.
+        paint: { 'fill-color': ['get', 'tint'], 'fill-opacity': 0.3, 'fill-antialias': false },
       },
-    },
-    {
-      id: 'borders-line',
-      type: 'line',
-      paint: { 'line-color': '#5a3d1a', 'line-width': 1, 'line-opacity': 0.7 },
-    },
+    ],
+    slot,
+  )
+  useGeoJsonLayer(
+    map,
+    'borders-outline',
+    drawn?.outlines ?? EMPTY,
+    [
+      {
+        id: 'borders-line',
+        type: 'line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        // Opaque, so a border both neighbours draw doesn't come out darker than the rest.
+        paint: {
+          'line-color': '#7a5a34',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 4, 1, 8, 1.8],
+        },
+      },
+    ],
+    slot,
+  )
+  useEffect(() => {
+    for (const id of AREA_LAYERS) if (map.getLayer(id)) map.moveLayer(id, slot)
+  }, [map, slot])
+
+  useGeoJsonLayer(map, 'borders-labels', labels, [
     {
       id: 'borders-labels',
       type: 'symbol',
       layout: {
-        'text-field': ['get', 'NAME'],
+        'text-field': ['get', 'name'],
         'text-font': LABEL_FONT,
         'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 6, 14],
         'text-max-width': 8,
-        'text-optional': true,
+        'text-padding': 4,
+        // Where labels collide, the bigger polity keeps its name.
+        'symbol-sort-key': ['-', ['get', 'area']],
       },
       paint: { 'text-color': '#3a2a12', 'text-halo-color': '#fff8e6', 'text-halo-width': 1.4 },
     },
   ])
-  return null
+  return <MapLayerStatus query={query} what="the historical borders" />
+}
+
+/**
+ * The visible area once the map stops moving (two boxes across the
+ * antimeridian), or null when zoomed out to the whole globe, where labels
+ * needn't follow the view. Measured from points on screen, inset from the
+ * edges (where the panels sit): the globe projection's getBounds() is far
+ * wider than what's visible.
+ */
+function viewBox(map: MlMap): Box[] | null {
+  if (map.getZoom() < 3) return null
+  const { clientWidth: w, clientHeight: h } = map.getContainer()
+  const points = [0.12, 0.5, 0.88].flatMap((fx) =>
+    [0.15, 0.5, 0.8].map((fy) =>
+      map
+        .unproject([fx * w, fy * h])
+        .wrap()
+        .toArray(),
+    ),
+  )
+  return boxesAround(points)
+}
+
+function useViewBox(map: MlMap): Box[] | null {
+  const [box, setBox] = useState(() => viewBox(map))
+  useEffect(() => {
+    const update = () => setBox(viewBox(map))
+    map.on('moveend', update)
+    return () => {
+      map.off('moveend', update)
+    }
+  }, [map])
+  return box
+}
+
+/** `areaLayerSlot`, kept up to date as overlays come and go. */
+function useAreaSlot(map: MlMap): string | undefined {
+  const [slot, setSlot] = useState(() => areaLayerSlot(map, AREA_LAYERS))
+  useEffect(() => {
+    const update = () => setSlot(areaLayerSlot(map, AREA_LAYERS))
+    map.on('styledata', update)
+    return () => {
+      map.off('styledata', update)
+    }
+  }, [map])
+  return slot
 }

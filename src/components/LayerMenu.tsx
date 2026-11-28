@@ -9,13 +9,15 @@ export function LayerMenu() {
   const year = useAppStore((s) => s.year)
   const toggleLayer = useAppStore((s) => s.toggleLayer)
 
+  // Only layers in the menu: links and defaults may name shelved or removed ones.
+  const shown = LAYERS.filter((l) => active.includes(l.id)).length
   const groups = new Map<LayerCategory, typeof LAYERS>()
   for (const l of LAYERS) groups.set(l.category, [...(groups.get(l.category) ?? []), l])
 
   return (
     <div className="layer-menu panel">
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        Layers {active.length > 0 && `(${active.length})`}
+        Layers {shown > 0 && `(${shown})`}
       </button>
       {open && (
         <div className="layer-list">

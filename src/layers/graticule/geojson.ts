@@ -1,11 +1,10 @@
-import type { GeoJSONSourceSpecification } from 'maplibre-gl'
+import type { FeatureCollection } from 'geojson'
 
-export const SOURCE = 'graticule'
 const STEP = 15
 const DENSIFY = 2
 
 /** Latitude/longitude grid lines, densified so they curve on the globe. */
-export function graticuleGeoJSON(): GeoJSONSourceSpecification['data'] {
+export function graticuleGeoJSON(): FeatureCollection {
   const lines: number[][][] = []
   for (let lon = -180; lon < 180; lon += STEP) {
     const line: number[][] = []
@@ -18,8 +17,13 @@ export function graticuleGeoJSON(): GeoJSONSourceSpecification['data'] {
     lines.push(line)
   }
   return {
-    type: 'Feature',
-    properties: {},
-    geometry: { type: 'MultiLineString', coordinates: lines },
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiLineString', coordinates: lines },
+      },
+    ],
   }
 }

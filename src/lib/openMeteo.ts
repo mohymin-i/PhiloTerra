@@ -6,7 +6,7 @@
  * Open-Meteo counts long date ranges as many calls, so climate normals are
  * self-hosted instead (src/data/climate.ts).
  */
-import { DAY, HOUR, MINUTE, fetchJson } from './fetcher'
+import { DAY, FetchError, HOUR, MINUTE, fetchJson } from './fetcher'
 
 export const GRID_DEG = 0.25
 
@@ -50,8 +50,9 @@ const WMO: Record<number, string> = {
   99: 'Thunderstorm with heavy hail',
 }
 
-export function describeWeather(code: number | null | undefined): string {
-  return code == null ? 'Unknown' : (WMO[code] ?? `Code ${code}`)
+/** A WMO code in words; a code missing from the table is shown as its number. */
+export function describeWeather(code: number): string {
+  return WMO[code] ?? `Weather code ${code}`
 }
 
 export interface DailyWeather {
@@ -63,14 +64,11 @@ export interface DailyWeather {
 }
 
 export interface Forecast {
-  timezone: string
   current: {
-    time: string
     temperature: number
     feelsLike: number
     humidity: number
     wind: number
-    precip: number
     code: number
   }
   daily: DailyWeather[]
@@ -96,29 +94,32 @@ function toDaily(d: DailyBlock): DailyWeather[] {
 
 const DAILY_VARS = 'temperature_2m_max,temperature_2m_min,precipitation_sum'
 
+interface ForecastResponse {
+  current: {
+    temperature_2m: number
+    relative_humidity_2m: number
+    apparent_temperature: number
+    weather_code: number
+    wind_speed_10m: number
+  }
+  daily: DailyBlock
+}
+
 export async function forecast(lat: number, lon: number): Promise<Forecast> {
   const url =
     `https://api.open-meteo.com/v1/forecast?${grid(lat, lon)}` +
-    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m' +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m' +
     `&daily=weather_code,${DAILY_VARS}&timezone=auto&forecast_days=7`
-  const r = await fetchJson<{
-    timezone: string
-    current: Record<string, number | string>
-    daily: DailyBlock
-  }>(url, { ttlMs: 15 * MINUTE })
-  const c = r.current
+  const { current: c, daily } = await fetchJson<ForecastResponse>(url, { ttlMs: 15 * MINUTE })
   return {
-    timezone: r.timezone,
     current: {
-      time: String(c.time),
-      temperature: Number(c.temperature_2m),
-      feelsLike: Number(c.apparent_temperature),
-      humidity: Number(c.relative_humidity_2m),
-      wind: Number(c.wind_speed_10m),
-      precip: Number(c.precipitation),
-      code: Number(c.weather_code),
+      temperature: c.temperature_2m,
+      feelsLike: c.apparent_temperature,
+      humidity: c.relative_humidity_2m,
+      wind: c.wind_speed_10m,
+      code: c.weather_code,
     },
-    daily: toDaily(r.daily),
+    daily: toDaily(daily),
   }
 }
 
@@ -183,9 +184,7 @@ export async function temperatureProjection(lat: number, lon: number): Promise<A
     `&start_date=1991-01-01&end_date=${PROJECTION_END_YEAR}-12-31&models=${CLIMATE_MODEL}&daily=temperature_2m_mean`
   const r = await fetchJson<{ daily: { time: string[]; temperature_2m_mean: (number | null)[] } }>(
     url,
-    {
-      ttlMs: 365 * DAY,
-    },
+    { ttlMs: 365 * DAY },
   )
   return annualMeans(r.daily.time, r.daily.temperature_2m_mean)
 }
@@ -197,13 +196,23 @@ export interface SeaState {
   seaTemperature: number | null
 }
 
-/** Current sea state, or null on land (the marine API returns nulls there). */
+/**
+ * Current sea state, or null on land: the marine API returns nulls near the
+ * coast and inland, and refuses points far from any sea (inland Antarctica).
+ */
 export async function seaState(lat: number, lon: number): Promise<SeaState | null> {
   const url =
     `https://marine-api.open-meteo.com/v1/marine?${grid(lat, lon)}` +
     '&current=wave_height,wave_direction,wave_period,sea_surface_temperature'
-  const r = await fetchJson<{ current?: Record<string, number | null> }>(url, { ttlMs: HOUR })
-  const c = r.current
+  const r = await fetchJson<{ current?: Record<string, number | null> }>(url, {
+    ttlMs: HOUR,
+  }).catch((e: unknown) => {
+    if (e instanceof FetchError && e.status === 400 && /no data is available/i.test(e.body)) {
+      return null
+    }
+    throw e
+  })
+  const c = r?.current
   if (!c || c.wave_height == null) return null
   return {
     waveHeight: c.wave_height,

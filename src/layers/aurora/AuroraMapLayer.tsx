@@ -1,29 +1,19 @@
 import { useMemo } from 'react'
-import type { FeatureCollection } from 'geojson'
+import { MapLayerStatus } from '../../components/ui'
 import { loadAurora } from '../../sky/aurora'
 import { useQuery } from '../../lib/useQuery'
-import { EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import { pointFeatures, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import type { MapLayerProps } from '../types'
 
 /** The current auroral oval as a heatmap. */
 export function AuroraMapLayer({ map }: MapLayerProps) {
-  const { data } = useQuery('aurora', loadAurora)
-  const geojson = useMemo<FeatureCollection>(
-    () =>
-      data
-        ? {
-            type: 'FeatureCollection',
-            features: data.points
-              .filter(([, , p]) => p >= 3)
-              .map(([lon, lat, p]) => ({
-                type: 'Feature',
-                geometry: { type: 'Point', coordinates: [lon, lat] },
-                properties: { p },
-              })),
-          }
-        : EMPTY,
-    [data],
-  )
+  const query = useQuery('aurora', loadAurora)
+  const geojson = useMemo(() => {
+    const cells = query.data?.points
+      .filter(([, , p]) => p >= 3)
+      .map(([lon, lat, p]) => ({ lon, lat, p }))
+    return pointFeatures(cells, ({ p }) => ({ p }))
+  }, [query.data])
 
   useGeoJsonLayer(map, 'aurora', geojson, [
     {
@@ -50,5 +40,5 @@ export function AuroraMapLayer({ map }: MapLayerProps) {
       },
     },
   ])
-  return null
+  return <MapLayerStatus query={query} what="the aurora forecast" />
 }

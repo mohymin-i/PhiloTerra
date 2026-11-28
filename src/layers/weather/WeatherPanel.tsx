@@ -1,4 +1,4 @@
-import { ExternalLink, QueryStatus } from '../../components/ui'
+import { ExternalLink, QueryStatus, Separated } from '../../components/ui'
 import { LineChart } from '../../components/charts/LineChart'
 import { BarChart } from '../../components/charts/BarChart'
 import { useQuery } from '../../lib/useQuery'
@@ -13,7 +13,7 @@ import {
   weatherOn,
   type AnnualMean,
 } from '../../lib/openMeteo'
-import { formatCalendarYear, nowYear, yearToDate } from '../../time/time'
+import { formatCalendarYear, isoDate, nowYear, yearToDate } from '../../time/time'
 import type { PanelProps } from '../types'
 import { FIRST_RECORD_YEAR, formatPrecip, formatTemp, formatTempPrecise, weatherMode } from './mode'
 
@@ -95,7 +95,7 @@ function ForecastView({ lat, lon }: { lat: number; lon: number }) {
                           timeZone: 'UTC',
                         })}
                   </th>
-                  <td className="muted">{describeWeather(d.code)}</td>
+                  <td className="muted">{d.code !== null && describeWeather(d.code)}</td>
                   <td className="num">
                     {d.max != null && formatTemp(d.max)}{' '}
                     <span className="muted">{d.min != null && formatTemp(d.min)}</span>
@@ -112,7 +112,8 @@ function ForecastView({ lat, lon }: { lat: number; lon: number }) {
 }
 
 function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: number }) {
-  const date = yearToDate(year)!.toISOString().slice(0, 10)
+  // Only shown from 1940 on, well inside JS Date range.
+  const date = isoDate(yearToDate(year)!)
   const q = useQuery(`day:${cellKey(lat, lon)}:${date}`, () => weatherOn(lat, lon, date))
   const label = new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
     day: 'numeric',
@@ -126,14 +127,18 @@ function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: num
       <QueryStatus query={q} isEmpty={(d) => d === null} empty="No record for this day.">
         {(d) => (
           <p>
-            {describeWeather(d!.code)}
-            {d!.max != null && d!.min != null && (
-              <>
-                {' · '}high <strong>{formatTemp(d!.max)}</strong>, low{' '}
-                <strong>{formatTemp(d!.min)}</strong>
-              </>
-            )}
-            {d!.precip != null && ` · ${formatPrecip(d!.precip)} precipitation`}
+            <Separated by=" · ">
+              {[
+                d!.code !== null && describeWeather(d!.code),
+                d!.max !== null && d!.min !== null && (
+                  <>
+                    high <strong>{formatTemp(d!.max)}</strong>, low{' '}
+                    <strong>{formatTemp(d!.min)}</strong>
+                  </>
+                ),
+                d!.precip !== null && `${formatPrecip(d!.precip)} precipitation`,
+              ]}
+            </Separated>
             <span className="muted small"> (ERA5 reanalysis)</span>
           </p>
         )}
@@ -142,9 +147,10 @@ function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: num
   )
 }
 
-function baseline(series: AnnualMean[]): number {
+/** Mean of the 1991–2020 years, or null if the series has none of them. */
+function baseline(series: AnnualMean[]): number | null {
   const ref = series.filter((a) => a.year >= 1991 && a.year <= 2020)
-  return ref.reduce((s, a) => s + a.mean, 0) / Math.max(1, ref.length)
+  return ref.length ? ref.reduce((s, a) => s + a.mean, 0) / ref.length : null
 }
 
 function Projection({ lat, lon, year }: { lat: number; lon: number; year: number }) {
@@ -157,14 +163,18 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
         {(series) => {
           const base = baseline(series)
           const point = series.find((a) => a.year === y)
-          const delta = point ? point.mean - base : null
           return (
             <>
-              {point && delta !== null && (
+              {point && (
                 <p>
-                  Average temperature <strong>{formatTempPrecise(point.mean)}</strong>,{' '}
-                  {delta >= 0 ? '+' : '−'}
-                  {Math.abs(delta).toFixed(1)}°C compared with 1991–2020.
+                  Average temperature <strong>{formatTempPrecise(point.mean)}</strong>
+                  {base !== null && (
+                    <>
+                      , {point.mean >= base ? '+' : '−'}
+                      {Math.abs(point.mean - base).toFixed(1)}°C compared with 1991–2020
+                    </>
+                  )}
+                  .
                 </p>
               )}
               <LineChart
@@ -180,7 +190,7 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
                 formatX={(v) => String(v)}
                 formatY={formatTemp}
                 markX={y}
-                referenceY={{ value: base, label: '1991–2020' }}
+                referenceY={base === null ? undefined : { value: base, label: '1991–2020' }}
               />
               <p className="muted small">
                 One climate model ({CLIMATE_MODEL_LABEL}); single years vary a lot, so read the
@@ -196,20 +206,24 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
 
 function SeaState({ lat, lon }: { lat: number; lon: number }) {
   const q = useQuery(`sea:${cellKey(lat, lon)}`, () => seaState(lat, lon))
-  if (!q.data) return null
-  const s = q.data
+  // On land the marine API has no data, so there is nothing to show (or wait for).
+  if (q.loading || q.data === null) return null
   return (
     <>
       <h4>Sea now</h4>
-      <p>
-        Waves <strong>{s.waveHeight.toFixed(1)} m</strong>
-        {s.wavePeriod != null && ` every ${Math.round(s.wavePeriod)} s`}
-        {s.seaTemperature != null && (
-          <>
-            {' · '}water <strong>{formatTemp(s.seaTemperature)}</strong>
-          </>
+      <QueryStatus query={q} empty="">
+        {(s) => (
+          <p>
+            Waves <strong>{s!.waveHeight.toFixed(1)} m</strong>
+            {s!.wavePeriod !== null && ` every ${Math.round(s!.wavePeriod)} s`}
+            {s!.seaTemperature !== null && (
+              <>
+                {' · '}water <strong>{formatTemp(s!.seaTemperature)}</strong>
+              </>
+            )}
+          </p>
         )}
-      </p>
+      </QueryStatus>
     </>
   )
 }

@@ -5,9 +5,13 @@ import {
   formatYear,
   fromJulianCalendar,
   geologicScale,
+  gregorianYear,
   historicalScale,
+  isoDate,
   maToYear,
+  nowYear,
   parseYearInput,
+  withinDaysOfNow,
   yearToDate,
   yearToMa,
 } from './time'
@@ -82,6 +86,18 @@ describe('formatting and parsing', () => {
     expect(formatClock(18 * 60 + 5, '12h')).toBe('6:05 PM')
   })
 
+  it('builds Gregorian dates, including years 0–99 and BCE', () => {
+    expect(isoDate(yearToDate(gregorianYear(79, 10, 24))!)).toBe('0079-10-24')
+    expect(yearToDate(gregorianYear(-43, 3, 13, 10))!.toISOString()).toBe(
+      '-000043-03-13T10:00:00.000Z',
+    )
+  })
+
+  it('tells whether a year is within some days of now', () => {
+    expect(withinDaysOfNow(nowYear() + 2 / 365.25, 3)).toBe(true)
+    expect(withinDaysOfNow(nowYear() - 4 / 365.25, 3)).toBe(false)
+  })
+
   it('converts Ma both ways', () => {
     expect(yearToMa(maToYear(252))).toBeCloseTo(252)
   })
@@ -103,8 +119,9 @@ describe('slider scales', () => {
     expect(historicalScale.toYear(1)).toBe(3000)
   })
 
-  it('geologic scale spans 1000 Ma to 10 ka', () => {
-    expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(1000)
+  it('geologic scale spans 500 Ma to 10 ka', () => {
+    expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(500)
+    expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
     expect(yearToMa(geologicScale.toYear(1))).toBeCloseTo(0.01)
   })
 })

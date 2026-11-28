@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { bboxAround, distanceKm, formatDistance, tileKeysForBBox } from './geo'
+import {
+  bboxAround,
+  coordKey,
+  distanceKm,
+  formatDistance,
+  formatLatitude,
+  formatLongitude,
+  tileKeysForBBox,
+  wrapLongitude,
+} from './geo'
 
 describe('geo', () => {
+  it('wraps longitudes, leaving in-range values exactly as they are', () => {
+    expect(wrapLongitude(12.49223)).toBe(12.49223)
+    expect(wrapLongitude(180)).toBe(180)
+    expect(wrapLongitude(-180)).toBe(-180)
+    expect(wrapLongitude(190)).toBe(-170)
+    expect(wrapLongitude(-190)).toBe(170)
+  })
+
+  it('formats coordinates and request keys', () => {
+    expect(formatLatitude(-33.8688, 1)).toBe('33.9° S')
+    expect(formatLongitude(151.2093, 0)).toBe('151° E')
+    expect(coordKey({ lat: 41.8955, lon: 12.4733 }, 2)).toBe('41.90,12.47')
+  })
+
   it('computes great-circle distance', () => {
     // Rome to Paris is about 1,106 km.
     expect(distanceKm(41.9028, 12.4964, 48.8566, 2.3522)).toBeCloseTo(1106, -1)

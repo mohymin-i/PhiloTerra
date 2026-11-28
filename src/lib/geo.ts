@@ -1,4 +1,30 @@
-const EARTH_RADIUS_KM = 6371.0088
+import { mod } from './math'
+
+export const EARTH_RADIUS_KM = 6371.0088
+
+export interface LatLon {
+  lat: number
+  lon: number
+}
+
+/** Longitude in [-180, 180]. In-range values come back untouched (the arithmetic adds float noise). */
+export function wrapLongitude(lon: number): number {
+  return lon >= -180 && lon <= 180 ? lon : mod(lon + 180, 360) - 180
+}
+
+const hemisphere = (v: number, pos: string, neg: string, digits: number) =>
+  `${Math.abs(v).toFixed(digits)}° ${v >= 0 ? pos : neg}`
+
+/** "41.900° N", with `digits` decimals. */
+export const formatLatitude = (lat: number, digits: number) => hemisphere(lat, 'N', 'S', digits)
+
+/** "12.500° E", with `digits` decimals. */
+export const formatLongitude = (lon: number, digits: number) => hemisphere(lon, 'E', 'W', digits)
+
+/** "41.90,12.50": a point rounded for request keys, so nearby clicks share a request. */
+export function coordKey(p: LatLon, digits: number): string {
+  return `${p.lat.toFixed(digits)},${p.lon.toFixed(digits)}`
+}
 
 /** Great-circle distance in kilometres. */
 export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -22,12 +48,11 @@ export function bboxAround(lat: number, lon: number, radiusKm: number): BBox {
   const dLat = radiusKm / 111.32
   const cos = Math.max(0.01, Math.cos((lat * Math.PI) / 180))
   const dLon = Math.min(180, radiusKm / (111.32 * cos))
-  const wrap = (v: number) => ((((v + 180) % 360) + 360) % 360) - 180
   return {
     south: Math.max(-90, lat - dLat),
     north: Math.min(90, lat + dLat),
-    west: dLon >= 180 ? -180 : wrap(lon - dLon),
-    east: dLon >= 180 ? 180 : wrap(lon + dLon),
+    west: dLon >= 180 ? -180 : wrapLongitude(lon - dLon),
+    east: dLon >= 180 ? 180 : wrapLongitude(lon + dLon),
   }
 }
 

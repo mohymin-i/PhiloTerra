@@ -7,15 +7,32 @@
  */
 import type { FeatureCollection } from 'geojson'
 import { DAY, fetchJson } from '../lib/fetcher'
+import { clamp } from '../lib/math'
+import { GEO_MAX_MA } from '../time/time'
 
 const GWS = 'https://gws.gplates.org'
 export const PLATE_MODEL = 'MULLER2022'
 export const MAX_MA = 1000
 
+/**
+ * The warning shown for a time typed in beyond the slider's range (GEO_MAX_MA),
+ * or null within it. Before ~500 Ma there are few ocean-floor records and
+ * fewer fossils to pin the continents down, so reconstructions diverge.
+ */
+export function accuracyWarning(ma: number): string | null {
+  if (ma > MAX_MA) {
+    return `No plate reconstruction reaches back this far (the model stops at ${MAX_MA} million years ago), so the map shows today's continents.`
+  }
+  if (ma > GEO_MAX_MA) {
+    return `Accuracy warning: before ${GEO_MAX_MA} million years ago, reconstructions are much less certain. Treat the continents' shapes and positions as a rough sketch.`
+  }
+  return null
+}
+
 /** Snap a time in Ma to 1/5/10 Ma steps depending on how far back it is. */
 export function snapMa(ma: number): number {
   const step = ma < 10 ? 1 : ma < 100 ? 5 : 10
-  return Math.min(MAX_MA, Math.max(1, Math.round(ma / step) * step))
+  return clamp(Math.round(ma / step) * step, 1, MAX_MA)
 }
 
 export function coastlines(ma: number): Promise<FeatureCollection> {
@@ -24,6 +41,12 @@ export function coastlines(ma: number): Promise<FeatureCollection> {
     { ttlMs: 365 * DAY },
   )
 }
+
+/**
+ * GPlates' answer for a point that no plate carried at that time (crust
+ * younger than the date, such as Iceland or most ocean floor before 200 Ma).
+ */
+const NOT_ON_A_PLATE = 999.99
 
 /** Where the ground at a present-day point was at `ma`, or null if not on a plate. */
 export async function paleoPosition(
@@ -34,7 +57,12 @@ export async function paleoPosition(
   const url = `${GWS}/reconstruct/reconstruct_points/?points=${lon.toFixed(2)},${lat.toFixed(2)}&time=${snapMa(ma)}&model=${PLATE_MODEL}`
   const r = await fetchJson<{ coordinates?: [number, number][] }>(url, { ttlMs: 365 * DAY })
   const c = r.coordinates?.[0]
-  return c ? { lon: c[0], lat: c[1] } : null
+  if (!c || (c[0] === NOT_ON_A_PLATE && c[1] === NOT_ON_A_PLATE)) return null
+  // Anything else off the globe is a malformed answer, not a place (a map marker would throw).
+  if (!(Math.abs(c[1]) <= 90 && Math.abs(c[0]) <= 180)) {
+    throw new Error(`GPlates returned an invalid position: ${c.join(', ')}`)
+  }
+  return { lon: c[0], lat: c[1] }
 }
 
 export interface Period {

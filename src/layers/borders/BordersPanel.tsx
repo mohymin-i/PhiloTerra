@@ -1,32 +1,36 @@
 import { ExternalLink, QueryStatus } from '../../components/ui'
 import { borderAt, snapshotYear } from '../../data/borders'
-import { WIKI_LANG } from '../../lib/wiki'
+import { searchUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
 import type { PanelProps } from '../types'
 import { useBorders } from './useBorders'
 
-const PRECISION = ['', 'approximate borders', 'moderately precise borders', 'precise borders']
+/** The dataset's BORDERPRECISION codes. */
+const PRECISION: Record<number, string> = {
+  1: 'approximate borders',
+  2: 'moderately precise borders',
+  3: 'precise borders',
+}
 
 export function BordersPanel({ place, year }: PanelProps) {
   const { snapshot, ...query } = useBorders(year)
   if (!snapshot) return <p className="muted small">No border maps this far back.</p>
+  const mapYear = formatCalendarYear(snapshotYear(snapshot))
   return (
     <QueryStatus query={query} empty="">
       {(borders) => {
-        const f = borderAt(borders, place.lat, place.lon)
-        const name = f?.properties.NAME
-        const p = f?.properties
+        const p = borderAt(borders, place.lat, place.lon)?.properties
+        const name = p?.NAME
         const ruler = p?.SUBJECTO && p.SUBJECTO !== name ? p.SUBJECTO : null
+        const precision = p?.BORDERPRECISION ? PRECISION[p.BORDERPRECISION] : undefined
         return (
           <>
             <p>
-              In {formatCalendarYear(snapshotYear(snapshot))}, this place was{' '}
+              In {mapYear}, this place was{' '}
               {name ? (
                 <>
                   in{' '}
-                  <ExternalLink
-                    href={`https://${WIKI_LANG}.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name)}`}
-                  >
+                  <ExternalLink href={searchUrl(name)}>
                     <strong>{name}</strong>
                   </ExternalLink>
                   {ruler && <> (under {ruler})</>}
@@ -37,8 +41,7 @@ export function BordersPanel({ place, year }: PanelProps) {
               .
             </p>
             <p className="muted small">
-              Map from the nearest snapshot ({formatCalendarYear(snapshotYear(snapshot))})
-              {p?.BORDERPRECISION ? `, ${PRECISION[p.BORDERPRECISION] ?? ''}` : ''}. Source:
+              Map from the nearest snapshot ({mapYear}){precision && `, ${precision}`}. Source:
               historical-basemaps (GPL-3.0).
             </p>
           </>

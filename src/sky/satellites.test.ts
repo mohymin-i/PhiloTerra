@@ -37,10 +37,22 @@ describe('space station passes', () => {
 
 describe('aurora outlook', () => {
   const grid: AuroraGrid = {
-    forecastTime: '2026-11-22T02:00:00Z',
+    forecastTime: new Date('2026-11-22T02:00:00Z'),
     points: [],
     at: (lat) => (lat >= 66 ? 40 : 0),
   }
+  it('stops looking poleward at the pole', () => {
+    const polar: AuroraGrid = {
+      ...grid,
+      at: (lat) => {
+        if (Math.abs(lat) > 90) throw new Error(`no cell at ${lat}`)
+        return lat >= 89 ? 30 : 0
+      },
+    }
+    expect(auroraOutlook(polar, 86, 0)).toEqual({ overhead: 0, horizon: 30 })
+    expect(auroraOutlook(polar, -86, 0)).toEqual({ overhead: 0, horizon: 0 })
+  })
+
   it('looks poleward for aurora on the horizon', () => {
     expect(auroraOutlook(grid, 70, 20)).toEqual({ overhead: 40, horizon: 40 })
     expect(auroraOutlook(grid, 60, 20)).toEqual({ overhead: 0, horizon: 40 })

@@ -3,12 +3,14 @@
  * and the stereographic "dome" projection used by the planetarium.
  */
 import { Rotation_EQJ_HOR, type AstroTime } from 'astronomy-engine'
-import { observer, type Place } from './astro'
+import type { LatLon } from '../lib/geo'
+import { clamp, interpolate, mod, rgbRamp } from '../lib/math'
+import { observer } from './astro'
 
 export type Matrix = number[][]
 
 /** Rotation from J2000 equatorial to the local horizon (includes precession). */
-export function eqjToHor(place: Place, t: AstroTime): Matrix {
+export function eqjToHor(place: LatLon, t: AstroTime): Matrix {
   return Rotation_EQJ_HOR(t, observer(place)).rot
 }
 
@@ -22,8 +24,8 @@ export function horizontal(rot: Matrix, v: [number, number, number]): { alt: num
   const x = rot[0][0] * v[0] + rot[1][0] * v[1] + rot[2][0] * v[2]
   const y = rot[0][1] * v[0] + rot[1][1] * v[1] + rot[2][1] * v[2]
   const z = rot[0][2] * v[0] + rot[1][2] * v[1] + rot[2][2] * v[2]
-  const alt = (Math.asin(Math.max(-1, Math.min(1, z))) * 180) / Math.PI
-  const az = ((Math.atan2(-y, x) * 180) / Math.PI + 360) % 360
+  const alt = (Math.asin(clamp(z, -1, 1)) * 180) / Math.PI
+  const az = mod((Math.atan2(-y, x) * 180) / Math.PI, 360)
   return { alt, az }
 }
 
@@ -54,37 +56,28 @@ export function unproject(view: DomeView, x: number, y: number): { alt: number; 
   const dy = view.cy - y
   const r = Math.hypot(dx, dy) / (view.radius * view.zoom)
   const alt = 90 - (2 * Math.atan(r) * 180) / Math.PI
-  const az = ((((Math.atan2(dx, dy) * 180) / Math.PI + view.rotation) % 360) + 360) % 360
+  const az = mod((Math.atan2(dx, dy) * 180) / Math.PI + view.rotation, 360)
   return { alt, az }
 }
 
 /** Faintest magnitude visible for a given Sun altitude (dark sky, no light pollution). */
 export function limitingMagnitude(sunAlt: number): number {
-  if (sunAlt > 0) return -2 // daylight: only the Moon, Venus, Jupiter at a push
-  if (sunAlt > -6) return -2 + ((0 - sunAlt) / 6) * 3.5 // civil twilight → 1.5
-  if (sunAlt > -12) return 1.5 + ((-6 - sunAlt) / 6) * 2.5 // nautical → 4
-  if (sunAlt > -18) return 4 + ((-12 - sunAlt) / 6) * 2.5 // astronomical → 6.5
-  return 6.5
+  return interpolate(
+    [
+      [-18, 6.5], // astronomical twilight ends: the full dark sky
+      [-12, 4], // nautical twilight
+      [-6, 1.5], // civil twilight
+      [0, -2], // daylight: only the Moon, Venus, Jupiter at a push
+    ],
+    sunAlt,
+  )
 }
 
 /** Sky background colour for a given Sun altitude. */
-export function skyColor(sunAlt: number): string {
-  const stops: [number, [number, number, number]][] = [
-    [-18, [4, 6, 14]],
-    [-12, [10, 16, 36]],
-    [-6, [28, 42, 84]],
-    [0, [70, 100, 160]],
-    [10, [96, 150, 210]],
-  ]
-  const s = Math.min(10, Math.max(-18, sunAlt))
-  for (let i = 1; i < stops.length; i++) {
-    const [s0, a] = stops[i - 1]
-    const [s1, b] = stops[i]
-    if (s <= s1) {
-      const k = (s - s0) / (s1 - s0)
-      const c = a.map((v, j) => Math.round(v + (b[j] - v) * k))
-      return `rgb(${c[0]},${c[1]},${c[2]})`
-    }
-  }
-  return 'rgb(96,150,210)'
-}
+export const skyColor = rgbRamp([
+  [-18, [4, 6, 14]],
+  [-12, [10, 16, 36]],
+  [-6, [28, 42, 84]],
+  [0, [70, 100, 160]],
+  [10, [96, 150, 210]],
+])

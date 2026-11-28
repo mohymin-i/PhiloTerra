@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FeatureCollection } from 'geojson'
-import { eventsAround, eventsInBBox, type HistoryEvent } from '../../data/history'
+import type { Map as MlMap } from 'maplibre-gl'
+import { MapLayerStatus } from '../../components/ui'
+import { eventsAround, eventsInBBox } from '../../data/history'
+import type { BBox } from '../../lib/geo'
+import { useLastDefined } from '../../lib/useLastDefined'
+import { useQuery } from '../../lib/useQuery'
 import { usePopupOnClick } from '../../map/usePopupOnClick'
-import { EMPTY, INTERACTIVE_PREFIX, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import {
+  INTERACTIVE_PREFIX,
+  LABEL_FONT,
+  pointFeatures,
+  useGeoJsonLayer,
+} from '../../map/useGeoJsonLayer'
 import { wikidataArticleUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
 import type { MapLayerProps } from '../types'
@@ -10,62 +19,45 @@ import type { MapLayerProps } from '../types'
 const SOURCE = 'events'
 const DOTS = `${INTERACTIVE_PREFIX}events`
 /** Below this zoom the viewport covers too many tiles to load. */
-export const EVENTS_MIN_ZOOM = 5
+const EVENTS_MIN_ZOOM = 5
 const MAX_SHOWN = 400
+
+/** The area in view, or null when zoomed out too far to load it. */
+function viewBox(map: MlMap): BBox | null {
+  if (map.getZoom() < EVENTS_MIN_ZOOM) return null
+  const b = map.getBounds()
+  return { south: b.getSouth(), north: b.getNorth(), west: b.getWest(), east: b.getEast() }
+}
 
 /**
  * Events and foundings in the current view that fall "around" the slider's
  * year. Tiles load as the view moves; moving the slider only re-filters.
  */
 export function EventsMapLayer({ map, year }: MapLayerProps) {
-  const [events, setEvents] = useState<HistoryEvent[]>([])
-
+  const [box, setBox] = useState(() => viewBox(map))
   useEffect(() => {
-    // Only the latest view's result counts: an older, slower load must not overwrite it.
-    let latest = 0
-    const load = () => {
-      const id = ++latest
-      if (map.getZoom() < EVENTS_MIN_ZOOM) {
-        setEvents([])
-        return
-      }
-      const b = map.getBounds()
-      eventsInBBox({
-        south: b.getSouth(),
-        north: b.getNorth(),
-        west: b.getWest(),
-        east: b.getEast(),
-      })
-        .then((list) => {
-          // Most notable first, once per load, so the MAX_SHOWN cap keeps the best-known.
-          if (id === latest) setEvents(list.sort((a, b) => b.sitelinks - a.sitelinks))
-        })
-        .catch(() => {})
-    }
-    load()
-    map.on('moveend', load)
+    const onMove = () => setBox(viewBox(map))
+    map.on('moveend', onMove)
     return () => {
-      latest = -1
-      map.off('moveend', load)
+      map.off('moveend', onMove)
     }
   }, [map])
 
-  const geojson = useMemo<FeatureCollection>(() => {
-    const visible = eventsAround(events, year).slice(0, MAX_SHOWN)
-    if (visible.length === 0) return EMPTY
-    return {
-      type: 'FeatureCollection',
-      features: visible.map((e) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [e.lon, e.lat] },
-        properties: {
-          id: e.id,
-          label: `${e.name} (${formatCalendarYear(e.year)})`,
-          founded: e.kind === 'founded',
-          rank: e.sitelinks,
-        },
-      })),
-    }
+  const key = box && `events:${box.south},${box.west},${box.north},${box.east}`
+  const query = useQuery(key, () => eventsInBBox(box!))
+  // Keep the last view's dots while the next view loads; none when zoomed out.
+  const loaded = useLastDefined(query.data)
+  const events = box ? loaded : undefined
+
+  const geojson = useMemo(() => {
+    // Most notable first, so the cap keeps the best-known.
+    const visible = events && eventsAround(events, year).slice(0, MAX_SHOWN)
+    return pointFeatures(visible, (e) => ({
+      id: e.id,
+      label: `${e.name} (${formatCalendarYear(e.year)})`,
+      founded: e.kind === 'founded',
+      rank: e.sitelinks,
+    }))
   }, [events, year])
 
   useGeoJsonLayer(map, SOURCE, geojson, [
@@ -100,5 +92,5 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
     url: wikidataArticleUrl(Number(p.id)),
   }))
 
-  return null
+  return <MapLayerStatus query={query} what="events for this area" />
 }

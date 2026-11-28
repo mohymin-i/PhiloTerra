@@ -76,8 +76,8 @@ export function borderAt(
 }
 
 /** Stable colour index (0–7) per polity name, so neighbours usually differ. */
-export function colorIndex(name: string | null | undefined): number {
+export function colorIndex(name: string): number {
   let h = 0
-  for (const ch of name ?? '') h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return h % 8
 }

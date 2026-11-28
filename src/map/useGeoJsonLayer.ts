@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { GeoJSONSource, LayerSpecification, Map as MlMap } from 'maplibre-gl'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, GeoJsonProperties } from 'geojson'
 
 /** Layers whose features are clickable; the map skips place selection on them. */
 export const INTERACTIVE_PREFIX = 'pt-interactive-'
@@ -11,6 +11,22 @@ export const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [
 export const LABEL_FONT = ['Noto Sans Regular']
 
 type LayerWithoutSource = Omit<LayerSpecification, 'source'> & { type: string }
+
+/** A point per item, at `[lon, lat]`, with the given properties; EMPTY before data arrives. */
+export function pointFeatures<T extends { lat: number; lon: number }>(
+  items: T[] | undefined,
+  properties: (item: T) => GeoJsonProperties,
+): FeatureCollection {
+  if (!items) return EMPTY
+  return {
+    type: 'FeatureCollection',
+    features: items.map((item) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [item.lon, item.lat] },
+      properties: properties(item),
+    })),
+  }
+}
 
 /**
  * Adds a GeoJSON source plus layers for the component's lifetime and keeps

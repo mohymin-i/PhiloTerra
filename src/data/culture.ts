@@ -4,6 +4,7 @@
  * cached for 30 days).
  */
 import { DAY, fetchJson } from '../lib/fetcher'
+import { dataUrl, loadOnce } from '../lib/selfHosted'
 
 export interface CountryFacts {
   name: string
@@ -12,17 +13,13 @@ export interface CountryFacts {
   currencies: { code: string; name: string }[]
 }
 
-let countries: Promise<Record<string, CountryFacts>> | null = null
+const countries = loadOnce(() =>
+  fetchJson<Record<string, CountryFacts>>(dataUrl('culture/countries.json'), { ttlMs: 30 * DAY }),
+)
 
-export function countryFacts(iso: string): Promise<CountryFacts | null> {
-  countries ??= fetchJson<Record<string, CountryFacts>>(
-    new URL(`${import.meta.env.BASE_URL}data/culture/countries.json`, window.location.href).href,
-    { ttlMs: 30 * DAY },
-  )
-  countries.catch(() => {
-    countries = null
-  })
-  return countries.then((c) => c[iso.toUpperCase()] ?? null)
+/** Facts for an ISO 3166-1 alpha-2 code, or null for a code Wikidata has none for. */
+export async function countryFacts(iso: string): Promise<CountryFacts | null> {
+  return (await countries())[iso.toUpperCase()] ?? null
 }
 
 /** Flag emoji from an ISO code (regional indicator symbols). */

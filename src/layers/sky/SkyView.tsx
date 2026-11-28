@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Body } from 'astronomy-engine'
+import { AstroTime, Body } from 'astronomy-engine'
 import { useAppStore } from '../../state/store'
-import { dateToYear } from '../../time/time'
+import type { LatLon } from '../../lib/geo'
+import { clamp, mod } from '../../lib/math'
+import { useQuery } from '../../lib/useQuery'
 import {
   PLANETS,
   astroTimeForYear,
@@ -13,10 +15,10 @@ import {
   moonInfo,
   solarDayFraction,
   tonight,
+  yearOfAstroTime,
 } from '../../sky/astro'
-import { loadCatalog, starColor, starVector, type Catalog } from '../../sky/catalog'
-import { bortleAt, nightLimit } from '../../sky/skyglow'
-import { useQuery } from '../../lib/useQuery'
+import { loadCatalog, starColor, starVector, type Catalog, type Star } from '../../sky/catalog'
+import { nightLimit } from '../../sky/skyglow'
 import {
   eqjToHor,
   horizontal,
@@ -25,10 +27,11 @@ import {
   skyColor,
   unproject,
   type DomeView,
+  type Matrix,
 } from '../../sky/project'
+import { useBortle } from './useBortle'
 
-const J2000_MS = Date.UTC(2000, 0, 1, 12)
-
+/** Something drawn on the dome that a tap can identify. */
 interface Hit {
   x: number
   y: number
@@ -36,9 +39,7 @@ interface Hit {
   detail: string
 }
 
-function yearFromUt(ut: number): number {
-  return dateToYear(new Date(J2000_MS + ut * 86_400_000))
-}
+const MAX_ZOOM = 5
 
 /** Full-screen planetarium for the selected place and moment. */
 export function SkyView({ onClose }: { onClose: () => void }) {
@@ -49,8 +50,6 @@ export function SkyView({ onClose }: { onClose: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const hits = useRef<Hit[]>([])
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
-  const [failed, setFailed] = useState(false)
   const [size, setSize] = useState({ w: 600, h: 600 })
   const [rotation, setRotation] = useState(180) // face south by default (northern hemisphere)
   const [zoom, setZoom] = useState(1)
@@ -63,13 +62,9 @@ export function SkyView({ onClose }: { onClose: () => void }) {
   const pinch = useRef<{ dist: number; zoom: number } | null>(null)
 
   const t = astroTimeForYear(year)
-  const bortle = useQuery(`bortle:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`, () =>
-    bortleAt(place.lat, place.lon),
-  ).data
-
-  useEffect(() => {
-    loadCatalog().then(setCatalog, () => setFailed(true))
-  }, [])
+  const catalog = useQuery('sky-catalog', loadCatalog)
+  const bortle = useBortle(place)
+  const failed = [catalog, bortle].filter((q) => q.error)
 
   // Southern-hemisphere observers face north by default.
   useEffect(() => {
@@ -100,7 +95,6 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     rotation,
   }
 
-  // Draw.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !t) return
@@ -109,186 +103,41 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     canvas.height = size.h * dpr
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const p = { lat: place.lat, lon: place.lon }
-    const sun = bodyHorizontal(Body.Sun, p, t)
-    // Twilight or light pollution, whichever hides more stars.
-    const limit = Math.min(limitingMagnitude(sun.altitude), nightLimit(bortle ?? 1, year))
-    const R = view.radius * view.zoom
-    const found: Hit[] = []
-    const queued: Label[] = []
+    const scene: Scene = { ctx, view, width: size.w, height: size.h, hits: [], labels: [] }
+    const sun = bodyHorizontal(Body.Sun, place, t)
 
-    ctx.fillStyle = '#020309'
-    ctx.fillRect(0, 0, size.w, size.h)
     ctx.save()
-    ctx.beginPath()
-    ctx.arc(view.cx, view.cy, R, 0, Math.PI * 2)
-    ctx.fillStyle = skyColor(sun.altitude)
-    ctx.fill()
-    ctx.clip()
-
-    if (catalog) {
-      const rot = eqjToHor(p, t)
+    drawDome(scene, sun.altitude)
+    // Stars wait for the light-pollution estimate rather than assume a pristine sky.
+    if (catalog.data && bortle.data !== undefined) {
+      // Twilight or light pollution, whichever hides more stars.
+      const limit = Math.min(limitingMagnitude(sun.altitude), nightLimit(bortle.data, year))
+      const rot = eqjToHor(place, t)
       const years = year - 2000
-      const pos = catalog.stars.map((s) => horizontal(rot, starVector(s, years)))
-
-      if (lines) {
-        ctx.strokeStyle = 'rgba(140,170,255,0.28)'
-        ctx.lineWidth = 1
-        for (const c of catalog.constellations) {
-          for (const line of c.lines) {
-            ctx.beginPath()
-            line.forEach((i, k) => {
-              const h = pos[i]
-              const q = project(view, h.alt, h.az)
-              if (k === 0 || pos[line[k - 1]].alt < -10 || h.alt < -10) ctx.moveTo(q.x, q.y)
-              else ctx.lineTo(q.x, q.y)
-            })
-            ctx.stroke()
-          }
-          if (labels) {
-            // Label at the mean position of the figure's stars, if above the horizon.
-            const idx = [...new Set(c.lines.flat())]
-            const v = idx.reduce(
-              (a, i) => {
-                const s = starVector(catalog.stars[i], years)
-                return [a[0] + s[0], a[1] + s[1], a[2] + s[2]]
-              },
-              [0, 0, 0],
-            )
-            const n = Math.hypot(v[0], v[1], v[2])
-            const h = horizontal(rot, [v[0] / n, v[1] / n, v[2] / n])
-            if (h.alt > 3) {
-              const q = project(view, h.alt, h.az)
-              queued.push({
-                text: c.name.toUpperCase(),
-                x: q.x,
-                y: q.y,
-                align: 'center',
-                font: '11px system-ui, sans-serif',
-                color: 'rgba(160,185,255,0.55)',
-                priority: 0,
-              })
-            }
-          }
-        }
-      }
-
-      catalog.stars.forEach((s, i) => {
-        const h = pos[i]
-        if (h.alt < 0 || s.mag > limit) return
-        const q = project(view, h.alt, h.az)
-        if (q.x < -10 || q.y < -10 || q.x > size.w + 10 || q.y > size.h + 10) return
-        // Fainter near the horizon (atmospheric extinction) and as the limit nears.
-        const fade = Math.min(1, h.alt / 8 + 0.25) * Math.min(1, (limit - s.mag) / 1.5 + 0.2)
-        const r = Math.max(0.5, (6.8 - s.mag) * 0.45) * Math.sqrt(view.zoom)
-        ctx.globalAlpha = Math.max(0.15, fade)
-        ctx.fillStyle = starColor(s.ci)
-        ctx.beginPath()
-        ctx.arc(q.x, q.y, r, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.globalAlpha = 1
-        if (s.name && s.mag < 4.5) {
-          found.push({
-            x: q.x,
-            y: q.y,
-            label: s.name,
-            detail: `star, magnitude ${s.mag.toFixed(1)}`,
-          })
-          if (labels && s.mag < 1.6) {
-            queued.push({
-              text: s.name,
-              x: q.x + r + 3,
-              y: q.y + 3,
-              align: 'left',
-              font: '11px system-ui, sans-serif',
-              color: 'rgba(230,235,255,0.8)',
-              priority: 1,
-            })
-          }
-        }
-      })
+      const pos = catalog.data.stars.map((s) => horizontal(rot, starVector(s, years)))
+      if (lines) drawConstellations(scene, catalog.data, pos, rot, years, labels)
+      drawStars(scene, catalog.data.stars, pos, limit, labels)
     }
-
-    // Planets, Moon, Sun.
-    for (const body of PLANETS) {
-      const h = bodyHorizontal(body, p, t)
-      if (h.altitude < 0) continue
-      const q = project(view, h.altitude, h.azimuth)
-      ctx.fillStyle = '#ffe9a8'
-      ctx.beginPath()
-      ctx.arc(q.x, q.y, 3.5 * Math.sqrt(view.zoom), 0, Math.PI * 2)
-      ctx.fill()
-      queued.push({
-        text: body,
-        x: q.x + 7,
-        y: q.y + 4,
-        align: 'left',
-        font: '600 12px system-ui, sans-serif',
-        color: '#ffe9a8',
-        priority: 2,
-      })
-      found.push({ x: q.x, y: q.y, label: body, detail: 'planet' })
-    }
-    const moon = bodyHorizontal(Body.Moon, p, t)
-    if (moon.altitude > -1) {
-      const q = project(view, moon.altitude, moon.azimuth)
-      const m = moonInfo(p, t)
-      // The lit limb faces the Sun, wherever it is (below the horizon too).
-      const sq = project(view, sun.altitude, sun.azimuth)
-      drawMoon(
-        ctx,
-        q.x,
-        q.y,
-        9 * Math.sqrt(view.zoom),
-        m.illuminated,
-        Math.atan2(sq.y - q.y, sq.x - q.x),
-      )
-      found.push({
-        x: q.x,
-        y: q.y,
-        label: 'Moon',
-        detail: `${m.phaseName}, ${Math.round(m.illuminated * 100)}% lit`,
-      })
-    }
-    if (sun.altitude > -1) {
-      const q = project(view, sun.altitude, sun.azimuth)
-      ctx.fillStyle = '#fff6c8'
-      ctx.shadowColor = '#fff2a0'
-      ctx.shadowBlur = 24
-      ctx.beginPath()
-      ctx.arc(q.x, q.y, 10 * Math.sqrt(view.zoom), 0, Math.PI * 2)
-      ctx.fill()
-      ctx.shadowBlur = 0
-      found.push({ x: q.x, y: q.y, label: 'Sun', detail: 'never look at it directly' })
-    }
-    placeLabels(ctx, queued)
+    drawSolarSystem(scene, place, t, sun)
+    placeLabels(ctx, scene.labels)
     ctx.restore()
-
-    // Horizon ring and compass points.
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.arc(view.cx, view.cy, R, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.font = '600 13px system-ui, sans-serif'
-    ctx.textAlign = 'center'
-    for (const [az, name] of [
-      [0, 'N'],
-      [90, 'E'],
-      [180, 'S'],
-      [270, 'W'],
-    ] as const) {
-      const q = project({ ...view, zoom: 1 }, 0, az)
-      const dx = q.x - view.cx
-      const dy = q.y - view.cy
-      const k = (R + 14) / Math.max(1, Math.hypot(dx, dy))
-      ctx.fillStyle = name === 'N' ? '#f5b642' : '#cfd6e6'
-      ctx.fillText(name, view.cx + dx * k, view.cy + dy * k + 4)
-    }
-    hits.current = found
-    // `view` is derived from the listed state.
+    drawHorizon(scene)
+    hits.current = scene.hits
+    // `view`, `t` and `place` are derived from the listed state.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, bortle, place.lat, place.lon, year, size, rotation, zoom, offset, lines, labels])
+  }, [
+    catalog.data,
+    bortle.data,
+    place.lat,
+    place.lon,
+    year,
+    size,
+    rotation,
+    zoom,
+    offset,
+    lines,
+    labels,
+  ])
 
   function screenAngle(x: number, y: number) {
     return (Math.atan2(x - view.cx, view.cy - y) * 180) / Math.PI
@@ -319,11 +168,11 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     if (pinch.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()]
       const d = Math.hypot(a.x - b.x, a.y - b.y)
-      setZoom(Math.min(5, Math.max(1, (pinch.current.zoom * d) / pinch.current.dist)))
+      setZoom(clamp((pinch.current.zoom * d) / pinch.current.dist, 1, MAX_ZOOM))
     } else if (drag.current) {
       const delta = screenAngle(q.x, q.y) - drag.current.angle
       if (Math.abs(delta) > 0.5) drag.current.moved = true
-      setRotation((drag.current.rotation + delta + 360) % 360)
+      setRotation(mod(drag.current.rotation + delta, 360))
     }
   }
 
@@ -354,7 +203,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
 
   function onWheel(e: React.WheelEvent) {
     const q = { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }
-    const next = Math.min(5, Math.max(1, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)))
+    const next = clamp(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 1, MAX_ZOOM)
     // Zoom about the pointer: keep the point under it fixed.
     const k = next / zoom
     const cx = q.x + (view.cx - q.x) * k
@@ -363,15 +212,8 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     setOffset(next === 1 ? { x: 0, y: 0 } : { x: cx - size.w / 2, y: cy - size.h / 2 })
   }
 
-  function setSolarTime(fraction: number) {
-    if (!t) return
-    const midnight = localMidnight(t, place.lon)
-    setYear(yearFromUt(midnight.ut + fraction))
-  }
-
-  function shiftDays(days: number) {
-    if (t) setYear(yearFromUt(t.ut + days))
-  }
+  /** Moves the slider to an astronomy-engine time (UT days since J2000). */
+  const goToUt = (ut: number) => setYear(yearOfAstroTime(new AstroTime(ut)))
 
   return (
     <div className="sky-view" role="dialog" aria-modal="true" aria-label="Planetarium">
@@ -386,7 +228,14 @@ export function SkyView({ onClose }: { onClose: () => void }) {
           onWheel={onWheel}
           aria-label="Sky dome. Drag to turn, pinch or scroll to zoom, tap an object to identify it."
         />
-        {failed && <p className="sky-message">Couldn't load the star catalog.</p>}
+        {failed.length > 0 && (
+          <p className="sky-message" role="alert">
+            Couldn't load the {catalog.error ? 'star catalog' : 'light-pollution estimate'}.{' '}
+            <button className="link-button" onClick={() => failed.forEach((q) => q.retry?.())}>
+              Try again
+            </button>
+          </p>
+        )}
         {picked && (
           <div className="sky-picked panel">
             <strong>{picked.label}</strong>
@@ -396,7 +245,7 @@ export function SkyView({ onClose }: { onClose: () => void }) {
       </div>
       <div className="sky-controls panel">
         <div className="time-row">
-          <strong>{place.name ?? 'Selected place'}</strong>
+          <strong>{place.name ?? 'Selected point'}</strong>
           <span className="time-label">
             {t && `${formatSolarDate(t, place.lon)} · ${formatSolarTime(t, place.lon, clock)}`}
           </span>
@@ -411,15 +260,15 @@ export function SkyView({ onClose }: { onClose: () => void }) {
             min={0}
             max={1439}
             value={Math.round(solarDayFraction(t, place.lon) * 1440) % 1440}
-            onChange={(e) => setSolarTime(Number(e.target.value) / 1440)}
+            onChange={(e) => goToUt(localMidnight(t, place.lon).ut + Number(e.target.value) / 1440)}
             aria-label="Local solar time"
             aria-valuetext={formatSolarTime(t, place.lon, clock)}
           />
         )}
         <div className="time-row">
-          <button onClick={() => shiftDays(-1)}>−1 day</button>
-          <button onClick={() => shiftDays(1)}>+1 day</button>
-          <button onClick={() => t && setYear(yearFromUt(tonight(place, t).ut))}>Tonight</button>
+          <button onClick={() => t && goToUt(t.ut - 1)}>−1 day</button>
+          <button onClick={() => t && goToUt(t.ut + 1)}>+1 day</button>
+          <button onClick={() => t && goToUt(tonight(place, t).ut)}>Tonight</button>
           <button aria-pressed={lines} onClick={() => setLines(!lines)}>
             Constellations
           </button>
@@ -445,6 +294,206 @@ export function SkyView({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   )
+}
+
+/** One frame being drawn: the canvas, the dome, and what the frame collects. */
+interface Scene {
+  ctx: CanvasRenderingContext2D
+  view: DomeView
+  width: number
+  height: number
+  /** Tap targets found while drawing. */
+  hits: Hit[]
+  /** Labels, placed together at the end so they don't overlap. */
+  labels: Label[]
+}
+
+type Horizontal = { alt: number; az: number }
+
+/** Dome radius on screen. */
+const domeRadius = (view: DomeView) => view.radius * view.zoom
+
+/** Night background, the sky disk coloured for the Sun's altitude, clipped to the dome. */
+function drawDome({ ctx, view, width, height }: Scene, sunAltitude: number) {
+  ctx.fillStyle = '#020309'
+  ctx.fillRect(0, 0, width, height)
+  ctx.beginPath()
+  ctx.arc(view.cx, view.cy, domeRadius(view), 0, Math.PI * 2)
+  ctx.fillStyle = skyColor(sunAltitude)
+  ctx.fill()
+  ctx.clip()
+}
+
+/** Constellation figures, and their names at the mean position of their stars. */
+function drawConstellations(
+  scene: Scene,
+  catalog: Catalog,
+  pos: Horizontal[],
+  rot: Matrix,
+  years: number,
+  withLabels: boolean,
+) {
+  const { ctx, view } = scene
+  ctx.strokeStyle = 'rgba(140,170,255,0.28)'
+  ctx.lineWidth = 1
+  for (const c of catalog.constellations) {
+    for (const line of c.lines) {
+      ctx.beginPath()
+      line.forEach((i, k) => {
+        const h = pos[i]
+        const q = project(view, h.alt, h.az)
+        // Lift the pen across stretches well below the horizon.
+        if (k === 0 || pos[line[k - 1]].alt < -10 || h.alt < -10) ctx.moveTo(q.x, q.y)
+        else ctx.lineTo(q.x, q.y)
+      })
+      ctx.stroke()
+    }
+    if (!withLabels) continue
+    const stars = [...new Set(c.lines.flat())].map((i) => starVector(catalog.stars[i], years))
+    const h = horizontal(rot, meanDirection(stars))
+    if (h.alt <= 3) continue
+    const q = project(view, h.alt, h.az)
+    scene.labels.push({
+      text: c.name.toUpperCase(),
+      x: q.x,
+      y: q.y,
+      align: 'center',
+      font: '11px system-ui, sans-serif',
+      color: 'rgba(160,185,255,0.55)',
+      priority: 0,
+    })
+  }
+}
+
+/** Unit vector of the average of some unit vectors. */
+function meanDirection(vectors: [number, number, number][]): [number, number, number] {
+  const sum = vectors.reduce((a, v) => [a[0] + v[0], a[1] + v[1], a[2] + v[2]], [0, 0, 0])
+  const n = Math.hypot(sum[0], sum[1], sum[2])
+  return [sum[0] / n, sum[1] / n, sum[2] / n]
+}
+
+/** Stars above the horizon down to the limiting magnitude; bright named ones are tappable. */
+function drawStars(
+  scene: Scene,
+  stars: Star[],
+  pos: Horizontal[],
+  limit: number,
+  withLabels: boolean,
+) {
+  const { ctx, view, width, height } = scene
+  stars.forEach((s, i) => {
+    const h = pos[i]
+    if (h.alt < 0 || s.mag > limit) return
+    const q = project(view, h.alt, h.az)
+    if (q.x < -10 || q.y < -10 || q.x > width + 10 || q.y > height + 10) return
+    // Fainter near the horizon (atmospheric extinction) and as the limit nears.
+    const fade = Math.min(1, h.alt / 8 + 0.25) * Math.min(1, (limit - s.mag) / 1.5 + 0.2)
+    const r = Math.max(0.5, (6.8 - s.mag) * 0.45) * Math.sqrt(view.zoom)
+    ctx.globalAlpha = Math.max(0.15, fade)
+    ctx.fillStyle = starColor(s.ci)
+    ctx.beginPath()
+    ctx.arc(q.x, q.y, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+    if (!s.name || s.mag >= 4.5) return
+    scene.hits.push({
+      x: q.x,
+      y: q.y,
+      label: s.name,
+      detail: `star, magnitude ${s.mag.toFixed(1)}`,
+    })
+    if (withLabels && s.mag < 1.6) {
+      scene.labels.push({
+        text: s.name,
+        x: q.x + r + 3,
+        y: q.y + 3,
+        align: 'left',
+        font: '11px system-ui, sans-serif',
+        color: 'rgba(230,235,255,0.8)',
+        priority: 1,
+      })
+    }
+  })
+}
+
+/** Planets, the Moon (with its phase) and the Sun, when up. */
+function drawSolarSystem(
+  scene: Scene,
+  place: LatLon,
+  t: AstroTime,
+  sun: { altitude: number; azimuth: number },
+) {
+  const { ctx, view } = scene
+  const scale = Math.sqrt(view.zoom)
+  for (const body of PLANETS) {
+    const h = bodyHorizontal(body, place, t)
+    if (h.altitude < 0) continue
+    const q = project(view, h.altitude, h.azimuth)
+    ctx.fillStyle = '#ffe9a8'
+    ctx.beginPath()
+    ctx.arc(q.x, q.y, 3.5 * scale, 0, Math.PI * 2)
+    ctx.fill()
+    scene.labels.push({
+      text: body,
+      x: q.x + 7,
+      y: q.y + 4,
+      align: 'left',
+      font: '600 12px system-ui, sans-serif',
+      color: '#ffe9a8',
+      priority: 2,
+    })
+    scene.hits.push({ x: q.x, y: q.y, label: body, detail: 'planet' })
+  }
+  const moon = bodyHorizontal(Body.Moon, place, t)
+  if (moon.altitude > -1) {
+    const q = project(view, moon.altitude, moon.azimuth)
+    const m = moonInfo(place, t)
+    // The lit limb faces the Sun, wherever it is (below the horizon too).
+    const sq = project(view, sun.altitude, sun.azimuth)
+    drawMoon(ctx, q.x, q.y, 9 * scale, m.illuminated, Math.atan2(sq.y - q.y, sq.x - q.x))
+    scene.hits.push({
+      x: q.x,
+      y: q.y,
+      label: 'Moon',
+      detail: `${m.phaseName}, ${Math.round(m.illuminated * 100)}% lit`,
+    })
+  }
+  if (sun.altitude > -1) {
+    const q = project(view, sun.altitude, sun.azimuth)
+    ctx.fillStyle = '#fff6c8'
+    ctx.shadowColor = '#fff2a0'
+    ctx.shadowBlur = 24
+    ctx.beginPath()
+    ctx.arc(q.x, q.y, 10 * scale, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    scene.hits.push({ x: q.x, y: q.y, label: 'Sun', detail: 'never look at it directly' })
+  }
+}
+
+/** Horizon ring and compass points, outside the dome's clip. */
+function drawHorizon({ ctx, view }: Scene) {
+  const R = domeRadius(view)
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.arc(view.cx, view.cy, R, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.font = '600 13px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  for (const [az, name] of [
+    [0, 'N'],
+    [90, 'E'],
+    [180, 'S'],
+    [270, 'W'],
+  ] as const) {
+    const q = project({ ...view, zoom: 1 }, 0, az)
+    const dx = q.x - view.cx
+    const dy = q.y - view.cy
+    const k = (R + 14) / Math.max(1, Math.hypot(dx, dy))
+    ctx.fillStyle = name === 'N' ? '#f5b642' : '#cfd6e6'
+    ctx.fillText(name, view.cx + dx * k, view.cy + dy * k + 4)
+  }
 }
 
 interface Label {

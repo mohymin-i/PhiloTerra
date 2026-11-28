@@ -30,11 +30,21 @@ export const MEMORY_ENTRIES = 80
 export class FetchError extends Error {
   readonly status: number
   readonly url: string
-  constructor(url: string, status: number) {
+  /** The response body (some APIs explain the failure there), cut to 500 characters. */
+  readonly body: string
+  constructor(url: string, status: number, body = '') {
     super(`Request failed (${status}): ${url}`)
     this.status = status
     this.url = url
+    this.body = body.slice(0, 500)
   }
+}
+
+/** A FetchError for a failed response, with its body when it can be read. */
+async function failure(url: string, res: Response): Promise<FetchError> {
+  // The body only explains the failure, which is reported either way.
+  const body = await res.text().catch((e: unknown) => `(body unreadable: ${String(e)})`)
+  return new FetchError(url, res.status, body)
 }
 
 export interface FetchOptions {
@@ -149,7 +159,7 @@ export function createFetcher(deps: FetcherDeps = {}) {
     const headers = new Headers(opts.init?.headers)
     if (WIKIMEDIA_HOST.test(host)) headers.set('Api-User-Agent', USER_AGENT)
     const res = await fetchImpl(url, { ...opts.init, headers })
-    if (!res.ok) throw new FetchError(url, res.status)
+    if (!res.ok) throw await failure(url, res)
     const data = (await res.json()) as T
 
     const entry = { expires: now() + ttl, data }
@@ -193,6 +203,16 @@ export function createFetcher(deps: FetcherDeps = {}) {
 
 const shared = createFetcher()
 export const { fetchJson } = shared
+
+/**
+ * Fetches a binary file (an image, a grid) and fails on HTTP errors. These
+ * skip the JSON caches above; the browser's HTTP cache keeps them.
+ */
+export async function fetchFile(url: string): Promise<Response> {
+  const res = await fetch(url)
+  if (!res.ok) throw await failure(url, res)
+  return res
+}
 
 // Tidy on-device storage once per session, when the browser is idle.
 if (typeof window !== 'undefined') {

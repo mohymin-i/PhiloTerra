@@ -9,6 +9,7 @@ import {
   type CountryFacts,
   type Point,
 } from '../../data/culture'
+import { coordKey } from '../../lib/geo'
 import { reverseGeocodeDetails } from '../../lib/geocode'
 import { useQuery } from '../../lib/useQuery'
 import { formatCalendarYear } from '../../time/time'
@@ -19,14 +20,12 @@ const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 
 export function CountryPanel({ place, year }: PanelProps) {
   // Same cached request the place name uses: no extra network cost.
-  const geo = useQuery(`rev:${place.lat.toFixed(3)},${place.lon.toFixed(3)}`, () =>
+  const geo = useQuery(`rev:${coordKey(place, 3)}`, () =>
     reverseGeocodeDetails(place.lat, place.lon),
   )
-  const iso = geo.data?.countryCode ?? null
-
   return (
     <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty="Not inside a country.">
-      {() => <Country iso={iso!} year={year} />}
+      {(g) => <Country iso={g.countryCode!} year={year} />}
     </QueryStatus>
   )
 }

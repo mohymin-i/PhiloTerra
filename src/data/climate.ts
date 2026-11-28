@@ -3,6 +3,8 @@
  * grid, built by scripts/build-climate-normals.ts. Zero API calls.
  */
 import { DAY, fetchJson } from '../lib/fetcher'
+import { clamp, mod } from '../lib/math'
+import { dataUrl, loadOnce } from '../lib/selfHosted'
 
 const LAT0 = 89.97916666666667
 const LON0 = -179.97916666666666
@@ -23,16 +25,14 @@ export interface MonthlyNormal {
 
 type Tile = Record<string, number[]>
 
-function url(path: string): string {
-  return new URL(`${import.meta.env.BASE_URL}data/climate/${path}`, window.location.href).href
-}
-
-let index: Promise<Set<string>> | null = null
+/** Keys of the tiles that exist (land only). */
+const tileIndex = loadOnce(async () => {
+  return new Set(await fetchJson<string[]>(dataUrl('climate/index.json'), { ttlMs: DAY }))
+})
 
 export function cellFor(lat: number, lon: number): [number, number] {
-  const r = Math.min(ROWS - 1, Math.max(0, Math.round((LAT0 - lat) / STEP)))
-  const c = (((Math.round((lon - LON0) / STEP) % COLS) + COLS) % COLS) as number
-  return [r, c]
+  const r = clamp(Math.round((LAT0 - lat) / STEP), 0, ROWS - 1)
+  return [r, mod(Math.round((lon - LON0) / STEP), COLS)]
 }
 
 export function decode(values: number[]): MonthlyNormal[] {
@@ -44,18 +44,11 @@ export function decode(values: number[]): MonthlyNormal[] {
   }))
 }
 
+/** A cell's packed values, or undefined at sea. */
 async function cell(r: number, c: number): Promise<number[] | undefined> {
-  if (!index) {
-    const p = fetchJson<string[]>(url('index.json'), { ttlMs: DAY }).then((k) => new Set(k))
-    // Forget a failed load, so "Try again" really retries.
-    p.catch(() => {
-      if (index === p) index = null
-    })
-    index = p
-  }
   const key = `${Math.floor(r / TILE_CELLS)}_${Math.floor(c / TILE_CELLS)}`
-  if (!(await index).has(key)) return undefined
-  const tile = await fetchJson<Tile>(url(`${key}.json`), { ttlMs: 365 * DAY })
+  if (!(await tileIndex()).has(key)) return undefined
+  const tile = await fetchJson<Tile>(dataUrl(`climate/${key}.json`), { ttlMs: 365 * DAY })
   return tile[`${r}_${c}`]
 }
 
@@ -74,7 +67,7 @@ export async function climateNormals(lat: number, lon: number): Promise<MonthlyN
     [-1, 1],
     [-1, -1],
   ]) {
-    const v = await cell(r + dr, (c + dc + COLS) % COLS)
+    const v = await cell(r + dr, mod(c + dc, COLS))
     if (v) return decode(v)
   }
   return null

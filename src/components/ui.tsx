@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { FetchError } from '../lib/fetcher'
 import type { QueryResult } from '../lib/useQuery'
+
+/** A rate-limited free service: retrying now would only fail again. */
+const isRateLimited = (error: unknown) => error instanceof FetchError && error.status === 429
 
 /** Loading / error / empty states for a panel section. */
 export function QueryStatus<T>({
@@ -16,7 +19,7 @@ export function QueryStatus<T>({
 }) {
   if (query.loading) return <p className="muted small">Loading…</p>
   if (query.error) {
-    const limited = query.error instanceof FetchError && query.error.status === 429
+    const limited = isRateLimited(query.error)
     return (
       <p className="muted small">
         {limited
@@ -36,6 +39,60 @@ export function QueryStatus<T>({
   if (query.data === undefined) return null
   if (isEmpty?.(query.data)) return <p className="muted small">{empty}</p>
   return <>{children(query.data)}</>
+}
+
+/**
+ * A map layer's status line, above the map: a failure notice with "Try
+ * again" (a failed layer would otherwise just look empty), and optionally a
+ * loading message.
+ */
+export function MapLayerStatus({
+  query,
+  what,
+  loading,
+}: {
+  query: Pick<QueryResult<unknown>, 'loading' | 'error' | 'retry'>
+  /** What failed to load, e.g. "earthquakes". */
+  what: string
+  /** Shown while loading; nothing is shown if omitted. */
+  loading?: string
+}) {
+  if (query.error) {
+    const limited = isRateLimited(query.error)
+    return (
+      <div className="map-status panel" role="alert">
+        Couldn't load {what}
+        {limited ? ': the service is busy. Try again later.' : '.'}
+        {!limited && query.retry && (
+          <>
+            {' '}
+            <button className="link-button" onClick={query.retry}>
+              Try again
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
+  if (query.loading && loading) {
+    return (
+      <div className="map-status panel" role="status">
+        {loading}
+      </div>
+    )
+  }
+  return null
+}
+
+/** Children joined with a separator, skipping empty ones (false, null, ''). */
+export function Separated({ by, children }: { by: string; children: ReactNode[] }) {
+  const items = children.filter((c) => c !== false && c !== null && c !== undefined && c !== '')
+  return items.map((c, i) => (
+    <Fragment key={i}>
+      {i > 0 && by}
+      {c}
+    </Fragment>
+  ))
 }
 
 export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {

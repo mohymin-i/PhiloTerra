@@ -14,11 +14,11 @@ import {
 } from 'satellite.js'
 import { AstroTime, Body, GeoVector, Rotation_EQJ_EQD, RotateVector } from 'astronomy-engine'
 import { HOUR, fetchJson } from '../lib/fetcher'
-import { sunAltitude, type Place } from './astro'
+import { EARTH_RADIUS_KM, type LatLon } from '../lib/geo'
+import { mod } from '../lib/math'
+import { sunAltitude } from './astro'
 
 const STATIONS_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json'
-const J2000_MS = Date.UTC(2000, 0, 1, 12)
-const EARTH_RADIUS_KM = 6371
 
 /** Satellites worth looking for with the naked eye, by NORAD id. */
 export const STATIONS: Record<number, string> = {
@@ -52,8 +52,7 @@ export interface Pass {
 }
 
 /** Sun direction (unit vector, equator of date ≈ the TEME frame of SGP4). */
-function sunDirection(date: Date): [number, number, number] {
-  const t = new AstroTime((date.getTime() - J2000_MS) / 86_400_000)
+function sunDirection(t: AstroTime): [number, number, number] {
   const v = RotateVector(Rotation_EQJ_EQD(t), GeoVector(Body.Sun, t, true))
   const n = Math.hypot(v.x, v.y, v.z)
   return [v.x / n, v.y / n, v.z / n]
@@ -76,7 +75,7 @@ const MIN_ELEVATION = 10
 export function findPasses(
   name: string,
   satrec: SatRec,
-  place: Place,
+  place: LatLon,
   from: Date,
   days = 3,
 ): Pass[] {
@@ -95,7 +94,7 @@ export function findPasses(
     if (!pv || typeof pv.position !== 'object') continue
     const look = ecfToLookAngles(observer, eciToEcf(pv.position, gstime(date)))
     const el = (look.elevation * 180) / Math.PI
-    const az = ((((look.azimuth * 180) / Math.PI) % 360) + 360) % 360
+    const az = mod((look.azimuth * 180) / Math.PI, 360)
     if (el >= MIN_ELEVATION) {
       if (!current) {
         current = {
@@ -117,8 +116,8 @@ export function findPasses(
       }
       // Check visibility once a minute to keep the search fast.
       if (!current.visible && ms % 60_000 < stepMs) {
-        const t = new AstroTime((ms - J2000_MS) / 86_400_000)
-        current.visible = sunAltitude(place, t) < -6 && isSunlit(pv.position, sunDirection(date))
+        const t = new AstroTime(date)
+        current.visible = sunAltitude(place, t) < -6 && isSunlit(pv.position, sunDirection(t))
       }
     } else if (current) {
       passes.push(current)
@@ -129,7 +128,7 @@ export function findPasses(
 }
 
 /** Next passes of all stations, soonest first. */
-export async function stationPasses(place: Place, from: Date): Promise<Pass[]> {
+export async function stationPasses(place: LatLon, from: Date): Promise<Pass[]> {
   const stations = await loadStations()
   return stations
     .flatMap((s) => findPasses(s.name, s.satrec, place, from))

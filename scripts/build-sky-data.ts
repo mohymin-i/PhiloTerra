@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'sky')
 const HYG =
@@ -23,19 +24,7 @@ const MAG_LIMIT = 6.5
 /** Max distance (degrees) between a line vertex and the star it is snapped to. */
 const SNAP_DEG = 0.3
 
-async function get(url: string): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch(url)
-      if (res.ok) return await res.text()
-      console.warn(`HTTP ${res.status} for ${url}, retrying…`)
-    } catch (err) {
-      console.warn(`network error (${(err as Error).message}), retrying…`)
-    }
-    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)))
-  }
-  throw new Error(`failed: ${url}`)
-}
+const get = async (url: string) => (await fetchWithRetry(url)).text()
 
 /** Minimal CSV line parser (HYG quotes some fields). */
 function parseCsvLine(line: string): string[] {
@@ -57,7 +46,8 @@ interface Star {
   ra: number // degrees, J2000
   dec: number
   mag: number
-  ci: number
+  /** B−V colour index; null where HYG has none. */
+  ci: number | null
   pmra: number // mas/yr, includes cos(dec)
   pmdec: number
   name: string
@@ -77,23 +67,32 @@ const [cRa, cDec, cMag, cCi, cPmra, cPmdec, cProper, cId] = [
   'id',
 ].map(col)
 
+/** A numeric field, which must be present (an empty field is not zero). */
+function required(f: string[], i: number): number {
+  const v = Number(f[i])
+  if (f[i] === '' || !Number.isFinite(v)) throw new Error(`star ${f[cId]}: no ${cols[i]}`)
+  return v
+}
+
 const stars: Star[] = []
 for (const line of lines) {
   const f = parseCsvLine(line)
   const mag = Number(f[cMag])
   if (f[cId] === '0' || !(mag <= MAG_LIMIT)) continue // id 0 is the Sun
   stars.push({
-    ra: Number(f[cRa]) * 15,
-    dec: Number(f[cDec]),
+    ra: required(f, cRa) * 15,
+    dec: required(f, cDec),
     mag,
-    ci: Number(f[cCi]) || 0.6,
-    pmra: Number(f[cPmra]) || 0,
-    pmdec: Number(f[cPmdec]) || 0,
+    ci: f[cCi] === '' ? null : required(f, cCi),
+    pmra: required(f, cPmra),
+    pmdec: required(f, cPmdec),
     name: f[cProper] ?? '',
   })
 }
 stars.sort((a, b) => a.mag - b.mag)
-console.log(`${stars.length} stars brighter than magnitude ${MAG_LIMIT}`)
+console.log(
+  `${stars.length} stars brighter than magnitude ${MAG_LIMIT}, ${stars.filter((s) => s.ci === null).length} without a colour index`,
+)
 
 function angularDistance(ra1: number, dec1: number, ra2: number, dec2: number): number {
   const r = Math.PI / 180
@@ -161,7 +160,7 @@ await writeFile(
       round(s.ra, 4),
       round(s.dec, 4),
       round(s.mag, 2),
-      round(s.ci, 2),
+      s.ci === null ? null : round(s.ci, 2),
       round(s.pmra, 1),
       round(s.pmdec, 1),
       s.name,

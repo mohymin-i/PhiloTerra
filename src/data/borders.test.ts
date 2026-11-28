@@ -48,7 +48,6 @@ describe('historical borders', () => {
 
   it('assigns stable colours', () => {
     expect(colorIndex('Roman Empire')).toBe(colorIndex('Roman Empire'))
-    expect(colorIndex(null)).toBe(0)
     expect(colorIndex('Venice')).toBeLessThan(8)
   })
 })

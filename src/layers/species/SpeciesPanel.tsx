@@ -1,10 +1,11 @@
 import { ExternalLink, QueryStatus } from '../../components/ui'
+import { coordKey } from '../../lib/geo'
 import { speciesNear } from '../../data/earth'
 import { useQuery } from '../../lib/useQuery'
 import type { PanelProps } from '../types'
 
 export function SpeciesPanel({ place }: PanelProps) {
-  const key = `species:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`
+  const key = `species:${coordKey(place, 2)}`
   const query = useQuery(key, () => speciesNear(place.lat, place.lon))
   return (
     <QueryStatus

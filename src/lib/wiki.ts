@@ -5,9 +5,16 @@
 import { DAY, fetchJson } from './fetcher'
 import { distanceKm } from './geo'
 
-export const WIKI_LANG = 'en'
+const WIKI_LANG = 'en'
+const WIKIPEDIA = `https://${WIKI_LANG}.wikipedia.org`
 
 const coord = (lat: number, lon: number) => `${lat.toFixed(3)}|${lon.toFixed(3)}`
+
+/** An Action API query URL: JSON (format version 2), open to anonymous cross-origin requests. */
+function queryUrl(api: string, params: Record<string, string>): string {
+  const all = { action: 'query', format: 'json', formatversion: '2', origin: '*', ...params }
+  return `${api}?${new URLSearchParams(all)}`
+}
 
 export interface Article {
   pageId: number
@@ -24,7 +31,7 @@ interface GeoPage {
   pageid: number
   title: string
   description?: string
-  fullurl?: string
+  fullurl: string
   coordinates?: { lat: number; lon: number }[]
   thumbnail?: { source: string }
 }
@@ -35,11 +42,7 @@ export async function nearbyArticles(
   lon: number,
   radiusM = 10_000,
 ): Promise<Article[]> {
-  const params = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    formatversion: '2',
-    origin: '*',
+  const url = queryUrl(`${WIKIPEDIA}/w/api.php`, {
     generator: 'geosearch',
     ggscoord: coord(lat, lon),
     ggsradius: String(radiusM),
@@ -50,7 +53,6 @@ export async function nearbyArticles(
     pithumbsize: '120',
     colimit: 'max',
   })
-  const url = `https://${WIKI_LANG}.wikipedia.org/w/api.php?${params}`
   const res = await fetchJson<{ query?: { pages: GeoPage[] } }>(url, { ttlMs: 7 * DAY })
   return (res.query?.pages ?? [])
     .filter((p) => p.coordinates?.[0])
@@ -60,7 +62,7 @@ export async function nearbyArticles(
         pageId: p.pageid,
         title: p.title,
         description: p.description,
-        url: p.fullurl ?? `https://${WIKI_LANG}.wikipedia.org/?curid=${p.pageid}`,
+        url: p.fullurl,
         thumbnail: p.thumbnail?.source,
         lat: c.lat,
         lon: c.lon,
@@ -108,11 +110,7 @@ export function plainText(html: string | undefined): string | undefined {
 
 /** Geotagged photos from Wikimedia Commons near a point. */
 export async function nearbyPhotos(lat: number, lon: number, radiusM = 2000): Promise<Photo[]> {
-  const params = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    formatversion: '2',
-    origin: '*',
+  const url = queryUrl('https://commons.wikimedia.org/w/api.php', {
     generator: 'geosearch',
     ggscoord: coord(lat, lon),
     ggsradius: String(radiusM),
@@ -123,7 +121,6 @@ export async function nearbyPhotos(lat: number, lon: number, radiusM = 2000): Pr
     iiurlwidth: '320',
     iiextmetadatafilter: 'Artist|LicenseShortName',
   })
-  const url = `https://commons.wikimedia.org/w/api.php?${params}`
   const res = await fetchJson<{ query?: { pages: CommonsPage[] } }>(url, { ttlMs: 7 * DAY })
   return (res.query?.pages ?? []).flatMap((p) => {
     const info = p.imageinfo?.[0]
@@ -197,7 +194,7 @@ export interface TitleQuery {
 
 function articleUrl(title: string, section?: string): string {
   const part = (s: string) => encodeURIComponent(s.replace(/ /g, '_'))
-  return `https://${WIKI_LANG}.wikipedia.org/wiki/${part(title)}${section ? `#${part(section)}` : ''}`
+  return `${WIKIPEDIA}/wiki/${part(title)}${section ? `#${part(section)}` : ''}`
 }
 
 /**
@@ -245,19 +242,19 @@ export function pickNatureLinks(
 export async function natureArticles(areas: (string | null | undefined)[]): Promise<NatureLink[]> {
   const candidates = natureCandidates(areas)
   if (candidates.length === 0) return []
-  const params = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    formatversion: '2',
-    origin: '*',
+  const url = queryUrl(`${WIKIPEDIA}/w/api.php`, {
     redirects: '1',
     titles: candidates.map((c) => c.title).join('|'),
   })
-  const url = `https://${WIKI_LANG}.wikipedia.org/w/api.php?${params}`
   return pickNatureLinks(candidates, await fetchJson<TitleQuery>(url, { ttlMs: 30 * DAY }))
 }
 
-/** Link to an item's Wikipedia article, falling back to the Wikidata page. */
+/** Wikipedia's search for a name (for names that may not be article titles). */
+export function searchUrl(query: string): string {
+  return `${WIKIPEDIA}/wiki/Special:Search?search=${encodeURIComponent(query)}`
+}
+
+/** Link to an item's Wikipedia article (Wikidata sends it to its own page if there is none). */
 export function wikidataArticleUrl(qid: number): string {
   return `https://www.wikidata.org/wiki/Special:GoToLinkedPage/${WIKI_LANG}wiki/Q${qid}`
 }

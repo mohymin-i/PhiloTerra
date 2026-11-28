@@ -3,16 +3,19 @@
  * (self-hosted snapshots, see scripts/build-earth-data.ts), land elevation
  * (Open-Meteo), species (iNaturalist) and a sea-level timeline.
  */
-import { DAY, HOUR, MINUTE, fetchJson } from '../lib/fetcher'
+import { DAY, HOUR, MINUTE, fetchFile, fetchJson } from '../lib/fetcher'
 import { distanceKm } from '../lib/geo'
-import { nowYear } from '../time/time'
+import { clamp, interpolate } from '../lib/math'
+import { dataUrl, loadOnce } from '../lib/selfHosted'
+import { nowYear, withinDaysOfNow } from '../time/time'
 
 // ---------------------------------------------------------------- earthquakes
 
 export interface Quake {
   id: string
   mag: number
-  place: string
+  /** USGS's description ("12 km SSW of Volcano, Hawaii"); some events have none. */
+  place: string | null
   time: number
   lon: number
   lat: number
@@ -36,7 +39,7 @@ function toQuakes(c: UsgsCollection): Quake[] {
     .map((f) => ({
       id: f.id,
       mag: f.properties.mag!,
-      place: f.properties.place ?? 'Unknown location',
+      place: f.properties.place,
       time: f.properties.time,
       lon: f.geometry.coordinates[0],
       lat: f.geometry.coordinates[1],
@@ -45,10 +48,12 @@ function toQuakes(c: UsgsCollection): Quake[] {
     }))
 }
 
+/** Whether a year is close enough to now for the live feed (the last 7 days). */
+export const isLiveQuakeYear = (year: number) => withinDaysOfNow(year, 7)
+
 /** Earthquakes to draw for a year: last week's M2.5+ now, else that year's M6+. */
 export async function quakesForYear(year: number): Promise<Quake[]> {
-  const now = nowYear()
-  if (Math.abs(year - now) < 7 / 365.25) {
+  if (isLiveQuakeYear(year)) {
     const c = await fetchJson<UsgsCollection>(
       `${USGS}/earthquakes/feed/v1.0/summary/2.5_week.geojson`,
       { ttlMs: 10 * MINUTE },
@@ -58,7 +63,9 @@ export async function quakesForYear(year: number): Promise<Quake[]> {
   const y = Math.floor(year)
   const url = `${USGS}/fdsnws/event/1/query?format=geojson&starttime=${y}-01-01&endtime=${y + 1}-01-01&minmagnitude=6`
   // Past years never change; the current year still does.
-  const c = await fetchJson<UsgsCollection>(url, { ttlMs: y < Math.floor(now) ? 365 * DAY : HOUR })
+  const c = await fetchJson<UsgsCollection>(url, {
+    ttlMs: y < Math.floor(nowYear()) ? 365 * DAY : HOUR,
+  })
   return toQuakes(c)
 }
 
@@ -90,12 +97,8 @@ export interface Volcano {
 
 type VolcanoRow = [number, string, string, number | null, string, number, number, string]
 
-function dataUrl(path: string) {
-  return new URL(`${import.meta.env.BASE_URL}data/earth/${path}`, window.location.href).href
-}
-
 export async function loadVolcanoes(): Promise<Volcano[]> {
-  const rows = await fetchJson<VolcanoRow[]>(dataUrl('volcanoes.json'), { ttlMs: 30 * DAY })
+  const rows = await fetchJson<VolcanoRow[]>(dataUrl('earth/volcanoes.json'), { ttlMs: 30 * DAY })
   return rows.map(([id, name, type, lastEruption, country, lon, lat, summary]) => ({
     id,
     name,
@@ -128,22 +131,15 @@ export async function landElevation(lat: number, lon: number): Promise<number> {
 
 const GRID_ROWS = 721
 const GRID_COLS = 1441
-let grid: Promise<Int16Array> | null = null
+const elevationGrid = loadOnce(async () => {
+  return new Int16Array(await (await fetchFile(dataUrl('earth/elevation.bin'))).arrayBuffer())
+})
 
 /** Coarse (0.25°) elevation including sea depth, from the self-hosted ETOPO grid. */
 export async function gridElevation(lat: number, lon: number): Promise<number> {
-  grid ??= fetch(dataUrl('elevation.bin'))
-    .then((r) => {
-      if (!r.ok) throw new Error(`elevation grid: HTTP ${r.status}`)
-      return r.arrayBuffer()
-    })
-    .then((b) => new Int16Array(b))
-  grid.catch(() => {
-    grid = null
-  })
-  const g = await grid
-  const r = Math.min(GRID_ROWS - 1, Math.max(0, Math.round((90 - lat) / 0.25)))
-  const c = Math.min(GRID_COLS - 1, Math.max(0, Math.round((lon + 180) / 0.25)))
+  const g = await elevationGrid()
+  const r = clamp(Math.round((90 - lat) / 0.25), 0, GRID_ROWS - 1)
+  const c = clamp(Math.round((lon + 180) / 0.25), 0, GRID_COLS - 1)
   return g[r * GRID_COLS + c]
 }
 
@@ -185,14 +181,10 @@ const SEA_LEVEL: [number, number][] = [
 ]
 export const SEA_LEVEL_RANGE = [SEA_LEVEL[0][0], SEA_LEVEL[SEA_LEVEL.length - 1][0]] as const
 
+/** Sea level relative to today (m), or null outside the curve's range. */
 export function seaLevelAt(year: number): number | null {
   if (year < SEA_LEVEL_RANGE[0] || year > SEA_LEVEL_RANGE[1]) return null
-  for (let i = 1; i < SEA_LEVEL.length; i++) {
-    const [y0, s0] = SEA_LEVEL[i - 1]
-    const [y1, s1] = SEA_LEVEL[i]
-    if (year <= y1) return s0 + ((year - y0) / (y1 - y0)) * (s1 - s0)
-  }
-  return null
+  return interpolate(SEA_LEVEL, year)
 }
 
 // ---------------------------------------------------------------- species
