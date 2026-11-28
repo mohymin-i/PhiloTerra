@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react'
 import type { FeatureCollection } from 'geojson'
-import { Marker } from 'maplibre-gl'
 import { MapLayerStatus } from '../../components/ui'
 import { coastlines, snapMa } from '../../data/deepTime'
 import { useAppStore } from '../../state/store'
@@ -8,6 +7,7 @@ import { useQuery } from '../../lib/useQuery'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import { baseLayerIds, bottomLayerId, hideBaseLayers } from '../../map/baseLayers'
+import { placeMarker } from '../../map/placeMarker'
 import { yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
 import { usePaleoPosition } from './usePaleoPosition'
@@ -46,9 +46,7 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
   ).data
   useEffect(() => {
     if (!paleo) return
-    const marker = new Marker({ color: '#f5b642', scale: 0.8 })
-      .setLngLat([paleo.lon, paleo.lat])
-      .addTo(map)
+    const marker = placeMarker(0.8).setLngLat([paleo.lon, paleo.lat]).addTo(map)
     return () => {
       marker.remove()
     }
