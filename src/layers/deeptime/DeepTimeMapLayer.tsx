@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { FeatureCollection } from 'geojson'
-import type { LayerSpecification } from 'maplibre-gl'
 import { Marker } from 'maplibre-gl'
-import { coastlines, paleoPosition, snapMa } from '../../data/deepTime'
+import { MapLayerStatus } from '../../components/ui'
+import { coastlines, snapMa } from '../../data/deepTime'
 import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
+import { useSettledValue } from '../../lib/useSettledValue'
 import { EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
-import { baseLayerIds, bottomLayerId } from '../../map/baseLayers'
+import { baseLayerIds, bottomLayerId, hideBaseLayers } from '../../map/baseLayers'
 import { yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
+import { usePaleoPosition } from './usePaleoPosition'
 
 const OCEAN = '#1d4f7a'
 const LAND = '#b9a77a'
@@ -19,36 +21,29 @@ const LAND = '#b9a77a'
  * (grid, Wikipedia dots, ocean depth…) stay visible on top.
  */
 export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
-  const target = snapMa(yearToMa(year))
-  // Debounce slider drags: only fetch once the slider rests.
-  const [ma, setMa] = useState(target)
-  useEffect(() => {
-    const t = setTimeout(() => setMa(target), 400)
-    return () => clearTimeout(t)
-  }, [target])
+  // Fetch once the slider rests, not for every step a drag passes through.
+  const ma = useSettledValue(snapMa(yearToMa(year)), 400)
 
   // Hide the modern base map (not app overlays), and restore it on cleanup.
   useEffect(() => {
+    const show = hideBaseLayers(map, (l) => l.type !== 'background')
     const ids = baseLayerIds(map)
-    const base: LayerSpecification[] = map.getStyle().layers.filter((l) => ids.has(l.id))
-    const hidden = base.filter((l) => l.type !== 'background' && l.layout?.visibility !== 'none')
-    for (const l of hidden) map.setLayoutProperty(l.id, 'visibility', 'none')
-    const bg = base.find((l) => l.type === 'background')
+    const bg = map.getStyle().layers.find((l) => ids.has(l.id) && l.type === 'background')
     const oldBg = bg ? map.getPaintProperty(bg.id, 'background-color') : undefined
     if (bg) map.setPaintProperty(bg.id, 'background-color', OCEAN)
     return () => {
-      for (const l of hidden)
-        if (map.getLayer(l.id)) map.setLayoutProperty(l.id, 'visibility', 'visible')
+      show()
       if (bg && map.getLayer(bg.id)) map.setPaintProperty(bg.id, 'background-color', oldBg)
     }
   }, [map])
 
-  const { data, loading } = useQuery(`coast:${ma}`, () => coastlines(ma))
+  const coast = useQuery(`coast:${ma}`, () => coastlines(ma))
 
-  // Mark where the selected place's ground was at this time (same request as the panel).
-  const place = useAppStore((s) => s.place)
-  const paleoKey = place ? `paleo:${place.lat.toFixed(2)},${place.lon.toFixed(2)}:${ma}` : null
-  const paleo = useQuery(paleoKey, () => paleoPosition(place!.lat, place!.lon, ma)).data
+  // Mark where the selected place's ground was at this time.
+  const paleo = usePaleoPosition(
+    useAppStore((s) => s.place),
+    ma,
+  ).data
   useEffect(() => {
     if (!paleo) return
     const marker = new Marker({ color: '#f5b642', scale: 0.8 })
@@ -58,7 +53,7 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
       marker.remove()
     }
   }, [map, paleo])
-  const geojson = useMemo<FeatureCollection>(() => data ?? EMPTY, [data])
+  const geojson = useMemo<FeatureCollection>(() => coast.data ?? EMPTY, [coast.data])
 
   // Drawn where the base map was (just above its background), so overlays stay on top.
   useGeoJsonLayer(
@@ -71,9 +66,11 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
     ],
     bottomLayerId(map),
   )
-  return loading ? (
-    <div className="map-status panel" role="status">
-      Moving the continents to {ma} million years ago…
-    </div>
-  ) : null
+  return (
+    <MapLayerStatus
+      query={coast}
+      what="the ancient continents"
+      loading={`Moving the continents to ${ma} million years ago…`}
+    />
+  )
 }

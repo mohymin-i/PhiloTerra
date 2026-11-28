@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from 'react'
+import { clamp } from '../../lib/math'
 import { linear, niceDomain, niceTicks } from './scale'
 import { useWidth } from './useWidth'
 
@@ -179,7 +180,7 @@ export function LineChart({
         <div
           className="chart-tooltip"
           style={{
-            left: Math.min(width - 130, Math.max(0, sx(x[hover]) + 10)),
+            left: clamp(sx(x[hover]) + 10, 0, width - 130),
             top: series.length > 1 ? 26 : 4,
           }}
         >

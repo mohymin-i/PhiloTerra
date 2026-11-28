@@ -103,10 +103,12 @@ describe('fetcher', () => {
   it('throws FetchError on HTTP errors and does not cache them', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({}, 503))
+      .mockResolvedValueOnce(jsonResponse({ reason: 'busy' }, 503))
       .mockResolvedValueOnce(jsonResponse({ ok: true }))
     const { fetchJson } = createFetcher({ fetchImpl, cache: null })
-    await expect(fetchJson('https://example.com/x')).rejects.toBeInstanceOf(FetchError)
+    const error = await fetchJson('https://example.com/x').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(FetchError)
+    expect((error as FetchError).body).toContain('busy')
     expect(await fetchJson('https://example.com/x')).toEqual({ ok: true })
   })
 })

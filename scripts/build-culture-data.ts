@@ -8,6 +8,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'culture')
 const QUERY = `SELECT ?iso ?countryLabel ?capitalLabel ?langLabel ?currencyLabel ?currencyCode WHERE {
@@ -19,25 +20,17 @@ const QUERY = `SELECT ?iso ?countryLabel ?capitalLabel ?langLabel ?currencyLabel
 }`
 
 async function query(): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch('https://query.wikidata.org/sparql', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'text/tab-separated-values',
-          'User-Agent': 'PhiloTerra-dataset-build/0.1 (personal non-commercial project)',
-        },
-        body: new URLSearchParams({ query: QUERY }),
-      })
-      if (res.ok) return await res.text()
-      console.warn(`HTTP ${res.status}, retrying…`)
-    } catch (err) {
-      console.warn(`network error (${(err as Error).message}), retrying…`)
-    }
-    await new Promise((r) => setTimeout(r, 10_000 * (attempt + 1)))
+  const init = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'text/tab-separated-values',
+      'User-Agent': 'PhiloTerra-dataset-build/0.1 (personal non-commercial project)',
+    },
+    body: new URLSearchParams({ query: QUERY }),
   }
-  throw new Error('query failed')
+  const res = await fetchWithRetry('https://query.wikidata.org/sparql', init, { delayMs: 10_000 })
+  return res.text()
 }
 
 /** "Italy"@en → Italy; Q-ids (no English label) → '' */

@@ -16,6 +16,7 @@
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const ENDPOINT = 'https://qlever.dev/api/wikidata'
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'history')
@@ -58,24 +59,17 @@ type Row = Record<string, string>
 
 /** Runs a query and parses QLever's TSV output into rows keyed by variable name. */
 async function query(sparql: string): Promise<Row[]> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch(`${ENDPOINT}?${new URLSearchParams({ query: sparql })}`, {
-        headers: { Accept: 'text/tab-separated-values' },
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`)
-      const [header, ...lines] = (await res.text()).split('\n').filter(Boolean)
-      const vars = header.split('\t').map((v) => v.replace(/^\?/, ''))
-      return lines.map((line) => {
-        const cells = line.split('\t')
-        return Object.fromEntries(vars.map((v, i) => [v, cells[i] ?? '']))
-      })
-    } catch (err) {
-      console.warn(`query failed (${(err as Error).message}), retrying…`)
-      await new Promise((r) => setTimeout(r, 10_000 * (attempt + 1)))
-    }
-  }
-  throw new Error('query failed repeatedly')
+  const res = await fetchWithRetry(
+    `${ENDPOINT}?${new URLSearchParams({ query: sparql })}`,
+    { headers: { Accept: 'text/tab-separated-values' } },
+    { delayMs: 10_000 },
+  )
+  const [header, ...lines] = (await res.text()).split('\n').filter(Boolean)
+  const vars = header.split('\t').map((v) => v.replace(/^\?/, ''))
+  return lines.map((line) => {
+    const cells = line.split('\t')
+    return Object.fromEntries(vars.map((v, i) => [v, cells[i] ?? '']))
+  })
 }
 
 const qid = (uri: string) => Number(uri.match(/\/Q(\d+)>$/)?.[1] ?? NaN)
@@ -103,7 +97,11 @@ function point(cell: string): [number, number] | null {
 }
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4
-const intOf = (cell: string) => Number(cell.match(/-?\d+/)?.[0] ?? 0)
+function intOf(cell: string): number {
+  const m = cell.match(/-?\d+/)
+  if (!m) throw new Error(`Expected an integer, got ${JSON.stringify(cell)}`)
+  return Number(m[0])
+}
 
 function tileKey(lat: number, lon: number): string {
   return `${Math.floor(lat / TILE_DEG)}_${Math.floor(Math.min(179.9999, lon) / TILE_DEG)}`

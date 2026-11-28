@@ -13,6 +13,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'sky', 'skyglow.png')
 const TILE =
@@ -26,17 +27,8 @@ const ROWS = 180 / STEP // 720
 const MAX_LAT = 85.05
 
 async function tile(x: number, y: number): Promise<PNG> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch(`${TILE}/${Z}/${y}/${x}.png`)
-      if (res.ok) return PNG.sync.read(Buffer.from(await res.arrayBuffer()))
-      console.warn(`tile ${x},${y}: HTTP ${res.status}`)
-    } catch (err) {
-      console.warn(`tile ${x},${y}: ${(err as Error).message}`)
-    }
-    await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)))
-  }
-  throw new Error(`tile ${x},${y} failed`)
+  const res = await fetchWithRetry(`${TILE}/${Z}/${y}/${x}.png`, {}, { delayMs: 3000 })
+  return PNG.sync.read(Buffer.from(await res.arrayBuffer()))
 }
 
 // 1. Mosaic of artificial-light brightness in web-mercator pixels.

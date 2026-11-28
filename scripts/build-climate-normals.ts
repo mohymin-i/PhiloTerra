@@ -12,6 +12,7 @@
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const BASE =
   'http://thredds.northwestknowledge.net:8080/thredds/dodsC/TERRACLIMATE_ALL/climatology/TerraClimate_19912020'
@@ -33,24 +34,10 @@ const VARS = {
 } as const
 type Var = keyof typeof VARS
 
-async function fetchText(url: string): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch(url)
-      if (res.ok) return await res.text()
-      console.warn(`HTTP ${res.status}, retrying…`)
-    } catch (err) {
-      console.warn(`network error (${(err as Error).message}), retrying…`)
-    }
-    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)))
-  }
-  throw new Error(`failed: ${url}`)
-}
-
 /** One month of one variable as a ROWS×COLS grid (NaN = no data / ocean). */
 async function month(v: Var, m: number): Promise<Float32Array> {
   const url = `${BASE}_${v}.nc.ascii?${v}[${m}:1:${m}][0:${STRIDE}:${SRC_ROWS - 1}][0:${STRIDE}:${SRC_COLS - 1}]`
-  const text = await fetchText(url)
+  const text = await (await fetchWithRetry(url)).text()
   const { scale, offset, fill } = VARS[v]
   const grid = new Float32Array(ROWS * COLS).fill(NaN)
   let rows = 0

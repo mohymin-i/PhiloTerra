@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'earth')
 const GVP =
@@ -20,19 +21,7 @@ const GVP =
 const ETOPO =
   'https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.csv?altitude%5B(-90):15:(90)%5D%5B(-180):15:(180)%5D'
 
-async function get(url: string): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch(url)
-      if (res.ok) return await res.text()
-      console.warn(`HTTP ${res.status}, retrying…`)
-    } catch (err) {
-      console.warn(`network error (${(err as Error).message}), retrying…`)
-    }
-    await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)))
-  }
-  throw new Error(`failed: ${url}`)
-}
+const get = async (url: string) => (await fetchWithRetry(url)).text()
 
 /** GVP years: negative = BCE with no year zero; convert to astronomical years. */
 function astronomical(y: unknown): number | null {

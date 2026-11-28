@@ -1,18 +1,15 @@
 import { create } from 'zustand'
+import type { LatLon } from '../lib/geo'
 import { readJson, writeJson } from '../lib/storage'
 import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
 import { readUrlState } from './url'
 
-export interface Place {
-  lat: number
-  lon: number
+export interface Place extends LatLon {
   /** Display name, filled in by reverse geocoding or search. */
   name?: string
 }
 
-export interface MapView {
-  lat: number
-  lon: number
+export interface MapView extends LatLon {
   zoom: number
 }
 
@@ -68,6 +65,9 @@ const initial = readUrlState(typeof window === 'undefined' ? '' : window.locatio
 
 const CLOCK_KEY = 'philoterra.clock.v1'
 
+/** A new fly request (the id changes each time, so flying to the same view again still flies). */
+const flight = (s: AppState, view: MapView) => ({ ...view, id: (s.flyRequest?.id ?? 0) + 1 })
+
 export const useAppStore = create<AppState>()((set) => ({
   view: initial.view ?? DEFAULT_VIEW,
   place: initial.place ?? null,
@@ -87,7 +87,7 @@ export const useAppStore = create<AppState>()((set) => ({
         ? s.activeLayers.filter((l) => l !== id)
         : [...s.activeLayers, id],
     })),
-  flyTo: (view) => set((s) => ({ flyRequest: { ...view, id: (s.flyRequest?.id ?? 0) + 1 } })),
+  flyTo: (view) => set((s) => ({ flyRequest: flight(s, view) })),
   setClock: (clock) => {
     writeJson(CLOCK_KEY, clock)
     set({ clock })
@@ -98,6 +98,6 @@ export const useAppStore = create<AppState>()((set) => ({
       year: t.year ?? s.year,
       timeMode: t.timeMode ?? s.timeMode,
       activeLayers: t.activeLayers ?? s.activeLayers,
-      flyRequest: { ...t.view, id: (s.flyRequest?.id ?? 0) + 1 },
+      flyRequest: flight(s, t.view),
     })),
 }))

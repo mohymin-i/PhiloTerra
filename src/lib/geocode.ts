@@ -10,11 +10,16 @@ interface PhotonFeature {
   geometry: { coordinates: [number, number] }
   properties: {
     name?: string
+    locality?: string
+    district?: string
     city?: string
     state?: string
     country?: string
     countrycode?: string
+    /** Photon's layer: house, street, locality, district, city, county, state, country, other. */
     type?: string
+    osm_key?: string
+    osm_value?: string
     extent?: [number, number, number, number]
   }
 }
@@ -40,9 +45,41 @@ const ZOOM_BY_TYPE: Record<string, number> = {
   locality: 12,
 }
 
+const joinNames = (parts: (string | undefined)[]) =>
+  [...new Set(parts.filter((x): x is string => !!x))].join(', ')
+
 export function labelFor(p: PhotonFeature['properties']): string {
-  const parts = [p.name, p.city, p.state, p.country].filter((x): x is string => !!x)
-  return [...new Set(parts)].join(', ')
+  return joinNames([p.name, p.city, p.state, p.country])
+}
+
+const AREA_TYPES = new Set(['locality', 'district', 'city', 'county', 'state', 'country'])
+
+/** A landmark worth naming a point after: a peak, an island, a historic site, an attraction. */
+function isLandmark(p: PhotonFeature['properties']): boolean {
+  switch (p.osm_key) {
+    case 'natural':
+    case 'historic':
+    case 'waterway':
+      return true
+    case 'place':
+      return !['house', 'postcode', 'plot'].includes(p.osm_value ?? '')
+    case 'tourism':
+      return p.osm_value === 'attraction' || p.osm_value === 'museum'
+    default:
+      return false
+  }
+}
+
+/**
+ * The name of a clicked point. Photon returns the nearest object of any kind
+ * (a ticket shop, a radio mast, a playground), so the point is named after
+ * the area it is in, led by the object's own name only for areas and landmarks.
+ */
+export function reverseLabel(p: PhotonFeature['properties']): string {
+  if (AREA_TYPES.has(p.type ?? '') || isLandmark(p)) {
+    return joinNames([p.name, p.city, p.state, p.country])
+  }
+  return joinNames([p.locality ?? p.district, p.city, p.state, p.country])
 }
 
 function toResult(f: PhotonFeature): GeocodeResult {
@@ -60,7 +97,10 @@ export async function searchPlaces(query: string): Promise<GeocodeResult[]> {
   if (q.length < 2) return []
   const url = `${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=6&lang=en`
   const res = await fetchJson<PhotonResponse>(url, { ttlMs: 30 * DAY })
-  return res.features.map(toResult)
+  // Photon returns one place several times (a city's node and its boundary,
+  // say); identical labels can't be told apart, so keep the first (best) one.
+  const seen = new Set<string>()
+  return res.features.map(toResult).filter((r) => !seen.has(r.label) && seen.add(r.label))
 }
 
 export interface PlaceDetails {
@@ -82,15 +122,10 @@ export async function reverseGeocodeDetails(lat: number, lon: number): Promise<P
   // A result that is itself a city (or state, country) names it in `name`.
   const own = (type: string) => (p?.type === type ? p.name : undefined)
   return {
-    name: p ? labelFor(p) : null,
+    name: (p && reverseLabel(p)) || null,
     countryCode: p?.countrycode?.toUpperCase() ?? null,
     city: p?.city ?? own('city'),
     state: p?.state ?? own('state'),
     country: p?.country ?? own('country'),
   }
-}
-
-/** Name for a clicked point, or null at sea / in unmapped areas. */
-export async function reverseGeocode(lat: number, lon: number): Promise<string | null> {
-  return (await reverseGeocodeDetails(lat, lon)).name
 }

@@ -4,7 +4,9 @@
  *
  *   #v=lat,lon,zoom&p=lat,lon&t=1492.5&m=h&l=graticule,wiki
  */
-import type { TimeMode } from '../time/time'
+import { DEEP_TIME_RELEASED } from '../features'
+import { wrapLongitude, type LatLon } from '../lib/geo'
+import { HISTORICAL_MIN_YEAR, type TimeMode } from '../time/time'
 import type { MapView, Place, Target } from './store'
 
 export interface UrlState {
@@ -25,11 +27,8 @@ function numbers(value: string | null, count: number): number[] | null {
  * A point the map can show, or null. MapLibre throws on latitudes beyond
  * ±90, so a hand-edited link must not reach it; longitudes are wrapped.
  */
-function position(lat: number, lon: number): { lat: number; lon: number } | null {
-  if (lat < -90 || lat > 90) return null
-  // Wrap only when needed: the arithmetic adds float noise to in-range values.
-  const inRange = lon >= -180 && lon <= 180
-  return { lat, lon: inRange ? lon : ((((lon + 180) % 360) + 360) % 360) - 180 }
+function position(lat: number, lon: number): LatLon | null {
+  return lat < -90 || lat > 90 ? null : { lat, lon: wrapLongitude(lon) }
 }
 
 export function readUrlState(hash: string): UrlState {
@@ -44,12 +43,16 @@ export function readUrlState(hash: string): UrlState {
   const at = p && position(p[0], p[1])
   if (at) state.place = at
 
+  // While deep time is shelved (src/features.ts), a link into it keeps the current moment.
+  const deepTime = DEEP_TIME_RELEASED
   const t = Number(params.get('t'))
-  if (params.has('t') && Number.isFinite(t)) state.year = t
+  if (params.has('t') && Number.isFinite(t) && (deepTime || t >= HISTORICAL_MIN_YEAR)) {
+    state.year = t
+  }
 
   const m = params.get('m')
   if (m === 'h') state.timeMode = 'historical'
-  if (m === 'g') state.timeMode = 'geologic'
+  if (m === 'g' && deepTime) state.timeMode = 'geologic'
 
   const l = params.get('l')
   if (l !== null) state.activeLayers = l.split(',').filter(Boolean)

@@ -1,5 +1,6 @@
 import { AstroTime } from 'astronomy-engine'
 import { QueryStatus } from '../../components/ui'
+import { coordKey } from '../../lib/geo'
 import { compass, formatSolarDate, formatSolarTime } from '../../sky/astro'
 import { stationPasses, type Pass } from '../../sky/satellites'
 import { useQuery } from '../../lib/useQuery'
@@ -7,16 +8,14 @@ import { useAppStore } from '../../state/store'
 import { yearToDate } from '../../time/time'
 import type { PanelProps } from '../types'
 
-const J2000_MS = Date.UTC(2000, 0, 1, 12)
-const at = (d: Date) => new AstroTime((d.getTime() - J2000_MS) / 86_400_000)
-
 export function SatellitesPanel({ place, year }: PanelProps) {
+  // The layer only supports years near the present, well inside JS Date range.
   const from = yearToDate(year)!
   // Recompute per ~10 minutes of slider time and per ~1 km of place.
-  const key = `${place.lat.toFixed(2)},${place.lon.toFixed(2)},${Math.floor(from.getTime() / 600_000)}`
+  const key = `passes:${coordKey(place, 2)}:${Math.floor(from.getTime() / 600_000)}`
   const query = useQuery(key, () => stationPasses(place, from))
   const clock = useAppStore((s) => s.clock)
-  const time = (d: Date) => formatSolarTime(at(d), place.lon, clock)
+  const time = (d: Date) => formatSolarTime(new AstroTime(d), place.lon, clock)
 
   return (
     <QueryStatus
@@ -41,8 +40,9 @@ export function SatellitesPanel({ place, year }: PanelProps) {
             <ul className="item-list">
               {shown.map((p) => (
                 <li key={`${p.satellite}${p.start.getTime()}`}>
-                  <strong>{p.satellite}</strong> {formatSolarDate(at(p.start), place.lon)},{' '}
-                  {time(p.start)}–{time(p.end)}
+                  <strong>{p.satellite}</strong>{' '}
+                  {formatSolarDate(new AstroTime(p.start), place.lon)}, {time(p.start)}–
+                  {time(p.end)}
                   <p className="muted small">
                     {compass(p.startAzimuth)} → {compass(p.endAzimuth)}, up to{' '}
                     {Math.round(p.maxElevation)}° high

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEEP_TIME_RELEASED } from '../features'
 import { readUrlState, targetFromHash, writeUrlState } from './url'
 
 describe('URL state', () => {
@@ -14,19 +15,32 @@ describe('URL state', () => {
     expect(back).toEqual(state)
   })
 
-  it('keeps geologic years and an empty place', () => {
-    const hash = writeUrlState({
-      view: { lat: 0, lon: 0, zoom: 1 },
-      place: null,
-      year: 1950 - 66e6,
-      timeMode: 'geologic',
-      activeLayers: [],
-    })
-    const back = readUrlState(hash)
+  const deepTimeHash = writeUrlState({
+    view: { lat: 0, lon: 0, zoom: 1 },
+    place: null,
+    year: 1950 - 66e6,
+    timeMode: 'geologic',
+    activeLayers: [],
+  })
+
+  it.runIf(DEEP_TIME_RELEASED)('keeps geologic years and an empty place', () => {
+    const back = readUrlState(deepTimeHash)
     expect(back.place).toBeUndefined()
     expect(back.year).toBe(1950 - 66e6)
     expect(back.timeMode).toBe('geologic')
   })
+
+  it.skipIf(DEEP_TIME_RELEASED)(
+    'ignores the moment of a deep-time link while it is shelved',
+    () => {
+      const back = readUrlState(deepTimeHash)
+      expect(back.place).toBeUndefined()
+      expect(back.year).toBeUndefined()
+      expect(back.timeMode).toBeUndefined()
+      expect(readUrlState('#t=-12000&m=h').year).toBeUndefined()
+      expect(readUrlState('#t=-9000&m=h').year).toBe(-9000)
+    },
+  )
 
   it('keeps the time of day to within a minute', () => {
     const year = 2026.123456789

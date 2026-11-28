@@ -5,6 +5,7 @@ import {
   compass,
   formatSolarDate,
   formatSolarTime,
+  localSolarDay,
   moonInfo,
   nextLocalSolarEclipse,
   nextLunarEclipse,
@@ -13,11 +14,11 @@ import {
   visiblePlanets,
 } from '../../sky/astro'
 import type { PanelProps } from '../types'
-import { BORTLE_LABELS, artificialLightFactor, bortleAt, bortleInYear } from '../../sky/skyglow'
-import { useQuery } from '../../lib/useQuery'
-import { Toggle } from '../../components/ui'
+import { BORTLE_LABELS, artificialLightFactor, bortleInYear } from '../../sky/skyglow'
+import { QueryStatus, Toggle } from '../../components/ui'
 import { useAppStore } from '../../state/store'
 import { lazyNamed } from '../lazy'
+import { useBortle } from './useBortle'
 
 /** The planetarium (canvas, star catalog) loads only when opened. */
 const SkyView = lazyNamed(() => import('./SkyView'), 'SkyView')
@@ -27,16 +28,12 @@ export function SkyPanel({ place, year }: PanelProps) {
   const clock = useAppStore((s) => s.clock)
   const setClock = useAppStore((s) => s.setClock)
   const t = astroTimeForYear(year)
-  const bortle = useQuery(`bortle:${place.lat.toFixed(2)},${place.lon.toFixed(2)}`, () =>
-    bortleAt(place.lat, place.lon),
-  ).data
+  const bortle = useBortle(place)
   const lightFactor = artificialLightFactor(year)
-  // The class for the slider's year, matching the planetarium's star count.
-  const then = bortle == null ? null : bortleInYear(bortle, year)
 
   // Everything below is per local day (sunrise, tonight's planets, next
   // eclipses), so only recompute when the day changes, not on every slider step.
-  const day = t ? Math.floor(t.ut + 0.5 + place.lon / 360) : null
+  const day = t ? localSolarDay(t, place.lon) : null
   const info = useMemo(() => {
     if (!t) return null
     const p = { lat: place.lat, lon: place.lon }
@@ -97,18 +94,26 @@ export function SkyPanel({ place, year }: PanelProps) {
         </dd>
         <dt>Sky darkness</dt>
         <dd>
-          {lightFactor === 0
-            ? 'Naturally dark: before electric lighting'
-            : then != null && (
-                <>
-                  Bortle {then}, {BORTLE_LABELS[then - 1]}
-                  <span className="muted small">
-                    {' '}
-                    · estimated from NASA 2016 night lights
-                    {lightFactor < 1 && `, scaled back from Bortle ${bortle} for this year`}
-                  </span>
-                </>
-              )}
+          {lightFactor === 0 ? (
+            'Naturally dark: before electric lighting'
+          ) : (
+            <QueryStatus query={bortle} empty="">
+              {(today) => {
+                // The class for the slider's year, matching the planetarium's star count.
+                const then = bortleInYear(today, year)
+                return (
+                  <>
+                    Bortle {then}, {BORTLE_LABELS[then - 1]}
+                    <span className="muted small">
+                      {' '}
+                      · estimated from NASA 2016 night lights
+                      {lightFactor < 1 && `, scaled back from Bortle ${today} for this year`}
+                    </span>
+                  </>
+                )
+              }}
+            </QueryStatus>
+          )}
         </dd>
         <dt>Next solar eclipse here</dt>
         <dd>

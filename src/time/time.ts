@@ -8,12 +8,16 @@
  * introduction (as JS Date does). Dates that sources give in the Julian
  * calendar are converted with `fromJulianCalendar`.
  */
+import { clamp, interpolate, mod, type Stops } from '../lib/math'
 
 /** Reference year for "before present" (BP), following the radiocarbon convention. */
 export const BP_REFERENCE_YEAR = 1950
 
 /** JS Date supports ±8.64e15 ms around 1970, which is about ±271,821 years. */
 const MAX_DATE_YEAR = 271_820
+
+/** One day, in years. */
+export const DAY_IN_YEARS = 1 / 365.25
 
 export type TimeMode = 'historical' | 'geologic'
 
@@ -32,6 +36,11 @@ export function dateToYear(date: Date): number {
   return y + (date.getTime() - start) / (end - start)
 }
 
+/** "1969-07-16": the UTC calendar date (for years 0–9999). */
+export function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
 /** Converts a decimal astronomical year to a Date, or null if it is outside JS Date range. */
 export function yearToDate(year: number): Date | null {
   if (!Number.isFinite(year) || Math.abs(year) > MAX_DATE_YEAR) return null
@@ -39,6 +48,34 @@ export function yearToDate(year: number): Date | null {
   const start = startOfYearMs(y)
   const end = startOfYearMs(y + 1)
   return new Date(start + (year - y) * (end - start))
+}
+
+/**
+ * Decimal year for a Gregorian date and UTC time; `year` is astronomical
+ * (-43 = 44 BCE). Uses setUTCFullYear, since Date.UTC turns years 0–99 into
+ * 1900–1999. Out-of-range days roll over (31 April is 1 May).
+ */
+export function gregorianYear(
+  year: number,
+  month: number,
+  day: number,
+  hour = 12,
+  minute = 0,
+): number {
+  return dateToYear(gregorianDate(year, month, day, hour, minute))
+}
+
+function gregorianDate(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+): Date {
+  const d = new Date(0)
+  d.setUTCFullYear(year, month - 1, day)
+  d.setUTCHours(hour, minute, 0, 0)
+  return d
 }
 
 /** Days from 1970-01-01 to the Julian Day Number epoch's day count. */
@@ -69,7 +106,7 @@ export type ClockFormat = '24h' | '12h'
 
 /** A time of day from minutes after midnight: "18:05", or "6:05 PM" on a 12-hour clock. */
 export function formatClock(minutes: number, clock: ClockFormat = '24h'): string {
-  const total = ((Math.round(minutes) % 1440) + 1440) % 1440
+  const total = mod(Math.round(minutes), 1440)
   const h = Math.floor(total / 60)
   const mm = String(total % 60).padStart(2, '0')
   if (clock === '12h') return `${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`
@@ -87,6 +124,11 @@ export function nowYear(): number {
   const ms = Date.now()
   if (ms - nowCache.ms > 1000) nowCache = { ms, year: dateToYear(new Date(ms)) }
   return nowCache.year
+}
+
+/** Whether a year is within `days` of the present, either side. */
+export function withinDaysOfNow(year: number, days: number): boolean {
+  return Math.abs(year - nowYear()) < days * DAY_IN_YEARS
 }
 
 /** Millions of years before present, to an astronomical year. */
@@ -118,7 +160,7 @@ export function formatYear(year: number): string {
   if (bp >= 20_000) return `${(bp / 1000).toFixed(0)} ka`
   if (year >= 1000 && year < 10_000) {
     const d = yearToDate(year)
-    if (d) return d.toISOString().slice(0, 10)
+    if (d) return isoDate(d)
   }
   return formatCalendarYear(year)
 }
@@ -138,13 +180,10 @@ export function parseYearInput(input: string): number | null {
   if (m) return -Number(m[1])
   m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (m) {
-    const [year, month, day] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])]
-    // setUTCFullYear, unlike Date.UTC, keeps years 0–99 (Date.UTC makes them 1900–1999).
-    const d = new Date(0)
-    d.setUTCFullYear(year, month, day)
-    d.setUTCHours(12, 0, 0, 0)
+    const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+    const d = gregorianDate(year, month, day, 12, 0)
     // Reject dates that would roll over, such as 2024-02-30.
-    return d.getUTCMonth() === month && d.getUTCDate() === day ? dateToYear(d) : null
+    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? dateToYear(d) : null
   }
   return null
 }
@@ -155,34 +194,21 @@ export interface TimeScale {
   toPosition(year: number): number
 }
 
-/** Piecewise-linear scale: more slider space for recent centuries. */
-function piecewiseScale(points: ReadonlyArray<readonly [number, number]>): TimeScale {
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** Piecewise-linear scale through (position, year) points: more slider space for recent centuries. */
+function piecewiseScale(points: Stops): TimeScale {
+  const inverse = points.map(([p, y]) => [y, p] as const)
   return {
-    toYear(position) {
-      const p = clamp(position, 0, 1)
-      for (let i = 1; i < points.length; i++) {
-        const [p0, y0] = points[i - 1]
-        const [p1, y1] = points[i]
-        if (p <= p1) return y0 + ((p - p0) / (p1 - p0)) * (y1 - y0)
-      }
-      return points[points.length - 1][1]
-    },
-    toPosition(year) {
-      const y = clamp(year, points[0][1], points[points.length - 1][1])
-      for (let i = 1; i < points.length; i++) {
-        const [p0, y0] = points[i - 1]
-        const [p1, y1] = points[i]
-        if (y <= y1) return p0 + ((y - y0) / (y1 - y0)) * (p1 - p0)
-      }
-      return 1
-    },
+    toYear: (position) => interpolate(points, position),
+    toPosition: (year) => interpolate(inverse, year),
   }
 }
 
+/** The start of the History slider (10,000 BCE); earlier dates are deep time. */
+export const HISTORICAL_MIN_YEAR = -10_000
+
 /** Historical mode: 10,000 BCE through 3000 CE. */
 export const historicalScale: TimeScale = piecewiseScale([
-  [0, -10_000],
+  [0, HISTORICAL_MIN_YEAR],
   [0.15, -3000],
   [0.35, 0],
   [0.6, 1500],
@@ -193,17 +219,21 @@ export const historicalScale: TimeScale = piecewiseScale([
 ])
 
 const GEO_MIN_MA = 0.01
-const GEO_MAX_MA = 1000
+/**
+ * The deep-time slider stops here: plate reconstructions before about 500 Ma
+ * are much less certain. Earlier dates can still be typed, with a warning.
+ */
+export const GEO_MAX_MA = 500
 
-/** Geologic mode: log scale from 1000 Ma (left) to 10 ka (right). */
+/** Geologic mode: log scale from 500 Ma (left) to 10 ka (right). */
 export const geologicScale: TimeScale = {
   toYear(position) {
-    const p = Math.min(1, Math.max(0, position))
+    const p = clamp(position, 0, 1)
     const logMa = Math.log10(GEO_MAX_MA) + p * (Math.log10(GEO_MIN_MA) - Math.log10(GEO_MAX_MA))
     return maToYear(10 ** logMa)
   },
   toPosition(year) {
-    const ma = Math.min(GEO_MAX_MA, Math.max(GEO_MIN_MA, yearToMa(year)))
+    const ma = clamp(yearToMa(year), GEO_MIN_MA, GEO_MAX_MA)
     return (
       (Math.log10(ma) - Math.log10(GEO_MAX_MA)) / (Math.log10(GEO_MIN_MA) - Math.log10(GEO_MAX_MA))
     )

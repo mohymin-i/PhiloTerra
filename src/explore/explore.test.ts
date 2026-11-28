@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { DESTINATIONS, destinationTarget, utcYear } from './destinations'
+import { DESTINATIONS, destinationTarget } from './destinations'
 import { addBookmark, removeBookmark } from './bookmarks'
 import { LAYERS } from '../layers/registry'
-import { formatYear, yearToDate } from '../time/time'
+import { formatYear, gregorianYear, yearToDate } from '../time/time'
 import { layerSupports } from '../layers/types'
 
 describe('curated destinations', () => {
   it('computes dates, including BCE', () => {
-    expect(formatYear(utcYear(-43, 3, 15))).toBe('44 BCE')
-    expect(yearToDate(utcYear(1969, 7, 16, 13, 32))!.toISOString()).toBe('1969-07-16T13:32:00.000Z')
+    expect(formatYear(gregorianYear(-43, 3, 15))).toBe('44 BCE')
+    expect(yearToDate(gregorianYear(1969, 7, 16, 13, 32))!.toISOString()).toBe(
+      '1969-07-16T13:32:00.000Z',
+    )
   })
 
   it('give Gregorian dates, converting those historians give in the Julian calendar', () => {

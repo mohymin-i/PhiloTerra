@@ -1,16 +1,13 @@
 import { memo, Suspense, useEffect } from 'react'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from './ErrorBoundary'
-import { reverseGeocode } from '../lib/geocode'
+import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
+import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
 import { layerSupports, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
-
-function formatCoord(value: number, pos: string, neg: string): string {
-  return `${Math.abs(value).toFixed(3)}° ${value >= 0 ? pos : neg}`
-}
 
 export function PlacePanel() {
   const place = useAppStore((s) => s.place)
@@ -19,8 +16,10 @@ export function PlacePanel() {
   const active = useAppStore((s) => s.activeLayers)
   const setPlace = useAppStore((s) => s.setPlace)
   // Name places that arrive without one (map clicks, shared links).
-  const nameKey = place && !place.name ? `${place.lat.toFixed(3)},${place.lon.toFixed(3)}` : null
-  const geocoded = useQuery(nameKey, () => reverseGeocode(place!.lat, place!.lon))
+  const nameKey = place && !place.name ? `name:${coordKey(place, 3)}` : null
+  const geocoded = useQuery(nameKey, async () => {
+    return (await reverseGeocodeDetails(place!.lat, place!.lon)).name
+  })
   // Keep the name on the place so other views (e.g. the planetarium) can show it.
   useEffect(() => {
     const p = useAppStore.getState().place
@@ -36,7 +35,7 @@ export function PlacePanel() {
         <div>
           <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
           <p className="muted small">
-            {formatCoord(place.lat, 'N', 'S')}, {formatCoord(place.lon, 'E', 'W')}
+            {formatLatitude(place.lat, 3)}, {formatLongitude(place.lon, 3)}
           </p>
         </div>
         <button aria-label="Close" onClick={() => setPlace(null)}>

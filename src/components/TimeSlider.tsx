@@ -1,11 +1,16 @@
 import { useState } from 'react'
+import { accuracyWarning } from '../data/deepTime'
+import { DEEP_TIME_RELEASED } from '../features'
 import { useAppStore } from '../state/store'
 import {
   formatYear,
+  GEO_MAX_MA,
+  HISTORICAL_MIN_YEAR,
   maToYear,
   nowYear,
   parseYearInput,
   scaleFor,
+  yearToMa,
   type TimeMode,
 } from '../time/time'
 
@@ -18,6 +23,8 @@ export function TimeSlider() {
   const [typed, setTyped] = useState('')
   const [invalid, setInvalid] = useState(false)
   const scale = scaleFor(mode)
+  // The slider stops at GEO_MAX_MA; earlier dates can be typed in, with a warning.
+  const warning = accuracyWarning(yearToMa(year))
 
   function switchMode(next: TimeMode) {
     if (next === mode) return
@@ -28,27 +35,31 @@ export function TimeSlider() {
 
   function submitTyped() {
     const y = parseYearInput(typed)
-    if (y === null) {
+    // Dates before the History slider belong to deep time, which is shelved for now.
+    if (y === null || (!DEEP_TIME_RELEASED && y < HISTORICAL_MIN_YEAR)) {
       setInvalid(true)
       return
     }
     setInvalid(false)
     setTyped('')
-    setTimeMode(y < -10_000 ? 'geologic' : 'historical')
+    setTimeMode(y < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical')
     setYear(y)
   }
 
   return (
     <div className="time-slider panel">
       <div className="time-row">
-        <div className="mode-toggle" role="group" aria-label="Time scale">
-          <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
-            History
-          </button>
-          <button aria-pressed={mode === 'geologic'} onClick={() => switchMode('geologic')}>
-            Deep time
-          </button>
-        </div>
+        {/* With deep time shelved there is only one scale, so no toggle. */}
+        {DEEP_TIME_RELEASED && (
+          <div className="mode-toggle" role="group" aria-label="Time scale">
+            <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
+              History
+            </button>
+            <button aria-pressed={mode === 'geologic'} onClick={() => switchMode('geologic')}>
+              Deep time
+            </button>
+          </div>
+        )}
         <output className="time-label">{formatYear(year)}</output>
         <form
           className="time-input"
@@ -63,7 +74,7 @@ export function TimeSlider() {
               setTyped(e.target.value)
               setInvalid(false)
             }}
-            placeholder="1492, 44 BCE, 66 Ma…"
+            placeholder={DEEP_TIME_RELEASED ? '1492, 44 BCE, 66 Ma…' : '1492, 44 BCE…'}
             aria-label="Go to date"
             aria-invalid={invalid}
           />
@@ -97,12 +108,17 @@ export function TimeSlider() {
           </>
         ) : (
           <>
-            <span>1,000 Ma</span>
+            <span>{GEO_MAX_MA} Ma</span>
             <span>1 Ma</span>
             <span>10 ka</span>
           </>
         )}
       </div>
+      {warning && (
+        <p className="time-warning small" role="status">
+          {warning}
+        </p>
+      )}
     </div>
   )
 }

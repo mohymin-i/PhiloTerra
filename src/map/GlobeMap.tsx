@@ -117,21 +117,28 @@ function MapChildren({ map }: { map: MlMap }) {
     if (flyRequest) map.flyTo({ center: [flyRequest.lon, flyRequest.lat], zoom: flyRequest.zoom })
   }, [map, flyRequest])
 
+  // Layers render only their status lines (if any); those stack above the map.
   return (
-    <>
+    <div className="map-status-stack">
       {activeLayers.map((id) => {
         const layer = getLayer(id)
         if (!layer?.MapLayer || !layerSupports(layer, year)) return null
         const { MapLayer } = layer
-        // A failing layer disappears from the map; the rest of the app keeps working.
         return (
-          <ErrorBoundary key={id} fallback={() => null}>
+          <ErrorBoundary
+            key={id}
+            fallback={() => (
+              <div className="map-status panel" role="alert">
+                {layer.name} couldn't be shown.
+              </div>
+            )}
+          >
             <Suspense fallback={null}>
               <MapLayer map={map} year={year} />
             </Suspense>
           </ErrorBoundary>
         )
       })}
-    </>
+    </div>
   )
 }

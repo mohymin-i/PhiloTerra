@@ -21,50 +21,62 @@ import {
   SearchRiseSet,
   SiderealTime,
 } from 'astronomy-engine'
-import { formatClock, yearToDate, type ClockFormat } from '../time/time'
+import { wrapLongitude, type LatLon } from '../lib/geo'
+import { mod } from '../lib/math'
+import {
+  dateToYear,
+  formatCalendarYear,
+  formatClock,
+  yearToDate,
+  type ClockFormat,
+} from '../time/time'
 
-const J2000_MS = Date.UTC(2000, 0, 1, 12)
 const MS_PER_DAY = 86_400_000
-
-export interface Place {
-  lat: number
-  lon: number
-}
 
 /** astronomy-engine time from a decimal year (null outside JS Date range). */
 export function astroTimeForYear(year: number): AstroTime | null {
   const d = yearToDate(year)
-  return d ? new AstroTime((d.getTime() - J2000_MS) / MS_PER_DAY) : null
+  return d ? new AstroTime(d) : null
 }
 
-export function observer(place: Place): Observer {
+/** Decimal year of an astronomy-engine time. */
+export function yearOfAstroTime(t: AstroTime): number {
+  return dateToYear(t.date)
+}
+
+export function observer(place: LatLon): Observer {
   return new Observer(place.lat, place.lon, 0)
 }
 
 /** Offset of local mean solar time from UT, in days. */
 const solarOffsetDays = (lon: number) => lon / 360
 
-/** UT (J2000 days) of the local solar midnight that starts the day containing `t`. */
-export function localMidnight(t: AstroTime, lon: number): AstroTime {
-  const localDays = t.ut + 0.5 + solarOffsetDays(lon)
-  return new AstroTime(Math.floor(localDays) - 0.5 - solarOffsetDays(lon))
+/** Local mean solar time as days since the midnight that starts 1 Jan 2000 (J2000 is noon). */
+const localSolarDays = (t: AstroTime, lon: number) => t.ut + 0.5 + solarOffsetDays(lon)
+
+/** Which local solar day `t` falls on, as a whole-number day count. */
+export function localSolarDay(t: AstroTime, lon: number): number {
+  return Math.floor(localSolarDays(t, lon))
 }
 
-/** Local solar clock time, e.g. "06:42" (or "6:42 AM" on a 12-hour clock). */
+/** UT (J2000 days) of the local solar midnight that starts the day containing `t`. */
+export function localMidnight(t: AstroTime, lon: number): AstroTime {
+  return new AstroTime(localSolarDay(t, lon) - 0.5 - solarOffsetDays(lon))
+}
+
+/** Fraction of the local solar day (0 = midnight, 0.5 = solar noon). */
+export function solarDayFraction(t: AstroTime, lon: number): number {
+  const days = localSolarDays(t, lon)
+  return days - Math.floor(days)
+}
+
+/** Local solar clock time, e.g. "06:42" (or "6:42 AM"); "—" for an event that doesn't happen. */
 export function formatSolarTime(
   t: AstroTime | null,
   lon: number,
   clock: ClockFormat = '24h',
 ): string {
-  if (!t) return '—'
-  const local = t.ut + 0.5 + solarOffsetDays(lon)
-  return formatClock((local - Math.floor(local)) * 1440, clock)
-}
-
-/** Fraction of the local solar day (0 = midnight, 0.5 = solar noon). */
-export function solarDayFraction(t: AstroTime, lon: number): number {
-  const local = t.ut + 0.5 + solarOffsetDays(lon)
-  return local - Math.floor(local)
+  return t ? formatClock(solarDayFraction(t, lon) * 1440, clock) : '—'
 }
 
 export interface SunEvents {
@@ -78,7 +90,7 @@ export interface SunEvents {
   astronomicalDawn: AstroTime | null
 }
 
-export function sunEvents(place: Place, t: AstroTime): SunEvents {
+export function sunEvents(place: LatLon, t: AstroTime): SunEvents {
   const obs = observer(place)
   const start = localMidnight(t, place.lon)
   const sunrise = SearchRiseSet(Body.Sun, obs, +1, start, 1)
@@ -99,13 +111,13 @@ export function sunEvents(place: Place, t: AstroTime): SunEvents {
   }
 }
 
-export function bodyHorizontal(body: Body, place: Place, t: AstroTime) {
+export function bodyHorizontal(body: Body, place: LatLon, t: AstroTime) {
   const obs = observer(place)
   const eq = Equator(body, t, obs, true, true)
   return Horizon(t, obs, eq.ra, eq.dec, 'normal')
 }
 
-export function sunAltitude(place: Place, t: AstroTime): number {
+export function sunAltitude(place: LatLon, t: AstroTime): number {
   return bodyHorizontal(Body.Sun, place, t).altitude
 }
 
@@ -131,10 +143,10 @@ export function phaseName(angle: number): string {
     'Last quarter',
     'Waning crescent',
   ]
-  return names[Math.round((((angle % 360) + 360) % 360) / 45) % 8]
+  return names[Math.round(mod(angle, 360) / 45) % 8]
 }
 
-export function moonInfo(place: Place, t: AstroTime): MoonInfo {
+export function moonInfo(place: LatLon, t: AstroTime): MoonInfo {
   const obs = observer(place)
   const start = localMidnight(t, place.lon)
   const phaseAngle = MoonPhase(t)
@@ -161,11 +173,11 @@ export interface VisiblePlanet {
 /** 16-point compass direction for an azimuth in degrees. */
 export function compass(az: number): string {
   const dirs = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ')
-  return dirs[Math.round((((az % 360) + 360) % 360) / 22.5) % 16]
+  return dirs[Math.round(mod(az, 360) / 22.5) % 16]
 }
 
 /** Planets above 5° at a given moment, brightest first. */
-export function visiblePlanets(place: Place, t: AstroTime): VisiblePlanet[] {
+export function visiblePlanets(place: LatLon, t: AstroTime): VisiblePlanet[] {
   return PLANETS.map((body) => {
     const h = bodyHorizontal(body, place, t)
     return {
@@ -180,7 +192,7 @@ export function visiblePlanets(place: Place, t: AstroTime): VisiblePlanet[] {
 }
 
 /** A good stargazing moment for the night of `t`: astronomical dusk, or a fallback. */
-export function tonight(place: Place, t: AstroTime): AstroTime {
+export function tonight(place: LatLon, t: AstroTime): AstroTime {
   const e = sunEvents(place, t)
   if (e.astronomicalDusk) return e.astronomicalDusk
   if (e.sunset) return new AstroTime(e.sunset.ut + 1.5 / 24)
@@ -198,7 +210,7 @@ export interface EclipseSummary {
 }
 
 /** Next solar eclipse visible from this place (within ~ a few decades). */
-export function nextLocalSolarEclipse(place: Place, t: AstroTime): EclipseSummary {
+export function nextLocalSolarEclipse(place: LatLon, t: AstroTime): EclipseSummary {
   const e = SearchLocalSolarEclipse(t, observer(place))
   return {
     kind: e.kind,
@@ -209,7 +221,7 @@ export function nextLocalSolarEclipse(place: Place, t: AstroTime): EclipseSummar
 }
 
 /** Next lunar eclipse anywhere, and whether the Moon is up here at its peak. */
-export function nextLunarEclipse(place: Place, t: AstroTime): EclipseSummary {
+export function nextLunarEclipse(place: LatLon, t: AstroTime): EclipseSummary {
   let e = SearchLunarEclipse(t)
   // Skip faint penumbral eclipses; few people notice them.
   for (let i = 0; i < 10 && e.kind === 'penumbral'; i++) {
@@ -223,18 +235,14 @@ export function nextLunarEclipse(place: Place, t: AstroTime): EclipseSummary {
 }
 
 /** Point on Earth where the Sun is directly overhead (for day/night shading). */
-export function subsolarPoint(t: AstroTime): { lat: number; lon: number } {
+export function subsolarPoint(t: AstroTime): LatLon {
   const eq = Equator(Body.Sun, t, new Observer(0, 0, 0), true, true)
-  const gast = SiderealTime(t)
-  let lon = (eq.ra - gast) * 15
-  lon = ((((lon + 180) % 360) + 360) % 360) - 180
-  return { lat: eq.dec, lon }
+  return { lat: eq.dec, lon: wrapLongitude((eq.ra - SiderealTime(t)) * 15) }
 }
 
 /** Calendar date of an AstroTime in local solar time, e.g. "8 Apr 2024". */
 export function formatSolarDate(t: AstroTime, lon: number): string {
-  const d = new Date(J2000_MS + (t.ut + solarOffsetDays(lon)) * MS_PER_DAY)
-  const y = d.getUTCFullYear()
+  const d = new Date(t.date.getTime() + solarOffsetDays(lon) * MS_PER_DAY)
   const base = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
-  return `${base} ${y <= 0 ? `${1 - y} BCE` : y}`
+  return `${base} ${formatCalendarYear(d.getUTCFullYear())}`
 }

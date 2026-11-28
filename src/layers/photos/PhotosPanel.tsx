@@ -1,10 +1,11 @@
 import { ExternalLink, QueryStatus } from '../../components/ui'
+import { coordKey } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
 import { nearbyPhotos } from '../../lib/wiki'
 import type { PanelProps } from '../types'
 
 export function PhotosPanel({ place }: PanelProps) {
-  const key = `${place.lat.toFixed(3)},${place.lon.toFixed(3)}`
+  const key = `photos:${coordKey(place, 3)}`
   const query = useQuery(key, () => nearbyPhotos(place.lat, place.lon))
   return (
     <QueryStatus query={query} isEmpty={(p) => p.length === 0} empty="No photos within 2 km.">

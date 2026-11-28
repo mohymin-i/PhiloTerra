@@ -1,11 +1,9 @@
 import { QueryStatus } from '../../components/ui'
-import { paleoPosition, periodAt, snapMa } from '../../data/deepTime'
-import { useQuery } from '../../lib/useQuery'
+import { periodAt, snapMa } from '../../data/deepTime'
+import { formatLatitude, formatLongitude } from '../../lib/geo'
 import { yearToMa } from '../../time/time'
 import type { PanelProps } from '../types'
-
-const fmtLat = (v: number) => `${Math.abs(v).toFixed(0)}° ${v >= 0 ? 'N' : 'S'}`
-const fmtLon = (v: number) => `${Math.abs(v).toFixed(0)}° ${v >= 0 ? 'E' : 'W'}`
+import { usePaleoPosition } from './usePaleoPosition'
 
 function climateZone(lat: number): string {
   const a = Math.abs(lat)
@@ -19,8 +17,7 @@ export function DeepTimePanel({ place, year }: PanelProps) {
   const ma = snapMa(yearToMa(year))
   // Use the snapped time throughout, so the period matches the reconstruction shown.
   const period = periodAt(ma)
-  const key = `paleo:${place.lat.toFixed(2)},${place.lon.toFixed(2)}:${ma}`
-  const query = useQuery(key, () => paleoPosition(place.lat, place.lon, ma))
+  const query = usePaleoPosition(place, ma)
   return (
     <>
       {period && (
@@ -38,7 +35,7 @@ export function DeepTimePanel({ place, year }: PanelProps) {
           <p>
             {ma} million years ago, the ground here was at{' '}
             <strong>
-              {fmtLat(p!.lat)}, {fmtLon(p!.lon)}
+              {formatLatitude(p!.lat, 0)}, {formatLongitude(p!.lon, 0)}
             </strong>
             , {climateZone(p!.lat)}.
           </p>

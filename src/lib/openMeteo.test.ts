@@ -14,7 +14,7 @@ describe('open-meteo helpers', () => {
   it('describes WMO weather codes', () => {
     expect(describeWeather(0)).toBe('Clear sky')
     expect(describeWeather(95)).toBe('Thunderstorm')
-    expect(describeWeather(null)).toBe('Unknown')
+    expect(describeWeather(4)).toBe('Weather code 4')
   })
 
   it('maps coordinates to climate grid cells and decodes them', () => {

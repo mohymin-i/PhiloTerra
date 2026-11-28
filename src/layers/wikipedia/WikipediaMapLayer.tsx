@@ -1,8 +1,12 @@
 import { useMemo } from 'react'
-import type { FeatureCollection } from 'geojson'
 import { useAppStore } from '../../state/store'
 import { usePopupOnClick } from '../../map/usePopupOnClick'
-import { EMPTY, INTERACTIVE_PREFIX, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import {
+  INTERACTIVE_PREFIX,
+  LABEL_FONT,
+  pointFeatures,
+  useGeoJsonLayer,
+} from '../../map/useGeoJsonLayer'
 import type { MapLayerProps } from '../types'
 import { useNearbyArticles } from './useNearbyArticles'
 
@@ -14,18 +18,9 @@ export function WikipediaMapLayer({ map }: MapLayerProps) {
   const place = useAppStore((s) => s.place)
   const { data } = useNearbyArticles(place)
 
-  const geojson = useMemo<FeatureCollection>(
-    () =>
-      data
-        ? {
-            type: 'FeatureCollection',
-            features: data.map((a) => ({
-              type: 'Feature',
-              geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
-              properties: { title: a.title, url: a.url },
-            })),
-          }
-        : EMPTY,
+  // Failures show in the Wikipedia panel, which is open whenever there is a place.
+  const geojson = useMemo(
+    () => pointFeatures(data, (a) => ({ title: a.title, url: a.url })),
     [data],
   )
 

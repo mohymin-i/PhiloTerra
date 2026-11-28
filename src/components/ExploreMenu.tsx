@@ -13,7 +13,7 @@ import {
   type Bookmark,
 } from '../explore/bookmarks'
 
-/** Share via the system sheet on phones, else copy the link. */
+/** Share via the system sheet on phones, else copy the link. Returns a note for the user. */
 async function share(title: string, url: string): Promise<string> {
   try {
     if (navigator.share) {
@@ -22,14 +22,17 @@ async function share(title: string, url: string): Promise<string> {
     }
     await navigator.clipboard.writeText(url)
     return 'Link copied'
-  } catch {
-    return url // let the user copy it by hand
+  } catch (err) {
+    // Closing the share sheet is not a failure.
+    if (err instanceof DOMException && err.name === 'AbortError') return ''
+    return `Couldn't share automatically; copy this link: ${url}`
   }
 }
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [surpriseFailed, setSurpriseFailed] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(loadBookmarks)
   const [note, setNote] = useState('')
@@ -48,11 +51,14 @@ export function ExploreMenu() {
 
   async function onSurprise() {
     setBusy(true)
+    setSurpriseFailed(false)
     try {
       const { target, title } = await surprise()
       goTo(target)
       setBanner(title)
       setOpen(false)
+    } catch {
+      setSurpriseFailed(true)
     } finally {
       setBusy(false)
     }
@@ -81,6 +87,11 @@ export function ExploreMenu() {
             <button className="primary surprise" onClick={onSurprise} disabled={busy}>
               {busy ? 'Finding somewhere…' : 'Surprise me'}
             </button>
+            {surpriseFailed && (
+              <p className="muted small" role="alert">
+                Couldn't load a random event. Check your connection and try again.
+              </p>
+            )}
 
             <h3>Highlights</h3>
             <ul>
