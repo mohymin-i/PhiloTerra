@@ -1,8 +1,43 @@
-# PhiloTerra
+<p align="center">
+  <img src="public/favicon.svg" width="72" height="72" alt="" />
+</p>
 
-Explore any place on Earth at any moment: Wikipedia, weather and climate, the night sky, history, deep time and more. See [about.md](about.md) for the idea.
+<h1 align="center">PhiloTerra</h1>
 
-## Run it
+<p align="center">
+  <strong>Any place on Earth. Any moment in history.</strong><br />
+  A free globe for exploring time: history, weather and climate, and the night sky for any place,
+  from 10,000 BCE to the year 3000.
+</p>
+
+<p align="center">
+  <a href="https://mohymin-i.github.io/PhiloTerra/app/"><strong>Open the app</strong></a> ·
+  <a href="https://mohymin-i.github.io/PhiloTerra/">Website</a> ·
+  <a href="#run-it-on-your-computer">Run it yourself</a>
+</p>
+
+![PhiloTerra showing Europe in 1492, with historical borders and a panel for Rome](site/img/hero.jpg)
+
+## What you can do
+
+Pick a place on the globe and a moment on the time slider. The panel for that place, and the map
+layers, follow the moment you choose.
+
+- **History:** borders of countries and empires for the year, the notable people born or died
+  nearby, and the events and foundings around that time.
+- **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
+  sky is, space station passes and the aurora forecast.
+- **Weather and climate:** the forecast, the recorded weather on any day since 1940, climate
+  projections, typical monthly climate and the sea state.
+- **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and past and future sea
+  level, Earth at night and the day–night line.
+- **The place today:** Wikipedia articles and photos nearby, and the country's languages, capital,
+  currency and living standards.
+- **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
+
+It is free, needs no account or API keys, and works with touch on phones and tablets.
+
+## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 20.19+ or 22.12+ (the current LTS works).
 
@@ -10,7 +45,8 @@ You need [Node.js](https://nodejs.org) 20.19+ or 22.12+ (the current LTS works).
 - **Windows:** double-click `launch.cmd`
 - **Anywhere:** `npm start`
 
-The first run installs dependencies; then the app opens in your browser. Press Ctrl+C in the terminal to stop it.
+The first run installs dependencies; then the app opens in your browser. Press Ctrl+C in the
+terminal to stop it.
 
 Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm start -- --prod`):
 
@@ -20,4 +56,74 @@ Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm sta
 | `--lan`     | Also serve on your local network, e.g. to try it on your phone |
 | `--no-open` | Don't open a browser tab                                       |
 
-Development commands are listed in [CLAUDE.md](CLAUDE.md).
+## How it's built
+
+A static, browser-only React + TypeScript app with [MapLibre GL](https://maplibre.org) in globe
+projection. There is no server: the browser calls free, open APIs directly, astronomy is computed
+on the device, and slower or larger datasets (people and events, climate normals, stars, volcanoes,
+elevation) are prepared once by the scripts in `scripts/` and shipped in `public/data/`.
+
+| Command             | What it does                              |
+| ------------------- | ----------------------------------------- |
+| `npm run dev`       | Development server with live reload       |
+| `npm test`          | Unit tests (Vitest)                       |
+| `npm run lint`      | Lint (oxlint)                             |
+| `npm run typecheck` | Type-check                                |
+| `npm run build`     | Type-check and build the app into `dist/` |
+| `npm run format`    | Format everything (Prettier)              |
+
+[CLAUDE.md](CLAUDE.md) describes the architecture, conventions and the dataset build scripts in
+detail.
+
+### Repository layout
+
+| Path                 | Contents                                                        |
+| -------------------- | --------------------------------------------------------------- |
+| `src/`               | The app: map, time slider, place panel and one folder per layer |
+| `public/data/`       | Self-hosted datasets, rebuilt by `scripts/build-*.ts`           |
+| `scripts/`           | Launcher and dataset build scripts                              |
+| `site/`              | The landing page, published with the app                        |
+| `.github/workflows/` | CI checks and the GitHub Pages deployment                       |
+
+### Website
+
+Every push to `main` runs the checks in `.github/workflows/ci.yml` and publishes the site with
+`.github/workflows/pages.yml`: the landing page (`site/`) at the root and the app at `/app/`.
+
+## Data and credits
+
+PhiloTerra is built on the work of these projects; each panel in the app also names its source.
+
+- **Map:** [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org),
+  © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- **Places:** [Photon](https://photon.komoot.io) by komoot
+- **Articles and photos:** [Wikipedia](https://www.wikipedia.org),
+  [Wikimedia Commons](https://commons.wikimedia.org)
+- **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
+  [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org)
+- **Historical borders:**
+  [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0)
+- **Weather:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
+- **Climate normals:** [TerraClimate](https://www.climatologylab.org/terraclimate.html),
+  University of Idaho
+- **Stars:** [HYG](https://github.com/astronexus/HYG-Database) (CC BY-SA 4.0),
+  [d3-celestial](https://github.com/ofrohn/d3-celestial),
+  [Astronomy Engine](https://github.com/cosinekitty/astronomy)
+- **Night lights:** [NASA Black Marble via GIBS](https://earthdata.nasa.gov/gibs)
+- **Space and aurora:** [CelesTrak](https://celestrak.org), [NOAA SWPC](https://www.swpc.noaa.gov)
+- **Earthquakes and volcanoes:** [USGS](https://earthquake.usgs.gov),
+  [Smithsonian Global Volcanism Program](https://volcano.si.edu)
+- **Oceans and terrain:** [GEBCO](https://www.gebco.net),
+  [NOAA ETOPO](https://www.ncei.noaa.gov/products/etopo-global-relief-model), Copernicus DEM
+- **Wildlife:** [iNaturalist](https://www.inaturalist.org)
+
+## Roadmap
+
+See [about.md](about.md) for the original idea. Coming later:
+
+- **Deep time:** the continents through hundreds of millions of years (built, held back for a
+  future update)
+- **Guided tours** through places and moments
+- Native iOS and Android apps
+
+PhiloTerra is a personal, non-commercial project.
