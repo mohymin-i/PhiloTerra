@@ -6,7 +6,8 @@
   --muted: #98a2b3;
   --accent: #f5b642;
   --accent-soft: rgba(245, 182, 66, 0.18);
-  --radius: 10px;
+  /* The design is square-cornered throughout: no border-radius anywhere. */
+  --control-h: 40px;
   --gutter: 12px;
   /* Notches and home indicators on phones (and future iOS/Android builds). */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -44,7 +45,7 @@ input {
 button {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 4px 10px;
   cursor: pointer;
 }
@@ -55,17 +56,109 @@ button[aria-pressed='true'] {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 input:not([type]),
 input[type='search'] {
   width: 100%;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 6px 10px;
 }
 input[aria-invalid='true'] {
   border-color: #e5484d;
+}
+/* Square checkboxes with a squared-off tick. */
+input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid var(--bg);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+/*
+ * Sliders: a flat track that fills with gold up to a square thumb. The fill
+ * follows --p (0–1), which the component sets from its value.
+ */
+input[type='range'] {
+  --thumb-w: 10px;
+  --thumb-h: 20px;
+  appearance: none;
+  height: var(--thumb-h);
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--accent) calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--p, 0)),
+    rgba(255, 255, 255, 0.18) 0
+  );
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  background: var(--accent);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  margin-top: calc((4px - var(--thumb-h)) / 2);
+  border: 2px solid var(--bg);
+  border-radius: 0;
+  background: var(--accent);
+}
+input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  border: 2px solid var(--bg);
+  border-radius: 0;
+  background: var(--accent);
+}
+/* Thin, square scrollbars. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
 }
 
 h1,
@@ -95,7 +188,6 @@ h3 {
 .panel {
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: var(--radius);
   backdrop-filter: blur(8px);
   padding: 8px;
 }
@@ -127,27 +219,50 @@ h3 {
   pointer-events: auto;
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h);
   font-size: 1.05rem;
   letter-spacing: 0.04em;
-  padding: 9px 4px;
+  padding: 0 4px;
   text-shadow: 0 1px 4px #000;
+}
+.brand img {
+  width: 24px;
+  height: 24px;
+}
+.top-bar > .panel {
+  padding: 0;
 }
 .search {
   width: min(340px, 100%);
   flex: 1 1 auto;
   max-width: 340px;
 }
+.search input[type='search'] {
+  height: calc(var(--control-h) - 2px);
+  border: 0;
+  background: transparent;
+  padding: 0 12px;
+}
+.search > .muted {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--panel-border);
+}
 .search-results {
   list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--panel-border);
 }
 .search-results button {
   width: 100%;
   text-align: left;
   border: none;
   background: none;
-  padding: 6px 8px;
+  padding: 8px 12px;
 }
 .search-results button:hover {
   background: rgba(255, 255, 255, 0.08);
@@ -163,10 +278,9 @@ h3 {
 .layer-list {
   background: var(--bg);
   border: 1px solid var(--panel-border);
-  border-radius: var(--radius);
   padding: 10px;
   position: absolute;
-  right: 0;
+  right: -1px;
   top: calc(100% + 6px);
   width: 240px;
   max-height: 60vh;
@@ -229,8 +343,16 @@ h3 {
   padding: 3px 0;
   cursor: pointer;
 }
+.layer-list {
+  width: 290px;
+}
 .layer-list label.unavailable {
   opacity: 0.55;
+}
+/* "(not at this time)" sits on the right, on one line. */
+.layer-list label > .muted {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* Bottom stack: place panel (on phones) and time slider, which never overlap. */
@@ -262,8 +384,17 @@ h3 {
 .place-panel header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 8px;
   margin-bottom: 12px;
+}
+.place-panel header button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
 }
 .place-panel section {
   border-top: 1px solid var(--panel-border);
@@ -282,7 +413,6 @@ h3 {
 }
 .mode-toggle {
   display: flex;
-  gap: 4px;
 }
 .time-label {
   font-weight: 600;
@@ -296,12 +426,18 @@ h3 {
 }
 .time-range {
   width: 100%;
-  accent-color: var(--accent);
   margin: 8px 0 2px;
 }
 .time-ticks {
   display: flex;
   justify-content: space-between;
+}
+/* Why a typed date was turned away. */
+.time-note {
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border-left: 3px solid #e5484d;
+  background: rgba(229, 72, 77, 0.12);
 }
 /* A date typed in beyond the slider's range (deep time before 500 Ma). */
 .time-warning {
@@ -309,7 +445,6 @@ h3 {
   padding: 4px 8px;
   border-left: 3px solid var(--accent);
   background: var(--accent-soft);
-  border-radius: 4px;
 }
 
 @media (max-width: 700px) {
@@ -362,8 +497,13 @@ h3 {
     padding: 11px 0;
     margin: -11px 0;
   }
-  .time-range {
-    height: 28px;
+  input[type='range'] {
+    --thumb-w: 14px;
+    --thumb-h: 28px;
+  }
+  .place-panel header button {
+    width: 40px;
+    height: 40px;
   }
   /* iOS Safari zooms the page into any input under 16px when it gets focus. */
   input:not([type]),
@@ -402,13 +542,21 @@ a:hover {
   width: 48px;
   height: 48px;
   object-fit: cover;
-  border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
 }
-.toggle {
+/* Segmented controls: adjoining buttons sharing their borders. */
+.toggle,
+.mode-toggle {
   display: flex;
-  gap: 4px;
   flex-wrap: wrap;
+}
+.toggle button + button,
+.mode-toggle button + button {
+  margin-left: -1px;
+}
+.toggle button[aria-pressed='true'],
+.mode-toggle button[aria-pressed='true'] {
+  position: relative;
 }
 .toggle button {
   font-size: 0.82rem;
@@ -426,7 +574,6 @@ a:hover {
   width: 100%;
   height: 96px;
   object-fit: cover;
-  border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
 }
 .photo-credit {
@@ -438,13 +585,72 @@ a:hover {
   white-space: nowrap;
 }
 
-/* Map popups in the app's dark style */
+/* Map popups and controls in the app's dark, square style. */
 .maplibregl-popup-content {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: 0;
+  box-shadow: none;
   padding: 8px 28px 8px 10px;
+}
+.map-root .maplibregl-popup-close-button {
+  border-radius: 0;
+}
+.map-root .maplibregl-ctrl-group {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+}
+.map-root .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--panel-border);
+}
+.map-root .maplibregl-ctrl-group button:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.map-root .maplibregl-ctrl-group button:focus,
+.map-root .maplibregl-ctrl-group button:focus:first-child,
+.map-root .maplibregl-ctrl-group button:focus:last-child {
+  border-radius: 0;
+}
+.map-root .maplibregl-ctrl-group button:focus:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* MapLibre's icons are dark; flip their lightness, keeping hue (the globe's blue). */
+.map-root .maplibregl-ctrl-icon,
+.map-root .maplibregl-ctrl-attrib-button {
+  filter: invert(1) hue-rotate(180deg);
+}
+.map-root .maplibregl-ctrl-attrib.maplibregl-compact,
+.map-root .maplibregl-ctrl-attrib-button {
+  border-radius: 0;
+}
+.map-root .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--panel);
+  color: var(--muted);
+}
+.map-root .maplibregl-ctrl-attrib a {
+  color: var(--muted);
+}
+.map-root .maplibregl-ctrl-attrib a:hover {
+  color: var(--text);
+}
+/* The selected place: a gold diamond centred on the point (see src/map/placeMarker.ts). */
+.place-marker {
+  width: calc(22px * var(--scale, 1));
+  height: calc(22px * var(--scale, 1));
+  pointer-events: none;
+}
+.place-marker::before {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  transform: rotate(45deg);
 }
 .maplibregl-popup-tip {
   display: none;
@@ -516,7 +722,6 @@ a:hover {
   display: inline-block;
   width: 12px;
   height: 2px;
-  border-radius: 1px;
   vertical-align: middle;
   margin-right: 5px;
 }
@@ -525,7 +730,6 @@ a:hover {
   pointer-events: none;
   background: var(--bg);
   border: 1px solid var(--panel-border);
-  border-radius: 6px;
   padding: 4px 8px;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -684,7 +888,6 @@ button.primary {
 }
 .photo-placeholder {
   height: 96px;
-  border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
 }
 .link-button {
@@ -697,4 +900,17 @@ button.primary {
 .explore-menu > button,
 .layer-menu > button {
   white-space: nowrap;
+  height: calc(var(--control-h) - 2px);
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+}
+.explore-menu > button:hover,
+.layer-menu > button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+/* An open menu's button keeps a gold underline. */
+.explore-menu > button[aria-expanded='true'],
+.layer-menu > button[aria-expanded='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }

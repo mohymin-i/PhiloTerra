@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { AstroTime, Body } from 'astronomy-engine'
 import { useAppStore } from '../../state/store'
 import type { LatLon } from '../../lib/geo'
@@ -259,7 +259,9 @@ export function SkyView({ onClose }: { onClose: () => void }) {
             className="time-range"
             min={0}
             max={1439}
-            value={Math.round(solarDayFraction(t, place.lon) * 1440) % 1440}
+            value={minuteOfDay(t, place.lon)}
+            // How far the gold fill reaches along the track (index.css).
+            style={{ '--p': minuteOfDay(t, place.lon) / 1439 } as CSSProperties}
             onChange={(e) => goToUt(localMidnight(t, place.lon).ut + Number(e.target.value) / 1440)}
             aria-label="Local solar time"
             aria-valuetext={formatSolarTime(t, place.lon, clock)}
@@ -561,4 +563,9 @@ function drawMoon(
   ctx.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0)
   ctx.fill()
   ctx.restore()
+}
+
+/** Minutes after local solar midnight (0–1439), for the time-of-day slider. */
+function minuteOfDay(t: AstroTime, lon: number): number {
+  return Math.round(solarDayFraction(t, lon) * 1440) % 1440
 }

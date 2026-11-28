@@ -14,7 +14,10 @@ export default function App() {
     <div className="app">
       <GlobeMap />
       <div className="top-bar">
-        <h1 className="brand">PhiloTerra</h1>
+        <h1 className="brand">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
+          PhiloTerra
+        </h1>
         <SearchBox />
         <ExploreMenu />
         <LayerMenu />

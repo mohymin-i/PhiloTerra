@@ -1,0 +1,13 @@
+import { Marker } from 'maplibre-gl'
+
+/**
+ * The selected place's marker: a gold diamond centred on the point, in
+ * keeping with the app's square-cornered design (styled by .place-marker
+ * in index.css). `scale` shrinks it, e.g. for an ancient position.
+ */
+export function placeMarker(scale = 1): Marker {
+  const element = document.createElement('div')
+  element.className = 'place-marker'
+  element.style.setProperty('--scale', String(scale))
+  return new Marker({ element, anchor: 'center' })
+}

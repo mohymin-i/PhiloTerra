@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { GlobeControl, Map as MlMap, Marker, NavigationControl } from 'maplibre-gl'
+import { GlobeControl, Map as MlMap, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useAppStore } from '../state/store'
@@ -7,6 +7,7 @@ import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
+import { placeMarker } from './placeMarker'
 import { layerSupports } from '../layers/types'
 
 /** Free OpenStreetMap vector tiles, no API key required. */
@@ -107,7 +108,7 @@ function MapChildren({ map }: { map: MlMap }) {
 
   useEffect(() => {
     if (!place || hideMarker) return
-    const marker = new Marker({ color: '#f5b642' }).setLngLat([place.lon, place.lat]).addTo(map)
+    const marker = placeMarker().setLngLat([place.lon, place.lat]).addTo(map)
     return () => {
       marker.remove()
     }
@@ -127,9 +128,12 @@ function MapChildren({ map }: { map: MlMap }) {
         return (
           <ErrorBoundary
             key={id}
-            fallback={() => (
+            fallback={(reset) => (
               <div className="map-status panel" role="alert">
-                {layer.name} couldn't be shown.
+                {layer.name} couldn't be shown.{' '}
+                <button className="link-button" onClick={reset}>
+                  Try again
+                </button>
               </div>
             )}
           >

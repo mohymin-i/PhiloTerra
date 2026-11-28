@@ -163,11 +163,12 @@ export function LineChart({
             />
             {series.map((s) =>
               s.values[hover] == null ? null : (
-                <circle
+                <rect
                   key={s.name}
-                  cx={sx(x[hover])}
-                  cy={sy(s.values[hover]!)}
-                  r={4}
+                  x={sx(x[hover]) - 4}
+                  y={sy(s.values[hover]!) - 4}
+                  width={8}
+                  height={8}
                   fill={s.color}
                   className="hover-dot"
                 />
