@@ -40,7 +40,7 @@ export function SearchBox() {
     <div className="search panel">
       <input
         type="search"
-        placeholder="Search for a place…"
+        placeholder="Search places…"
         aria-label="Search for a place"
         value={query}
         onChange={(e) => setQuery(e.target.value)}

@@ -37,6 +37,14 @@ export function PlacePanel() {
           <p className="muted small">
             {formatLatitude(place.lat, 3)}, {formatLongitude(place.lon, 3)}
           </p>
+          {geocoded.error !== undefined && (
+            <p className="muted small" role="alert">
+              Couldn't look up this place's name.{' '}
+              <button className="link-button" onClick={geocoded.retry}>
+                Try again
+              </button>
+            </p>
+          )}
         </div>
         <button aria-label="Close" onClick={() => setPlace(null)}>
           ×

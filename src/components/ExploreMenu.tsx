@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDismiss } from '../lib/useDismiss'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
@@ -31,6 +32,7 @@ async function share(title: string, url: string): Promise<string> {
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
+  const menu = useDismiss<HTMLDivElement>(open, setOpen)
   const [busy, setBusy] = useState(false)
   const [surpriseFailed, setSurpriseFailed] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
@@ -78,7 +80,7 @@ export function ExploreMenu() {
 
   return (
     <>
-      <div className="explore-menu panel">
+      <div className="explore-menu panel" ref={menu}>
         <button aria-expanded={open} onClick={() => setOpen(!open)}>
           Explore
         </button>
