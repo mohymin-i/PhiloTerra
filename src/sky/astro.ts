@@ -179,12 +179,6 @@ export interface VisiblePlanet {
   magnitude: number
 }
 
-/** 16-point compass direction for an azimuth in degrees. */
-export function compass(az: number): string {
-  const dirs = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ')
-  return dirs[Math.round(mod(az, 360) / 22.5) % 16]
-}
-
 /** Planets above 5° at a given moment, brightest first. */
 export function visiblePlanets(place: LatLon, t: AstroTime): VisiblePlanet[] {
   return PLANETS.map((body) => {

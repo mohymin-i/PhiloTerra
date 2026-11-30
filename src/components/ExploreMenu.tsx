@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
@@ -13,22 +14,6 @@ import {
   shareUrl,
   type Bookmark,
 } from '../explore/bookmarks'
-
-/** Share via the system sheet on phones, else copy the link. Returns a note for the user. */
-async function share(title: string, url: string): Promise<string> {
-  try {
-    if (navigator.share) {
-      await navigator.share({ title, url })
-      return ''
-    }
-    await navigator.clipboard.writeText(url)
-    return 'Link copied'
-  } catch (err) {
-    // Closing the share sheet is not a failure.
-    if (err instanceof DOMException && err.name === 'AbortError') return ''
-    return `Couldn't share automatically; copy this link: ${url}`
-  }
-}
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)

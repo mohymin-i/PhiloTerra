@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bboxAround,
   bboxFromBounds,
+  compass,
   coordKey,
   distanceKm,
   formatLatitude,
@@ -68,5 +69,12 @@ describe('geo', () => {
     expect(tileKeysForBBox({ south: 44, north: 46, west: 9, east: 11 }, 5).sort()).toEqual(
       ['8_1', '8_2', '9_1', '9_2'].sort(),
     )
+  })
+
+  it('names compass directions', () => {
+    expect(compass(0)).toBe('N')
+    expect(compass(93)).toBe('E')
+    expect(compass(225)).toBe('SW')
+    expect(compass(359)).toBe('N')
   })
 })

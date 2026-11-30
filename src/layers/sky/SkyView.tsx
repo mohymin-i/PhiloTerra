@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { AstroTime, Body } from 'astronomy-engine'
 import { useAppStore } from '../../state/store'
-import type { LatLon } from '../../lib/geo'
+import { compass, type LatLon } from '../../lib/geo'
 import { clamp, mod } from '../../lib/math'
 import { useQuery } from '../../lib/useQuery'
 import {
   PLANETS,
   astroTimeForYear,
   bodyHorizontal,
-  compass,
   formatSolarDate,
   formatSolarTime,
   localMidnight,

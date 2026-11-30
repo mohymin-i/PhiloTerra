@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { AstroTime } from 'astronomy-engine'
 import {
   astroTimeForYear,
-  compass,
   formatSolarTime,
   localMidnight,
   moonInfo,
@@ -74,12 +73,5 @@ describe('sky calculations', () => {
     const p = subsolarPoint(new AstroTime(new Date('2024-06-20T12:00:00Z')))
     expect(p.lat).toBeCloseTo(23.44, 0)
     expect(Math.abs(p.lon)).toBeLessThan(3)
-  })
-
-  it('names compass directions', () => {
-    expect(compass(0)).toBe('N')
-    expect(compass(93)).toBe('E')
-    expect(compass(225)).toBe('SW')
-    expect(compass(359)).toBe('N')
   })
 })
