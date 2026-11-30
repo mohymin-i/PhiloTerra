@@ -3,6 +3,7 @@ import { GlobeMap } from './map/GlobeMap'
 import { SearchBox } from './components/SearchBox'
 import { ExploreMenu } from './components/ExploreMenu'
 import { LayerMenu } from './components/LayerMenu'
+import { SettingsMenu } from './components/SettingsMenu'
 import { PlacePanel } from './components/PlacePanel'
 import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
@@ -25,6 +26,7 @@ export default function App() {
         <SearchBox />
         <ExploreMenu />
         <LayerMenu />
+        <SettingsMenu />
       </div>
       <div className="bottom-stack">
         <PlacePanel />

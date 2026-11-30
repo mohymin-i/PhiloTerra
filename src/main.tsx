@@ -4,6 +4,10 @@ import './index.css'
 import App from './App.tsx'
 import { CrashScreen } from './components/CrashScreen'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { startThemeSync } from './theme/applyTheme'
+
+// Before the first render, so the page never flashes the other theme.
+startThemeSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

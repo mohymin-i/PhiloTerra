@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { LatLon } from '../lib/geo'
 import { readJson, writeJson } from '../lib/storage'
+import { parseUnits, type Units } from '../lib/units'
+import type { ThemeChoice } from '../theme/themes'
 import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
 import { readUrlState } from './url'
 
@@ -24,6 +26,10 @@ export interface AppState {
   flyRequest: (MapView & { id: number }) | null
   /** How times of day are shown. A per-device preference, not part of shared links. */
   clock: ClockFormat
+  /** The colour theme's id, or 'system' to follow the device (per device, see src/theme). */
+  theme: ThemeChoice
+  /** Units of measurement for each quantity (per device, see src/lib/units.ts). */
+  units: Units
 
   setView(view: MapView): void
   setPlace(place: Place | null): void
@@ -32,6 +38,8 @@ export interface AppState {
   toggleLayer(id: string): void
   flyTo(view: MapView): void
   setClock(clock: ClockFormat): void
+  setTheme(theme: ThemeChoice): void
+  setUnits(units: Units): void
   /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
   goTo(target: Target): void
 }
@@ -64,6 +72,8 @@ export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)
 
 const CLOCK_KEY = 'philoterra.clock.v1'
+const THEME_KEY = 'philoterra.theme.v1'
+const UNITS_KEY = 'philoterra.units.v1'
 
 /** A new fly request (the id changes each time, so flying to the same view again still flies). */
 const flight = (s: AppState, view: MapView) => ({ ...view, id: (s.flyRequest?.id ?? 0) + 1 })
@@ -76,6 +86,11 @@ export const useAppStore = create<AppState>()((set) => ({
   activeLayers: initial.activeLayers ?? DEFAULT_LAYERS,
   flyRequest: null,
   clock: readJson<unknown>(CLOCK_KEY, '24h') === '12h' ? '12h' : '24h',
+  theme: (() => {
+    const saved = readJson<unknown>(THEME_KEY, 'dark')
+    return typeof saved === 'string' ? saved : 'dark'
+  })(),
+  units: parseUnits(readJson<unknown>(UNITS_KEY, null)),
 
   setView: (view) => set({ view }),
   setPlace: (place) => set({ place }),
@@ -91,6 +106,14 @@ export const useAppStore = create<AppState>()((set) => ({
   setClock: (clock) => {
     writeJson(CLOCK_KEY, clock)
     set({ clock })
+  },
+  setTheme: (theme) => {
+    writeJson(THEME_KEY, theme)
+    set({ theme })
+  },
+  setUnits: (units) => {
+    writeJson(UNITS_KEY, units)
+    set({ units })
   },
   goTo: (t) =>
     set((s) => ({
