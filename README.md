@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Any place on Earth. Any moment in history.</strong><br />
   A free globe for exploring time: history, weather and climate, and the night sky for any place,
-  from 10,000 BCE to the year 3000.
+  from 4000 BCE to today.
 </p>
 
 <p align="center">
@@ -21,21 +21,27 @@
 ## What you can do
 
 Pick a place on the globe and a moment on the time slider. The panel for that place, and the map
-layers, follow the moment you choose.
+layers, follow the moment you choose. The slider runs from 4000 BCE to today and steps as finely as
+the records go: by the day from 1700, the month from 1400, the year from 1 CE and the decade before
+that. Type a date to go further back, to 10,000 BCE.
 
-- **History:** borders of countries and empires for the year, the notable people born or died
-  nearby, and the events and foundings around that time.
+- **History:** borders of countries and empires for the year (one country per place, with
+  overlapping claims resolved), the notable people born or died nearby, and the events and
+  foundings around that time.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
-- **Weather and climate:** the forecast, the recorded weather on any day since 1940, climate
-  projections, typical monthly climate and the sea state.
+- **Weather and climate:** the forecast, the recorded weather on any day since 1940 (rain and
+  snowfall shown apart), climate projections, typical monthly climate and the sea state.
 - **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and past and future sea
   level, Earth at night and the day–night line.
 - **The place today:** Wikipedia articles and photos nearby, and the country's languages, capital,
   currency and living standards.
 - **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
+- **Settings:** a light or dark theme (or the device's), metric, SI or imperial units (or each
+  quantity on its own, under Advanced), and a 12- or 24-hour clock.
 
-It is free, needs no account or API keys, and works with touch on phones and tablets.
+It is free, needs no account or API keys, and works with touch on phones and tablets. It loads only
+what's on screen, keeps what it has fetched on the device, and retries what a bad connection drops.
 
 ## Run it on your computer
 
@@ -60,8 +66,9 @@ Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm sta
 
 A static, browser-only React + TypeScript app with [MapLibre GL](https://maplibre.org) in globe
 projection. There is no server: the browser calls free, open APIs directly, astronomy is computed
-on the device, and slower or larger datasets (people and events, climate normals, stars, volcanoes,
-elevation) are prepared once by the scripts in `scripts/` and shipped in `public/data/`.
+on the device, and slower or larger datasets (historical borders, people and events, climate normals,
+stars, volcanoes, elevation) are prepared once by the scripts in `scripts/` and shipped in
+`public/data/`.
 
 | Command             | What it does                              |
 | ------------------- | ----------------------------------------- |
@@ -102,7 +109,8 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
 - **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
   [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org)
 - **Historical borders:**
-  [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0)
+  [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0), cleaned of
+  overlaps and slivers by `scripts/build-borders-data.ts`
 - **Weather:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - **Climate normals:** [TerraClimate](https://www.climatologylab.org/terraclimate.html),
   University of Idaho

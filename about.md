@@ -1,8 +1,46 @@
-The end goal of this project is to create a mapping application that allows users to look at different parts of the globe.
+# About PhiloTerra
 
-At different parts of the globe, users will be able to view
+PhiloTerra is a globe for exploring time. Pick any place on Earth and any moment, and see what was
+there: who lived nearby, what happened, which country or empire held the land, what the weather and
+climate were like, and what the night sky looked like overhead.
 
-- Wikipedia articles relating to that portion of the globe, for instance, the wikipedia article for the particular city they are in, or the wikipedia article for a historical figure that spent a lot of time in that area.
-- Weather and climate data for that part of the globe, including historical data
-- Gaze at the night sky through a virtual planetarium, which simulates what the night sky would look like at different times in both the past, present, and future
-- other stuff
+## The idea
+
+A map you can read through time. At any spot on the globe you should be able to:
+
+- read the Wikipedia articles about it: the city you're in, its landmarks, its geology, flora and
+  fauna, and the people who lived and died there;
+- see its weather and climate, past, present and projected;
+- look up at its night sky in a planetarium, as it was, is or will be on any night.
+
+## What it does today
+
+- **History:** borders for the year (one country per place), notable people born or died nearby,
+  and the events and foundings around the moment. The time slider runs from 4000 BCE to today,
+  stepping by the day from 1700, the month from 1400, the year from 1 CE and the decade before that;
+  earlier dates, back to 10,000 BCE, can be typed.
+- **The place:** nearby Wikipedia articles and Commons photos, links to its geology, flora and fauna,
+  and today's country: languages, capital, currency, population and living standards.
+- **Weather and climate:** the week's forecast, the recorded weather on any day since 1940, with
+  rain and snowfall apart, projections to 2050, 1991–2020 normals and the sea state.
+- **The sky:** sunrise, sunset and twilight, the Moon, planets and eclipses, a planetarium, how dark
+  the sky is, space station passes and the aurora forecast.
+- **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and sea level through
+  time, Earth at night and the day–night line.
+- **Getting around:** search, curated moments, Surprise me, saved views and a shareable link for
+  every view.
+- **Settings:** light, dark or the device's theme (built to take imported themes, like VS Code's,
+  later); metric, SI or imperial units, or each quantity on its own; a 12- or 24-hour clock.
+
+## Principles
+
+- Free for everyone: no account, no keys, only free and open data, credited in the app.
+- Runs on any modern browser, on computers and phones, and later as native iOS and Android apps.
+- Honest about gaps: if something can't be known or loaded, the app says so instead of guessing.
+
+## Roadmap
+
+1. **Deep time:** the continents through hundreds of millions of years (built, held back for now).
+2. **Custom themes:** import a theme file, in the shape of a VS Code colour theme.
+3. **Guided tours** through places and moments, once everything else is in place.
+4. **Native apps** for iOS and Android.
