@@ -11,6 +11,9 @@ import {
   maToYear,
   nowYear,
   parseYearInput,
+  snapToStep,
+  stepTime,
+  timeStep,
   withinDaysOfNow,
   yearToDate,
   yearToMa,
@@ -43,7 +46,8 @@ describe('formatting and parsing', () => {
     expect(formatYear(0)).toBe('1 BCE')
     expect(formatYear(1)).toBe('1')
     expect(formatYear(800.5)).toBe('800')
-    expect(formatYear(1492)).toBe('1492-01-01')
+    expect(formatYear(1492)).toBe('January 1492')
+    expect(formatYear(gregorianYear(1969, 7, 16))).toBe('1969-07-16')
     expect(formatYear(maToYear(66))).toBe('66 Ma')
     expect(formatYear(maToYear(2.5))).toBe('2.50 Ma')
     expect(formatYear(1950 - 50_000)).toBe('50 ka')
@@ -114,14 +118,53 @@ describe('slider scales', () => {
     }
   })
 
-  it('historical scale spans 10,000 BCE to 3000 CE', () => {
-    expect(historicalScale.toYear(0)).toBe(-10_000)
-    expect(historicalScale.toYear(1)).toBe(3000)
+  it('historical scale spans 4000 BCE to the present, not beyond', () => {
+    expect(formatYear(historicalScale.toYear(0))).toBe('4000 BCE')
+    expect(historicalScale.toYear(1)).toBe(nowYear())
+    // Typed dates beyond either end sit at the slider's ends.
+    expect(historicalScale.toPosition(3000)).toBe(1)
+    expect(historicalScale.toPosition(-7999)).toBe(0)
   })
 
   it('geologic scale spans 500 Ma to 10 ka', () => {
     expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(500)
     expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
     expect(yearToMa(geologicScale.toYear(1))).toBeCloseTo(0.01)
+  })
+})
+
+describe('time steps', () => {
+  it('get coarser further back: days, months, years, decades', () => {
+    expect(timeStep(1969.5)).toBe('day')
+    expect(timeStep(1700)).toBe('day')
+    expect(timeStep(1699.9)).toBe('month')
+    expect(timeStep(1400)).toBe('month')
+    expect(timeStep(1399.9)).toBe('year')
+    expect(timeStep(1)).toBe('year')
+    expect(timeStep(0.5)).toBe('decade') // 1 BCE
+    expect(timeStep(-3999)).toBe('decade')
+  })
+
+  it('snap to the start of a month or year, or a round decade BCE; days keep their time', () => {
+    const t = gregorianYear(1969, 7, 16, 13, 32)
+    expect(snapToStep(t)).toBe(t)
+    expect(isoDate(yearToDate(snapToStep(gregorianYear(1492, 10, 12)))!)).toBe('1492-10-01')
+    expect(snapToStep(800.7)).toBe(800)
+    expect(formatYear(snapToStep(-43))).toBe('40 BCE')
+    expect(formatYear(snapToStep(-46))).toBe('50 BCE')
+    expect(formatYear(snapToStep(0))).toBe('10 BCE') // 1 BCE is in the first decade
+  })
+
+  it('step one unit at a time, across the changes of resolution', () => {
+    const label = (y: number, d: 1 | -1) => formatYear(stepTime(y, d))
+    expect(label(gregorianYear(1969, 7, 16), 1)).toBe('1969-07-17')
+    expect(label(gregorianYear(1700, 1, 1, 0), -1)).toBe('December 1699')
+    expect(label(gregorianYear(1492, 12, 1, 0), 1)).toBe('January 1493')
+    expect(label(gregorianYear(1400, 1, 1, 0), -1)).toBe('1399')
+    expect(label(1399, 1)).toBe('January 1400')
+    expect(label(1, -1)).toBe('10 BCE')
+    expect(label(-9, 1)).toBe('1')
+    expect(label(-39, -1)).toBe('50 BCE')
+    expect(label(-3999, 1)).toBe('3990 BCE')
   })
 })

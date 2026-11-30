@@ -146,10 +146,81 @@ export function formatCalendarYear(year: number): string {
   return y <= 0 ? `${1 - y} BCE` : `${y}`
 }
 
+/** How finely history is shown and stepped through at a given time (see `timeStep`). */
+export type TimeStep = 'day' | 'month' | 'year' | 'decade'
+
+/**
+ * The resolution of history at a year: days from 1700, months from 1400,
+ * years from 1 CE, and decades for 1 BCE and earlier. Finer would be false
+ * precision for most records, and too fine to drag through on the slider.
+ */
+export function timeStep(year: number): TimeStep {
+  if (year >= 1700) return 'day'
+  if (year >= 1400) return 'month'
+  if (year >= 1) return 'year'
+  return 'decade'
+}
+
+/** A year before 1 CE as a round number of years BCE: 10, 20, 30… BCE. */
+const bceDecade = (year: number) => Math.max(10, Math.round((1 - Math.floor(year)) / 10) * 10)
+
+/** The start of the given month (1–12, rolling over), 00:00 UTC. */
+const monthStart = (year: number, month: number) => gregorianYear(year, month, 1, 0)
+
+/**
+ * A year rounded to its era's resolution (`timeStep`): the start of its
+ * month or year, or the nearest round decade BCE. Days are left as they are,
+ * keeping the time of day (the sky and day/night layers show it).
+ */
+export function snapToStep(year: number): number {
+  switch (timeStep(year)) {
+    case 'day':
+      return year
+    case 'month': {
+      const d = yearToDate(year)!
+      return monthStart(d.getUTCFullYear(), d.getUTCMonth() + 1)
+    }
+    case 'year':
+      return Math.floor(year)
+    case 'decade':
+      return 1 - bceDecade(year)
+  }
+}
+
+/** One step forwards (1) or back (-1) from a year, at its era's resolution. */
+export function stepTime(year: number, direction: 1 | -1): number {
+  const from = snapToStep(year)
+  let next: number
+  switch (timeStep(from)) {
+    case 'day':
+      next = dateToYear(new Date(yearToDate(from)!.getTime() + direction * 86_400_000))
+      break
+    case 'month': {
+      const d = yearToDate(from)!
+      next = monthStart(d.getUTCFullYear(), d.getUTCMonth() + 1 + direction)
+      break
+    }
+    case 'year':
+      next = from + direction
+      break
+    case 'decade': {
+      const bce = bceDecade(from) - 10 * direction
+      next = bce < 10 ? 1 : 1 - bce
+      break
+    }
+  }
+  return snapToStep(next)
+}
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+] // prettier-ignore
+
 /**
  * Human-readable label for any year. Deep time is shown in Ma (millions of
- * years ago) or ka (thousands of years ago), history in calendar years, and
- * dates near the present in full.
+ * years ago) or ka (thousands of years ago); history at its era's resolution
+ * (`timeStep`): "1969-07-16", "March 1492", "800", "44 BCE".
  */
 export function formatYear(year: number): string {
   const bp = BP_REFERENCE_YEAR - year
@@ -158,10 +229,10 @@ export function formatYear(year: number): string {
     return `${ma < 10 ? ma.toFixed(2) : ma.toFixed(0)} Ma`
   }
   if (bp >= 20_000) return `${(bp / 1000).toFixed(0)} ka`
-  if (year >= 1000 && year < 10_000) {
-    const d = yearToDate(year)
-    if (d) return isoDate(d)
-  }
+  const step = timeStep(year)
+  const d = year < 10_000 ? yearToDate(year) : null
+  if (d && step === 'day') return isoDate(d)
+  if (d && step === 'month') return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`
   return formatCalendarYear(year)
 }
 
@@ -194,28 +265,43 @@ export interface TimeScale {
   toPosition(year: number): number
 }
 
-/** Piecewise-linear scale through (position, year) points: more slider space for recent centuries. */
-function piecewiseScale(points: Stops): TimeScale {
-  const inverse = points.map(([p, y]) => [y, p] as const)
+/**
+ * Piecewise-linear scale through (position, year) points, read when used so
+ * an end at "now" keeps up with the clock: more slider space for recent centuries.
+ */
+function piecewiseScale(points: () => Stops): TimeScale {
   return {
-    toYear: (position) => interpolate(points, position),
-    toPosition: (year) => interpolate(inverse, year),
+    toYear: (position) => interpolate(points(), position),
+    toPosition: (year) =>
+      interpolate(
+        points().map(([p, y]) => [y, p] as const),
+        year,
+      ),
   }
 }
 
-/** The start of the History slider (10,000 BCE); earlier dates are deep time. */
+/** The earliest moment of history (10,000 BCE); earlier dates are deep time. */
 export const HISTORICAL_MIN_YEAR = -10_000
 
-/** Historical mode: 10,000 BCE through 3000 CE. */
-export const historicalScale: TimeScale = piecewiseScale([
-  [0, HISTORICAL_MIN_YEAR],
-  [0.15, -3000],
-  [0.35, 0],
-  [0.6, 1500],
-  [0.8, 1900],
-  [0.9, 2000],
-  [0.97, 2100],
-  [1, 3000],
+/**
+ * The left end of the History slider: 4000 BCE, about when written records
+ * begin. Earlier history, back to HISTORICAL_MIN_YEAR, can still be typed in.
+ */
+export const SLIDER_MIN_YEAR = -3999
+
+/**
+ * Historical mode: 4000 BCE up to the present, with more of the track for
+ * recent times, where steps are finer (`timeStep`). The slider stops at now;
+ * a future date can still be typed in (or come from a link).
+ */
+export const historicalScale: TimeScale = piecewiseScale(() => [
+  [0, SLIDER_MIN_YEAR],
+  [0.3, 0],
+  [0.55, 1400],
+  [0.72, 1700],
+  [0.88, 1900],
+  [0.96, 2000],
+  [1, nowYear()],
 ])
 
 const GEO_MIN_MA = 0.01

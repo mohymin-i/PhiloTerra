@@ -3,6 +3,7 @@ import { accuracyWarning } from '../data/deepTime'
 import { DEEP_TIME_RELEASED } from '../features'
 import { useAppStore } from '../state/store'
 import {
+  formatCalendarYear,
   formatYear,
   GEO_MAX_MA,
   HISTORICAL_MIN_YEAR,
@@ -10,11 +11,20 @@ import {
   nowYear,
   parseYearInput,
   scaleFor,
+  SLIDER_MIN_YEAR,
+  snapToStep,
+  stepTime,
   yearToMa,
   type TimeMode,
 } from '../time/time'
 
 const STEPS = 10_000
+
+/** History ticks: the slider's ends and where its steps change (see timeStep). */
+const HISTORY_TICKS = [SLIDER_MIN_YEAR, 1, 1400, 1700]
+
+/** Arrow keys step through time at its resolution there (a slider step can be shorter). */
+const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 
 export function TimeSlider() {
   const year = useAppStore((s) => s.year)
@@ -103,23 +113,38 @@ export function TimeSlider() {
         value={position}
         // How far the gold fill reaches along the track (index.css).
         style={{ '--p': position / STEPS } as CSSProperties}
-        onChange={(e) => setYear(scale.toYear(Number(e.target.value) / STEPS))}
+        onChange={(e) => {
+          const y = scale.toYear(Number(e.target.value) / STEPS)
+          // History moves by its era's step: days, months, years or decades.
+          setYear(mode === 'historical' ? snapToStep(y) : y)
+        }}
+        onKeyDown={(e) => {
+          const direction = ARROWS[e.key]
+          if (mode !== 'historical' || !direction) return
+          e.preventDefault()
+          const next = stepTime(year, direction)
+          // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
+          const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
+          setYear(Math.min(Math.max(next, min), max))
+        }}
         aria-label="Time"
         aria-valuetext={formatYear(year)}
       />
       <div className="time-ticks muted small">
         {mode === 'historical' ? (
           <>
-            <span>10,000 BCE</span>
-            <span>1 CE</span>
-            <span>1900</span>
-            <span>3000</span>
+            {HISTORY_TICKS.map((y) => (
+              <span key={y} style={{ left: `${scale.toPosition(y) * 100}%` }}>
+                {y === 1 ? '1 CE' : formatCalendarYear(y)}
+              </span>
+            ))}
+            <span style={{ left: '100%' }}>{formatCalendarYear(nowYear())}</span>
           </>
         ) : (
           <>
-            <span>{GEO_MAX_MA} Ma</span>
-            <span>1 Ma</span>
-            <span>10 ka</span>
+            <span style={{ left: '0%' }}>{GEO_MAX_MA} Ma</span>
+            <span style={{ left: `${scale.toPosition(maToYear(1)) * 100}%` }}>1 Ma</span>
+            <span style={{ left: '100%' }}>10 ka</span>
           </>
         )}
       </div>
