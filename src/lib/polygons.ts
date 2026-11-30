@@ -1,7 +1,6 @@
 /**
  * Polygon helpers for drawing areas on the map: where to put one label, how
- * big a part is, and outlines without the seams where data splits polygons
- * at the antimeridian. Coordinates are GeoJSON [lon, lat] in degrees.
+ * big a part is, and clipping to the view. Coordinates are GeoJSON [lon, lat] in degrees.
  */
 import type { MultiPolygon, Polygon, Position } from 'geojson'
 
@@ -41,32 +40,42 @@ export function partArea(rings: Position[][]): number {
   return (Math.abs(sum) / 2) * Math.cos(((minY + maxY) / 2) * RAD)
 }
 
-function segmentDistSq(px: number, py: number, a: Position, b: Position): number {
-  let [x, y] = a
-  let dx = b[0] - x
-  let dy = b[1] - y
-  if (dx !== 0 || dy !== 0) {
-    const t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy)
-    if (t > 1) [x, y] = b
-    else if (t > 0) [x, y] = [x + dx * t, y + dy * t]
-  }
-  dx = px - x
-  dy = py - y
-  return dx * dx + dy * dy
-}
-
-/** Distance from a point to the polygon's edge: positive inside, negative outside. */
-function signedDistance(x: number, y: number, rings: Position[][]): number {
+/**
+ * Distance from a point to the polygon's edge: positive inside, negative
+ * outside. Rings are flat [x0, y0, x1, y1, …] arrays. This is the label
+ * search's inner loop (run for every cell against every edge), so it
+ * allocates nothing.
+ */
+function signedDistance(x: number, y: number, rings: Float64Array[]): number {
   let inside = false
   let minSq = Infinity
   for (const ring of rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i]
-      const b = ring[j]
-      if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) {
-        inside = !inside
+    const n = ring.length
+    for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+      const ax = ring[i]
+      const ay = ring[i + 1]
+      const bx = ring[j]
+      const by = ring[j + 1]
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+      // Squared distance to the segment a–b.
+      let px = ax
+      let py = ay
+      const dx = bx - ax
+      const dy = by - ay
+      if (dx !== 0 || dy !== 0) {
+        const t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)
+        if (t > 1) {
+          px = bx
+          py = by
+        } else if (t > 0) {
+          px = ax + dx * t
+          py = ay + dy * t
+        }
       }
-      minSq = Math.min(minSq, segmentDistSq(x, y, a, b))
+      const ex = x - px
+      const ey = y - py
+      const d = ex * ex + ey * ey
+      if (d < minSq) minSq = d
     }
   }
   return (inside ? 1 : -1) * Math.sqrt(minSq)
@@ -83,7 +92,7 @@ interface Cell {
   max: number
 }
 
-function cell(x: number, y: number, h: number, rings: Position[][]): Cell {
+function cell(x: number, y: number, h: number, rings: Float64Array[]): Cell {
   const d = signedDistance(x, y, rings)
   return { x, y, h, d, max: d + h * Math.SQRT2 }
 }
@@ -134,7 +143,14 @@ class CellQueue {
 export function labelPoint(rings: Position[][]): Position {
   const [minX, minY, maxX, maxY] = bbox(rings[0])
   const k = Math.max(Math.cos(((minY + maxY) / 2) * RAD), 0.01)
-  const scaled = rings.map((r) => r.map(([x, y]) => [x * k, y]))
+  const scaled = rings.map((r) => {
+    const flat = new Float64Array(r.length * 2)
+    r.forEach(([x, y], i) => {
+      flat[2 * i] = x * k
+      flat[2 * i + 1] = y
+    })
+    return flat
+  })
   const [x0, x1] = [minX * k, maxX * k]
   const size = Math.min(x1 - x0, maxY - minY)
   if (!(size > 0)) return [minX, minY]
@@ -158,29 +174,6 @@ export function labelPoint(rings: Position[][]): Position {
     queue.push(cell(c.x + h, c.y + h, h, scaled))
   }
   return [best.x / k, best.y]
-}
-
-/** An edge along the ±180° meridian: where data splits a polygon, not a real border. */
-const onAntimeridian = (a: Position, b: Position) => Math.abs(a[0]) === 180 && a[0] === b[0]
-
-/** A polygon's rings as lines, broken where they run along the antimeridian. */
-export function outlineLines(g: Polygon | MultiPolygon): Position[][] {
-  const lines: Position[][] = []
-  for (const part of polygonParts(g)) {
-    for (const ring of part) {
-      let line: Position[] = [ring[0]]
-      for (let i = 1; i < ring.length; i++) {
-        if (onAntimeridian(ring[i - 1], ring[i])) {
-          if (line.length > 1) lines.push(line)
-          line = [ring[i]]
-        } else {
-          line.push(ring[i])
-        }
-      }
-      if (line.length > 1) lines.push(line)
-    }
-  }
-  return lines
 }
 
 export const boxesOverlap = (a: Box, b: Box) =>

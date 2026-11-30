@@ -19,7 +19,7 @@ export function BordersPanel({ place, year }: PanelProps) {
   return (
     <QueryStatus query={query} empty="">
       {(borders) => {
-        const p = borderAt(borders, place.lat, place.lon)?.properties
+        const p = borderAt(borders.areas, place.lat, place.lon)?.properties
         const name = p?.NAME
         const ruler = p?.SUBJECTO && p.SUBJECTO !== name ? p.SUBJECTO : null
         const precision = p?.BORDERPRECISION ? PRECISION[p.BORDERPRECISION] : undefined
@@ -42,7 +42,8 @@ export function BordersPanel({ place, year }: PanelProps) {
             </p>
             <p className="muted small">
               Map from the nearest snapshot ({mapYear}){precision && `, ${precision}`}. Source:
-              historical-basemaps (GPL-3.0).
+              historical-basemaps (GPL-3.0), with overlapping claims resolved so each place shows
+              one polity.
             </p>
           </>
         )

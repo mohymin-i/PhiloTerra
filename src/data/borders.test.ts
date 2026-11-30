@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { borderAt, colorIndex, snapshotFor, snapshotYear, type Borders } from './borders'
+import { colorIndex } from './borderSnapshots'
+import { borderAt, decodeBorders, snapshotFor, snapshotYear, type Borders } from './borders'
+import { threeSquares } from './topojson.fixture'
 
 describe('historical borders', () => {
   it('picks the latest snapshot at or before a year', () => {
@@ -46,8 +48,19 @@ describe('historical borders', () => {
     expect(borderAt(borders, 50, 50)).toBeNull()
   })
 
-  it('assigns stable colours', () => {
+  it('assigns stable usual colours', () => {
     expect(colorIndex('Roman Empire')).toBe(colorIndex('Roman Empire'))
     expect(colorIndex('Venice')).toBeLessThan(8)
+  })
+
+  it('decodes a snapshot: the mosaic, and borders between different polities once', () => {
+    const { areas, lines } = decodeBorders(threeSquares)
+    expect(borderAt(areas, 0.5, 0.5)?.properties.NAME).toBe('A')
+    expect(borderAt(areas, 0.5, 2.5)?.properties.NAME).toBeNull() // unclaimed land
+    // A|B and B|unclaimed; the coasts (outer edges) are left to the base map.
+    expect(lines.geometry.coordinates).toEqual([
+      [[1, 0], [1, 1]],
+      [[2, 0], [2, 1]],
+    ]) // prettier-ignore
   })
 })

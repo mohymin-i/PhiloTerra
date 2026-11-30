@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Position } from 'geojson'
-import { boxesAround, clipPart, labelPoint, outlineLines, partArea } from './polygons'
+import { boxesAround, clipPart, labelPoint, partArea } from './polygons'
 
 const square = (x: number, y: number, size: number): Position[] => [
   [x, y],
@@ -31,14 +31,6 @@ describe('polygon helpers', () => {
     expect(y).toBeCloseTo(5, 0)
     const [hx] = labelPoint([square(0, 0, 10), square(3, 3, 4)])
     expect(hx < 3 || hx > 7).toBe(true)
-  })
-
-  it('drops the seams where data splits a polygon at ±180°', () => {
-    const east: Position[] = [[170, 60], [180, 60], [180, 70], [170, 70], [170, 60]] // prettier-ignore
-    const lines = outlineLines({ type: 'Polygon', coordinates: [east] })
-    const segments = lines.flatMap((l) => l.slice(1).map((p, i) => [l[i], p]))
-    expect(segments).toHaveLength(3)
-    expect(segments.some(([a, b]) => a[0] === 180 && b[0] === 180)).toBe(false)
   })
 
   it('clips a part to a box, or gives null if it is outside', () => {

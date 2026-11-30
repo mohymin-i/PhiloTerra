@@ -4,7 +4,7 @@ import { MapLayerStatus } from '../../components/ui'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { areaLayerSlot, hideBaseLayers } from '../../map/baseLayers'
-import { EMPTY, LABEL_FONT, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import { BOLD_LABEL_FONT, EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
 import type { MapLayerProps } from '../types'
 import { boxesAround, type Box } from '../../lib/polygons'
 import { borderLabels, borderMapData, isModernBorder } from './mapData'
@@ -13,7 +13,7 @@ import { useBorders } from './useBorders'
 const AREA_LAYERS = ['borders-fill', 'borders-line']
 
 export function BordersMapLayer({ map, year }: MapLayerProps) {
-  // Snapshots are several MB: load one when the slider rests, not one per snapshot a drag crosses.
+  // Load a snapshot once the slider rests, not one for every snapshot a drag crosses.
   const query = useBorders(useSettledValue(year))
   // Keep the previous snapshot on the map until the next one arrives, instead of a blank globe.
   const data = useLastDefined(query.data)
@@ -37,7 +37,8 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
         id: 'borders-fill',
         type: 'fill',
         // No antialiasing: where data splits a polity at ±180°, the two halves' soft
-        // edges would overlap in a visible seam. Every other edge has an outline on it.
+        // edges would overlap in a visible seam. Every other edge has a border line
+        // or the base map's water over it.
         paint: { 'fill-color': ['get', 'tint'], 'fill-opacity': 0.3, 'fill-antialias': false },
       },
     ],
@@ -52,10 +53,10 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
         id: 'borders-line',
         type: 'line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        // Opaque, so a border both neighbours draw doesn't come out darker than the rest.
+        // Each border once (shared edges are stored once), so it's one clean line.
         paint: {
           'line-color': '#7a5a34',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 4, 1, 8, 1.8],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 4, 1.1, 8, 2],
         },
       },
     ],
@@ -71,14 +72,36 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
       type: 'symbol',
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': LABEL_FONT,
-        'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 6, 14],
-        'text-max-width': 8,
-        'text-padding': 4,
-        // Where labels collide, the bigger polity keeps its name.
+        'text-font': BOLD_LABEL_FONT,
+        // Readable at every zoom; bigger polities get bigger names (`weight`, 0–1).
+        'text-size': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          1,
+          ['interpolate', ['linear'], ['get', 'weight'], 0, 12, 1, 16],
+          4,
+          ['interpolate', ['linear'], ['get', 'weight'], 0, 13, 1, 18],
+          8,
+          ['interpolate', ['linear'], ['get', 'weight'], 0, 15, 1, 22],
+        ],
+        'text-max-width': 9,
+        'text-line-height': 1.1,
+        'text-letter-spacing': 0.02,
+        'text-padding': 1,
+        // Centred on the polity; where that spot is taken, just above or below it
+        // rather than not at all.
+        'text-variable-anchor': ['center', 'top', 'bottom'],
+        'text-radial-offset': 0.5,
+        // Where labels still collide, the bigger polity keeps its name.
         'symbol-sort-key': ['-', ['get', 'area']],
       },
-      paint: { 'text-color': '#3a2a12', 'text-halo-color': '#fff8e6', 'text-halo-width': 1.4 },
+      paint: {
+        'text-color': '#2e2110',
+        'text-halo-color': '#fff8e6',
+        'text-halo-width': 1.6,
+        'text-halo-blur': 0.4,
+      },
     },
   ])
   return <MapLayerStatus query={query} what="the historical borders" />
