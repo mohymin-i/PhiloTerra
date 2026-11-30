@@ -2,32 +2,30 @@ import { QueryStatus } from '../../components/ui'
 import { coordKey } from '../../lib/geo'
 import { elevationAt, seaLevelAt } from '../../data/earth'
 import { useQuery } from '../../lib/useQuery'
+import { formatHeight, type Units } from '../../lib/units'
+import { useAppStore } from '../../state/store'
 import { formatCalendarYear, nowYear } from '../../time/time'
 import type { PanelProps } from '../types'
-
-function metres(m: number): string {
-  const a = Math.abs(m)
-  return `${a < 10 ? a.toFixed(1) : Math.round(a).toLocaleString()} m`
-}
 
 /**
  * What the sea level of the time means for this spot. `height` is its height
  * above the sea of that time (negative: under water).
  */
-function consequence(height: number, atSea: boolean, future: boolean): string {
+function consequence(height: number, atSea: boolean, future: boolean, units: Units): string {
   if (height >= 0) {
     if (atSea) return ', so this seabed was dry land.'
-    return `, so this spot ${future ? 'would be' : 'was'} ${metres(height)} above the sea.`
+    return `, so this spot ${future ? 'would be' : 'was'} ${formatHeight(height, units)} above the sea.`
   }
   if (atSea) return `, so it ${future ? 'stays' : 'was'} under the sea.`
   return `, so this spot ${future ? 'would be' : 'was'} under water.`
 }
 
 export function SeaLevelPanel({ place, year }: PanelProps) {
-  const key = `elev:${coordKey(place, 3)}`
+  const key = `elev:${coordKey(place, 4)}`
   const query = useQuery(key, () => elevationAt(place.lat, place.lon))
   const sea = seaLevelAt(year)
   const future = year > nowYear()
+  const units = useAppStore((s) => s.units)
 
   return (
     <QueryStatus query={query} empty="">
@@ -38,15 +36,12 @@ export function SeaLevelPanel({ place, year }: PanelProps) {
             <p>
               {atSea ? (
                 <>
-                  Under the sea today, about <strong>{metres(elev)}</strong> deep.
+                  Under the sea today, about <strong>{formatHeight(elev, units)}</strong> deep.
                 </>
               ) : (
                 <>
-                  Elevation{' '}
-                  <strong>
-                    {elev < 0 ? '−' : ''}
-                    {metres(elev)}
-                  </strong>
+                  {/* formatHeight drops the sign: "3.0 m below", not "−3.0 m below". */}
+                  Elevation <strong>{formatHeight(elev, units)}</strong>
                   {elev < 0 ? ' below' : ' above'} sea level.
                 </>
               )}
@@ -56,9 +51,9 @@ export function SeaLevelPanel({ place, year }: PanelProps) {
                 {future ? 'By' : 'Around'} {formatCalendarYear(year)}, sea level{' '}
                 {future ? 'is projected to be' : 'was'} about{' '}
                 <strong>
-                  {metres(sea)} {sea < 0 ? 'lower' : 'higher'}
+                  {formatHeight(sea, units)} {sea < 0 ? 'lower' : 'higher'}
                 </strong>{' '}
-                than today{consequence(elev - sea, atSea, future)}
+                than today{consequence(elev - sea, atSea, future, units)}
               </p>
             )}
             <p className="muted small">

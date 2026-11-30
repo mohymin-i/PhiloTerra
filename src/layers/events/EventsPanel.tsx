@@ -1,7 +1,9 @@
 import { AroundList } from '../../components/AroundList'
 import { ExternalLink } from '../../components/ui'
 import { eventsAround, eventsNear, type HistoryEvent } from '../../data/history'
-import { coordKey, distanceKm, formatDistance } from '../../lib/geo'
+import { distanceKm } from '../../lib/geo'
+import { formatDistance } from '../../lib/units'
+import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
 import { wikidataArticleUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
@@ -17,7 +19,8 @@ const inDateOrder = (all: HistoryEvent[], year: number) =>
   eventsAround(all, year).sort((a, b) => a.year - b.year)
 
 export function EventsPanel({ place, year }: PanelProps) {
-  const query = useQuery(`events:${coordKey(place, 2)}`, () => eventsNear(place.lat, place.lon))
+  const units = useAppStore((s) => s.units)
+  const query = useQuery(`events:${place.lat},${place.lon}`, () => eventsNear(place.lat, place.lon))
   return (
     <AroundList
       query={query}
@@ -31,7 +34,7 @@ export function EventsPanel({ place, year }: PanelProps) {
         <>
           <ExternalLink href={wikidataArticleUrl(e.id)}>{e.name}</ExternalLink>
           <p className="muted small">
-            {describe(e)} · {formatDistance(distanceKm(place.lat, place.lon, e.lat, e.lon))}
+            {describe(e)} · {formatDistance(distanceKm(place.lat, place.lon, e.lat, e.lon), units)}
           </p>
         </>
       )}

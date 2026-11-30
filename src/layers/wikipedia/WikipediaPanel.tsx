@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { ExternalLink, QueryStatus } from '../../components/ui'
-import { formatDistance } from '../../lib/geo'
+import { formatDistance } from '../../lib/units'
+import { useAppStore } from '../../state/store'
 import type { NatureTopic } from '../../lib/wiki'
 import type { Place } from '../../state/store'
 import type { PanelProps } from '../types'
@@ -15,6 +16,7 @@ const TOPICS: { topic: NatureTopic; label: string }[] = [
 
 export function WikipediaPanel({ place }: PanelProps) {
   const query = useNearbyArticles(place)
+  const units = useAppStore((s) => s.units)
   return (
     <>
       <h4>Land and wildlife</h4>
@@ -23,7 +25,7 @@ export function WikipediaPanel({ place }: PanelProps) {
       <QueryStatus
         query={query}
         isEmpty={(a) => a.length === 0}
-        empty="No Wikipedia articles within 10 km."
+        empty={`No Wikipedia articles within ${formatDistance(10, units)}.`}
       >
         {(articles) => (
           <ul className="item-list">
@@ -38,7 +40,7 @@ export function WikipediaPanel({ place }: PanelProps) {
                   <ExternalLink href={a.url}>{a.title}</ExternalLink>
                   <p className="muted small">
                     {a.description && `${a.description} · `}
-                    {formatDistance(a.distanceKm)}
+                    {formatDistance(a.distanceKm, units)}
                   </p>
                 </div>
               </li>
