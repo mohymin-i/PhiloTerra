@@ -31,3 +31,12 @@ export function niceDomain(values: number[], includeZero = false): [number, numb
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1
   return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
 }
+
+/**
+ * Left margin wide enough for the y axis's labels ("100 mm", "−10°F"): about
+ * 6 px per character at the axes' 10 px font, plus the gap to the plot.
+ */
+export function axisMargin(labels: string[], min = 30): number {
+  const longest = Math.max(0, ...labels.map((l) => l.length))
+  return Math.max(min, Math.ceil(longest * 6) + 10)
+}

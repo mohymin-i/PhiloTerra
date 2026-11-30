@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { linear, niceDomain, niceTicks } from './scale'
+import { axisMargin, linear, niceDomain, niceTicks } from './scale'
 import { useWidth } from './useWidth'
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
   height?: number
 }
 
-const M = { top: 10, right: 8, bottom: 22, left: 36 }
+const M = { top: 10, right: 8, bottom: 22 }
 
 /** Single-series bar chart with per-bar hover/tap tooltips. */
 export function BarChart({ labels, values, color, formatY, label, height = 120 }: Props) {
@@ -19,7 +19,9 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
   const [hover, setHover] = useState<number | null>(null)
   const [, y1] = niceDomain(values, true)
   const sy = linear(0, y1, height - M.bottom, M.top)
-  const band = (width - M.left - M.right) / values.length
+  const ticks = niceTicks(0, y1, 3)
+  const left = axisMargin(ticks.map(formatY))
+  const band = (width - left - M.right) / values.length
   const barW = Math.max(2, band - 2) // 2px surface gap between bars
 
   return (
@@ -31,16 +33,16 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
         aria-label={label}
         onPointerLeave={() => setHover(null)}
       >
-        {niceTicks(0, y1, 3).map((t) => (
+        {ticks.map((t) => (
           <g key={t}>
-            <line className="grid" x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
-            <text className="axis" x={M.left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
+            <line className="grid" x1={left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
+            <text className="axis" x={left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
               {formatY(t)}
             </text>
           </g>
         ))}
         {values.map((v, i) => {
-          const x = M.left + i * band + 1
+          const x = left + i * band + 1
           const top = sy(v)
           const h = Math.max(0, sy(0) - top)
           const r = Math.min(4, barW / 2, h)
@@ -51,7 +53,7 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
               <path d={d} fill={color} opacity={hover === null || hover === i ? 1 : 0.55} />
               {/* Hit target taller and wider than the bar itself. */}
               <rect
-                x={M.left + i * band}
+                x={left + i * band}
                 y={M.top}
                 width={band}
                 height={height - M.top - M.bottom}
@@ -69,7 +71,7 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
       {hover !== null && (
         <div
           className="chart-tooltip"
-          style={{ left: Math.min(width - 110, M.left + hover * band + band), top: 4 }}
+          style={{ left: Math.min(width - 110, left + hover * band + band), top: 4 }}
         >
           <div className="muted small">{labels[hover]}</div>
           <strong>{formatY(values[hover])}</strong>

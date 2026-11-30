@@ -1,6 +1,6 @@
 import { useState, type PointerEvent } from 'react'
 import { clamp } from '../../lib/math'
-import { linear, niceDomain, niceTicks } from './scale'
+import { axisMargin, linear, niceDomain, niceTicks } from './scale'
 import { useWidth } from './useWidth'
 
 export interface Series {
@@ -27,7 +27,7 @@ interface Props {
   xTicks?: number[]
 }
 
-const M = { top: 12, right: 12, bottom: 22, left: 36 }
+const M = { top: 12, right: 12, bottom: 22 }
 
 /** Line chart with a crosshair tooltip (mouse, touch and keyboard). */
 export function LineChart({
@@ -46,7 +46,9 @@ export function LineChart({
 
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null)
   const [y0, y1] = niceDomain(referenceY ? [...all, referenceY.value] : all)
-  const sx = linear(x[0], x[x.length - 1], M.left, width - M.right)
+  const ticksY = niceTicks(y0, y1, 4)
+  const left = axisMargin(ticksY.map(formatY))
+  const sx = linear(x[0], x[x.length - 1], left, width - M.right)
   const sy = linear(y0, y1, height - M.bottom, M.top)
   const ticksX = xTicks ?? niceTicks(x[0], x[x.length - 1], 5).filter((t) => t >= x[0])
 
@@ -96,10 +98,10 @@ export function LineChart({
           if (e.key === 'ArrowLeft') setHover((h) => Math.max(0, (h ?? last + 1) - 1))
         }}
       >
-        {niceTicks(y0, y1, 4).map((t) => (
+        {ticksY.map((t) => (
           <g key={t}>
-            <line className="grid" x1={M.left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
-            <text className="axis" x={M.left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
+            <line className="grid" x1={left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
+            <text className="axis" x={left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
               {formatY(t)}
             </text>
           </g>
@@ -113,12 +115,12 @@ export function LineChart({
           <g>
             <line
               className="reference"
-              x1={M.left}
+              x1={left}
               x2={width - M.right}
               y1={sy(referenceY.value)}
               y2={sy(referenceY.value)}
             />
-            <text className="axis" x={M.left + 4} y={sy(referenceY.value) - 4} textAnchor="start">
+            <text className="axis" x={left + 4} y={sy(referenceY.value) - 4} textAnchor="start">
               {referenceY.label}
             </text>
           </g>
