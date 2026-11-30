@@ -12,10 +12,24 @@ import {
   temperatureProjection,
   weatherOn,
   type AnnualMean,
+  type DailyWeather,
 } from '../../lib/openMeteo'
+import {
+  convertPrecipitation,
+  convertTemperature,
+  formatHeight,
+  formatInUnit,
+  formatPrecipitation,
+  formatSnowfall,
+  formatSpeed,
+  formatTemperature,
+  formatTemperatureChange,
+  type Units,
+} from '../../lib/units'
+import { useAppStore } from '../../state/store'
 import { formatCalendarYear, isoDate, nowYear, yearToDate } from '../../time/time'
 import type { PanelProps } from '../types'
-import { FIRST_RECORD_YEAR, formatPrecip, formatTemp, formatTempPrecise, weatherMode } from './mode'
+import { FIRST_RECORD_YEAR, weatherMode } from './mode'
 
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 const MONTH_NAMES = [
@@ -32,6 +46,20 @@ const MONTH_NAMES = [
   'Nov',
   'Dec',
 ]
+
+/**
+ * A day's rain and snow, each in its own unit ("2.1 mm rain", "3.0 cm snow"),
+ * or the total where the split isn't known. Empty for a dry day.
+ */
+function precipitation(d: DailyWeather, units: Units): string[] {
+  if (d.rain === null && d.snowfall === null) {
+    return d.precip ? [`${formatPrecipitation(d.precip, units)} precipitation`] : []
+  }
+  return [
+    d.rain ? `${formatPrecipitation(d.rain, units)} rain` : '',
+    d.snowfall ? `${formatSnowfall(d.snowfall, units)} snow` : '',
+  ].filter(Boolean)
+}
 
 /** Grid-snapped key: all clicks in one 0.25° cell share requests and cache. */
 function cellKey(lat: number, lon: number) {
@@ -67,18 +95,19 @@ export function WeatherPanel({ place, year }: PanelProps) {
 }
 
 function ForecastView({ lat, lon }: { lat: number; lon: number }) {
+  const units = useAppStore((s) => s.units)
   const q = useQuery(`fc:${cellKey(lat, lon)}`, () => forecast(lat, lon))
   return (
     <QueryStatus query={q} empty="">
       {(f) => (
         <>
           <div className="now-weather">
-            <span className="now-temp">{formatTemp(f.current.temperature)}</span>
+            <span className="now-temp">{formatTemperature(f.current.temperature, units)}</span>
             <div>
               <div>{describeWeather(f.current.code)}</div>
               <div className="muted small">
-                Feels like {formatTemp(f.current.feelsLike)} · Humidity {f.current.humidity}% · Wind{' '}
-                {Math.round(f.current.wind)} km/h
+                Feels like {formatTemperature(f.current.feelsLike, units)} · Humidity{' '}
+                {f.current.humidity}% · Wind {formatSpeed(f.current.wind, units)}
               </div>
             </div>
           </div>
@@ -97,10 +126,16 @@ function ForecastView({ lat, lon }: { lat: number; lon: number }) {
                   </th>
                   <td className="muted">{d.code !== null && describeWeather(d.code)}</td>
                   <td className="num">
-                    {d.max != null && formatTemp(d.max)}{' '}
-                    <span className="muted">{d.min != null && formatTemp(d.min)}</span>
+                    {d.max != null && formatTemperature(d.max, units)}{' '}
+                    <span className="muted">
+                      {d.min != null && formatTemperature(d.min, units)}
+                    </span>
                   </td>
-                  <td className="num muted">{d.precip ? formatPrecip(d.precip) : ''}</td>
+                  <td className="num muted">
+                    {precipitation(d, units).map((p) => (
+                      <div key={p}>{p}</div>
+                    ))}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -112,6 +147,7 @@ function ForecastView({ lat, lon }: { lat: number; lon: number }) {
 }
 
 function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: number }) {
+  const units = useAppStore((s) => s.units)
   // Only shown from 1940 on, well inside JS Date range.
   const date = isoDate(yearToDate(year)!)
   const q = useQuery(`day:${cellKey(lat, lon)}:${date}`, () => weatherOn(lat, lon, date))
@@ -132,11 +168,13 @@ function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: num
                 d!.code !== null && describeWeather(d!.code),
                 d!.max !== null && d!.min !== null && (
                   <>
-                    high <strong>{formatTemp(d!.max)}</strong>, low{' '}
-                    <strong>{formatTemp(d!.min)}</strong>
+                    high <strong>{formatTemperature(d!.max, units)}</strong>, low{' '}
+                    <strong>{formatTemperature(d!.min, units)}</strong>
                   </>
                 ),
-                d!.precip !== null && `${formatPrecip(d!.precip)} precipitation`,
+                ...precipitation(d!, units),
+                // Known to be dry, not merely unknown.
+                d!.precip === 0 && 'no rain or snow',
               ]}
             </Separated>
             <span className="muted small"> (ERA5 reanalysis)</span>
@@ -154,6 +192,8 @@ function baseline(series: AnnualMean[]): number | null {
 }
 
 function Projection({ lat, lon, year }: { lat: number; lon: number; year: number }) {
+  const units = useAppStore((s) => s.units)
+  const unit = units.temperature
   const q = useQuery(`proj:${cellKey(lat, lon)}`, () => temperatureProjection(lat, lon))
   const y = Math.floor(year)
   return (
@@ -167,11 +207,10 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
             <>
               {point && (
                 <p>
-                  Average temperature <strong>{formatTempPrecise(point.mean)}</strong>
+                  Average temperature <strong>{formatTemperature(point.mean, units, 1)}</strong>
                   {base !== null && (
                     <>
-                      , {point.mean >= base ? '+' : '−'}
-                      {Math.abs(point.mean - base).toFixed(1)}°C compared with 1991–2020
+                      , {formatTemperatureChange(point.mean - base, units)} compared with 1991–2020
                     </>
                   )}
                   .
@@ -184,13 +223,17 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
                   {
                     name: 'Annual mean',
                     color: 'var(--series-1)',
-                    values: series.map((a) => a.mean),
+                    values: series.map((a) => convertTemperature(a.mean, unit)),
                   },
                 ]}
                 formatX={(v) => String(v)}
-                formatY={formatTemp}
+                formatY={(v) => formatInUnit(v, unit)}
                 markX={y}
-                referenceY={base === null ? undefined : { value: base, label: '1991–2020' }}
+                referenceY={
+                  base === null
+                    ? undefined
+                    : { value: convertTemperature(base, unit), label: '1991–2020' }
+                }
               />
               <p className="muted small">
                 One climate model ({CLIMATE_MODEL_LABEL}); single years vary a lot, so read the
@@ -205,6 +248,7 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
 }
 
 function SeaState({ lat, lon }: { lat: number; lon: number }) {
+  const units = useAppStore((s) => s.units)
   const q = useQuery(`sea:${cellKey(lat, lon)}`, () => seaState(lat, lon))
   // On land the marine API has no data, so there is nothing to show (or wait for).
   if (q.loading || q.data === null) return null
@@ -214,11 +258,11 @@ function SeaState({ lat, lon }: { lat: number; lon: number }) {
       <QueryStatus query={q} empty="">
         {(s) => (
           <p>
-            Waves <strong>{s!.waveHeight.toFixed(1)} m</strong>
+            Waves <strong>{formatHeight(s!.waveHeight, units)}</strong>
             {s!.wavePeriod !== null && ` every ${Math.round(s!.wavePeriod)} s`}
             {s!.seaTemperature !== null && (
               <>
-                {' · '}water <strong>{formatTemp(s!.seaTemperature)}</strong>
+                {' · '}water <strong>{formatTemperature(s!.seaTemperature, units)}</strong>
               </>
             )}
           </p>
@@ -229,6 +273,8 @@ function SeaState({ lat, lon }: { lat: number; lon: number }) {
 }
 
 function Normals({ lat, lon }: { lat: number; lon: number }) {
+  const units = useAppStore((s) => s.units)
+  const [temp, precip] = [units.temperature, units.precipitation]
   const q = useQuery(`normals:${cellKey(lat, lon)}`, () => climateNormals(lat, lon))
   return (
     <>
@@ -243,19 +289,29 @@ function Normals({ lat, lon }: { lat: number; lon: number }) {
                 x={normals.map((n) => n.month)}
                 xTicks={[0, 3, 6, 9]}
                 series={[
-                  { name: 'Low', color: 'var(--series-1)', values: normals.map((n) => n.low) },
-                  { name: 'High', color: 'var(--series-2)', values: normals.map((n) => n.high) },
+                  {
+                    name: 'Low',
+                    color: 'var(--series-1)',
+                    values: normals.map((n) => convertTemperature(n.low, temp)),
+                  },
+                  {
+                    name: 'High',
+                    color: 'var(--series-2)',
+                    values: normals.map((n) => convertTemperature(n.high, temp)),
+                  },
                 ]}
                 formatX={(m) => MONTH_NAMES[m]}
-                formatY={formatTemp}
+                formatY={(v) => formatInUnit(v, temp)}
               />
-              <p className="chart-title small">Precipitation per month</p>
+              <p className="chart-title small">
+                Precipitation per month <span className="muted">(rain and melted snow)</span>
+              </p>
               <BarChart
-                label="Average precipitation by month, 1991 to 2020"
+                label="Average precipitation (rain and melted snow) by month, 1991 to 2020"
                 labels={MONTHS}
-                values={normals.map((n) => n.precip)}
+                values={normals.map((n) => convertPrecipitation(n.precip, precip))}
                 color="var(--series-1)"
-                formatY={(v) => `${Math.round(v)}`}
+                formatY={(v) => formatInUnit(v, precip, precip === 'in' ? 1 : 0)}
               />
               <details className="small">
                 <summary>Show as table</summary>
@@ -272,9 +328,9 @@ function Normals({ lat, lon }: { lat: number; lon: number }) {
                     {normals.map((n) => (
                       <tr key={n.month}>
                         <th scope="row">{MONTH_NAMES[n.month]}</th>
-                        <td>{formatTempPrecise(n.high)}</td>
-                        <td>{formatTempPrecise(n.low)}</td>
-                        <td>{formatPrecip(n.precip)}</td>
+                        <td>{formatTemperature(n.high, units, 1)}</td>
+                        <td>{formatTemperature(n.low, units, 1)}</td>
+                        <td>{formatPrecipitation(n.precip, units)}</td>
                       </tr>
                     ))}
                   </tbody>
