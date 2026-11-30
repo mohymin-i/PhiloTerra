@@ -5,6 +5,12 @@
  * only values: one a user imports later (checked by `parseTheme`) works just
  * like the built-in ones. The map's own style and the planetarium's night sky
  * keep their colours in every theme.
+ *
+ * The built-in themes mix VS Code and Wikipedia: the app's chrome (menus,
+ * buttons, focus, the time slider) takes VS Code's Dark Modern and Light
+ * Modern colours and blue accent, and the place panel reads like a Wikipedia
+ * article, with its link blue, grey rules and boxes (Vector 2022 and Codex,
+ * night mode for Dark). The serif article headings are in index.css.
  */
 
 /** Theme tokens and the CSS custom properties that carry them (defaults in index.css). */
@@ -33,6 +39,7 @@ export const COLOR_TOKENS = {
   'chart.axis': '--chart-axis',
   'chart.series1': '--series-1',
   'chart.series2': '--series-2',
+  'map.marker': '--marker',
 } as const
 
 export type ColorToken = keyof typeof COLOR_TOKENS
@@ -50,31 +57,37 @@ export const DARK_THEME: Theme = {
   name: 'Dark',
   type: 'dark',
   colors: {
-    background: '#0b0f17',
-    foreground: '#e6e9ef',
-    descriptionForeground: '#98a2b3',
-    'panel.background': 'rgba(14, 20, 32, 0.86)',
-    'panel.border': 'rgba(255, 255, 255, 0.1)',
-    accent: '#f5b642',
-    'accent.background': 'rgba(245, 182, 66, 0.18)',
-    'button.background': 'rgba(255, 255, 255, 0.06)',
-    'button.hoverBackground': 'rgba(255, 255, 255, 0.12)',
-    'input.background': 'rgba(0, 0, 0, 0.3)',
-    'checkbox.border': 'rgba(255, 255, 255, 0.35)',
-    'list.hoverBackground': 'rgba(255, 255, 255, 0.08)',
+    // VS Code Dark Modern: editor, side bar and border greys, text and description.
+    background: '#1f1f1f',
+    foreground: '#cccccc',
+    descriptionForeground: '#9d9d9d',
+    'panel.background': 'rgba(24, 24, 24, 0.94)',
+    'panel.border': '#2b2b2b',
+    // VS Code's blue, light enough to be text (the date): 5.8:1 on the panel.
+    accent: '#3794ff',
+    'accent.background': 'rgba(55, 148, 255, 0.18)',
+    'button.background': '#313131',
+    'button.hoverBackground': '#3c3c3c',
+    'input.background': '#313131',
+    // VS Code's own #3c3c3c is too faint for a control's edge; 3.5:1 on the panel.
+    'checkbox.border': '#6e6e6e',
+    'list.hoverBackground': '#2a2d2e',
     'surface.background': 'rgba(255, 255, 255, 0.06)',
-    divider: 'rgba(255, 255, 255, 0.05)',
-    'textLink.foreground': '#8fb8ff',
-    errorForeground: '#e5484d',
-    'error.background': 'rgba(229, 72, 77, 0.12)',
-    'slider.track': 'rgba(255, 255, 255, 0.18)',
-    'scrollbar.thumb': 'rgba(255, 255, 255, 0.2)',
-    'widget.shadow': 'rgba(0, 0, 0, 0.6)',
+    divider: '#2b2b2b',
+    // Wikipedia's night-mode link blue.
+    'textLink.foreground': '#88a3e8',
+    errorForeground: '#f85149',
+    'error.background': 'rgba(248, 81, 73, 0.12)',
+    'slider.track': '#454545',
+    'scrollbar.thumb': 'rgba(121, 121, 121, 0.4)',
+    'widget.shadow': 'rgba(0, 0, 0, 0.36)',
     'chart.grid': 'rgba(255, 255, 255, 0.08)',
     'chart.axis': 'rgba(255, 255, 255, 0.35)',
     // Validated with the dataviz skill against both the dark and light panels.
     'chart.series1': '#3987e5',
     'chart.series2': '#d95926',
+    // A red pin like Wikipedia's location maps: 3.5:1 on the map's water, 6:1 on land.
+    'map.marker': '#b32424',
   },
 }
 
@@ -83,31 +96,34 @@ export const LIGHT_THEME: Theme = {
   name: 'Light',
   type: 'light',
   colors: {
-    background: '#eef1f5',
-    foreground: '#18202c',
-    descriptionForeground: '#566072',
-    'panel.background': 'rgba(255, 255, 255, 0.92)',
-    'panel.border': 'rgba(16, 24, 40, 0.14)',
-    // Darker gold than the dark theme's: it is also text (the date), 5.4:1 on white.
-    accent: '#9a5b00',
-    'accent.background': 'rgba(154, 91, 0, 0.12)',
-    'button.background': 'rgba(16, 24, 40, 0.05)',
-    'button.hoverBackground': 'rgba(16, 24, 40, 0.1)',
-    'input.background': 'rgba(255, 255, 255, 0.85)',
-    'checkbox.border': 'rgba(16, 24, 40, 0.45)',
-    'list.hoverBackground': 'rgba(16, 24, 40, 0.06)',
-    'surface.background': 'rgba(16, 24, 40, 0.04)',
-    divider: 'rgba(16, 24, 40, 0.08)',
-    'textLink.foreground': '#1a56c4',
-    errorForeground: '#c4282c',
-    'error.background': 'rgba(196, 40, 44, 0.1)',
-    'slider.track': 'rgba(16, 24, 40, 0.18)',
-    'scrollbar.thumb': 'rgba(16, 24, 40, 0.25)',
-    'widget.shadow': 'rgba(16, 24, 40, 0.25)',
-    'chart.grid': 'rgba(16, 24, 40, 0.1)',
-    'chart.axis': 'rgba(16, 24, 40, 0.4)',
+    // Wikipedia (Vector 2022, Codex): page, text, subtle text, rules and boxes.
+    background: '#ffffff',
+    foreground: '#202122',
+    descriptionForeground: '#54595d',
+    'panel.background': 'rgba(255, 255, 255, 0.96)',
+    'panel.border': '#a2a9b1',
+    // Wikipedia's link and progressive blue, also text (the date): 5.4:1 on white.
+    accent: '#3366cc',
+    'accent.background': 'rgba(51, 102, 204, 0.1)',
+    'button.background': '#f8f9fa',
+    'button.hoverBackground': '#eaecf0',
+    'input.background': '#ffffff',
+    'checkbox.border': '#72777d',
+    'list.hoverBackground': '#eaecf0',
+    'surface.background': '#f8f9fa',
+    divider: '#eaecf0',
+    'textLink.foreground': '#3366cc',
+    errorForeground: '#bf3c2c',
+    'error.background': 'rgba(191, 60, 44, 0.1)',
+    'slider.track': '#c8ccd1',
+    // VS Code Light Modern's scroll bar and widget shadow.
+    'scrollbar.thumb': 'rgba(100, 100, 100, 0.4)',
+    'widget.shadow': 'rgba(0, 0, 0, 0.16)',
+    'chart.grid': 'rgba(32, 33, 34, 0.1)',
+    'chart.axis': 'rgba(32, 33, 34, 0.4)',
     'chart.series1': '#3987e5',
     'chart.series2': '#d95926',
+    'map.marker': '#b32424',
   },
 }
 

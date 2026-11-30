@@ -1,7 +1,8 @@
 import { Marker } from 'maplibre-gl'
 
 /**
- * The selected place's marker: a gold diamond centred on the point, in
+ * The selected place's marker: a diamond centred on the point, in the
+ * theme's marker colour (a red pin, like Wikipedia's location maps) and in
  * keeping with the app's square-cornered design (styled by .place-marker
  * in index.css). `scale` shrinks it, e.g. for an ancient position.
  */

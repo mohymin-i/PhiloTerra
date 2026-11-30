@@ -37,8 +37,9 @@ that. Type a date to go further back, to 10,000 BCE.
 - **The place today:** Wikipedia articles and photos nearby, and the country's languages, capital,
   currency and living standards.
 - **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
-- **Settings:** a light or dark theme (or the device's), metric, SI or imperial units (or each
-  quantity on its own, under Advanced), and a 12- or 24-hour clock.
+- **Settings:** a light or dark theme (or the device's) in a look borrowed from VS Code and
+  Wikipedia, metric, SI or imperial units (or each quantity on its own, under Advanced), and a
+  12- or 24-hour clock.
 
 It is free, needs no account or API keys, and works with touch on phones and tablets. It loads only
 what's on screen, keeps what it has fetched on the device, and retries what a bad connection drops.

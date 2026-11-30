@@ -29,8 +29,9 @@ A map you can read through time. At any spot on the globe you should be able to:
   time, Earth at night and the day–night line.
 - **Getting around:** search, curated moments, Surprise me, saved views and a shareable link for
   every view.
-- **Settings:** light, dark or the device's theme (built to take imported themes, like VS Code's,
-  later); metric, SI or imperial units, or each quantity on its own; a 12- or 24-hour clock.
+- **Settings:** light, dark or the device's theme, in a look borrowed from VS Code and Wikipedia
+  (built to take imported themes, like VS Code's, later); metric, SI or imperial units, or each
+  quantity on its own; a 12- or 24-hour clock.
 
 ## Principles
 
