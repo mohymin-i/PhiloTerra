@@ -933,6 +933,101 @@ button.primary {
   margin-left: auto;
 }
 
+/* Invented worlds (src/worlds/ui): a full-screen view over the app. */
+.world-view {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.world-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: var(--gutter) var(--gutter) 0;
+}
+.world-bar h2 {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: normal;
+  margin-right: auto;
+}
+.world-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.world-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--gutter);
+}
+.world-map > .map-canvas {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.world-message {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 2 * var(--gutter));
+  margin: 0;
+  padding: 12px 16px;
+  text-align: center;
+}
+.world-message p {
+  margin: 0 0 10px;
+}
+.world-legend {
+  position: absolute;
+  left: var(--gutter);
+  bottom: var(--gutter);
+  max-width: min(420px, calc(100% - 2 * var(--gutter)));
+  margin: 0;
+}
+.world-panel {
+  position: absolute;
+  top: var(--gutter);
+  right: var(--gutter);
+  width: min(340px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--gutter));
+  overflow: auto;
+  padding: 12px;
+}
+.world-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.world-panel .coords {
+  margin: 0;
+  font-family: var(--mono);
+}
+.world-panel p {
+  margin: 8px 0 0;
+}
+@media (max-width: 700px) {
+  .world-bar h2 {
+    flex-basis: 100%;
+  }
+  /* On phones the panel is a sheet at the bottom, above the legend. */
+  .world-panel {
+    top: auto;
+    left: var(--gutter);
+    bottom: var(--gutter);
+    width: auto;
+    max-height: 45%;
+  }
+}
+
 .map-status,
 .map-status-stack {
   position: absolute;

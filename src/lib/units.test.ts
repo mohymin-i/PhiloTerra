@@ -6,6 +6,7 @@ import {
   formatHeight,
   formatPrecipitation,
   formatSnowfall,
+  formatPlateSpeed,
   formatSpeed,
   formatTemperature,
   formatTemperatureChange,
@@ -58,6 +59,8 @@ describe('units', () => {
     expect(formatSpeed(36, si)).toBe('10 m/s')
     expect(formatSpeed(36, imperial)).toBe('22 mph')
     expect(formatSpeed(37.04, { ...metric, speed: 'kn' })).toBe('20 kn')
+    expect(formatPlateSpeed(4.2, metric)).toBe('4.2 cm/yr')
+    expect(formatPlateSpeed(2.54, imperial)).toBe('1.0 in/yr')
   })
 
   it('recognises the systems, and a mix of them', () => {

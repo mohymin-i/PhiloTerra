@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { WORLDS_RELEASED } from '../features'
 import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
 import { useAppStore } from '../state/store'
@@ -6,6 +7,7 @@ import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
 import { DESTINATIONS, destinationTarget } from '../explore/destinations'
 import { surprise } from '../explore/random'
+import { useWorldStore } from '../worlds/store'
 import {
   addBookmark,
   loadBookmarks,
@@ -78,6 +80,20 @@ export function ExploreMenu() {
               <p className="muted small" role="alert">
                 Couldn't load a random event. Check your connection and try again.
               </p>
+            )}
+            {WORLDS_RELEASED && (
+              <button
+                className="menu-item"
+                onClick={() => {
+                  useWorldStore.getState().openNew()
+                  setOpen(false)
+                }}
+              >
+                <span>Invent a planet</span>
+                <span className="muted small">
+                  A made-up world: see how plates, crust and the ocean floor shape it.
+                </span>
+              </button>
             )}
 
             <h3>Highlights</h3>

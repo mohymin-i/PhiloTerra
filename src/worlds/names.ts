@@ -1,0 +1,45 @@
+/**
+ * Made-up names. A new world's name is also its seed, so typing a name you
+ * remember ("Veloria") brings the same world back.
+ */
+import type { Random } from './random'
+
+const ONSETS = [
+  'b',
+  'br',
+  'c',
+  'd',
+  'dr',
+  'f',
+  'g',
+  'h',
+  'k',
+  'kr',
+  'l',
+  'm',
+  'n',
+  'p',
+  'r',
+  's',
+  'st',
+  't',
+  'th',
+  'v',
+  'z',
+]
+const VOWELS = ['a', 'e', 'i', 'o', 'u', 'ae', 'io', 'ea']
+const CODAS = ['', '', '', 'n', 'r', 's', 'l', 'th', 'm']
+const ENDINGS = ['a', 'is', 'on', 'ia', 'ar', 'us', 'el', 'or']
+
+const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]
+
+/** A pronounceable name of two or three syllables, capitalised: "Veloria", "Thadris". */
+export function inventName(random: Random): string {
+  const syllables = random() < 0.6 ? 1 : 2
+  let name = ''
+  for (let i = 0; i < syllables; i++) {
+    name += pick(random, ONSETS) + pick(random, VOWELS) + pick(random, CODAS)
+  }
+  name += pick(random, ONSETS) + pick(random, ENDINGS)
+  return name[0].toUpperCase() + name.slice(1)
+}

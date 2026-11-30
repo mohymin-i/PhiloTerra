@@ -10,3 +10,10 @@
  * before 10,000 BCE (typed in or in links) are all unavailable.
  */
 export const DEEP_TIME_RELEASED = false
+
+/**
+ * Invented worlds (src/worlds/): made-up planets to watch geology happen on.
+ * They are being built in stages, so for now they show in the dev server
+ * only; production builds leave out the Explore entry and ignore #w= links.
+ */
+export const WORLDS_RELEASED: boolean = import.meta.env.DEV

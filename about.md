@@ -43,5 +43,9 @@ A map you can read through time. At any spot on the globe you should be able to:
 
 1. **Deep time:** the continents through hundreds of millions of years (built, held back for now).
 2. **Custom themes:** import a theme file, in the shape of a VS Code colour theme.
-3. **Guided tours** through places and moments, once everything else is in place.
-4. **Native apps** for iOS and Android.
+3. **Invented worlds:** a side feature for play. Make up a planet (its star, orbit, size, tilt,
+   water and air) and watch geology happen on it: plates drift, mountains rise and wear down,
+   climate, biomes and rivers follow, and each landform links to a place on Earth that formed the
+   same way (in progress).
+4. **Guided tours** through places and moments, once everything else is in place.
+5. **Native apps** for iOS and Android.

@@ -193,6 +193,16 @@ export function formatHeight(m: number, units: Units): string {
   return withUnit(amount(Math.abs(convertHeight(m, units.height))), units.height)
 }
 
+/**
+ * The slow speed of a tectonic plate, in the distance unit's small
+ * counterpart: "4.2 cm/yr", or "1.7 in/yr" with miles.
+ */
+export function formatPlateSpeed(cmPerYear: number, units: Units): string {
+  return units.distance === 'mi'
+    ? `${(cmPerYear / 2.54).toFixed(1)} in/yr`
+    : `${cmPerYear.toFixed(1)} cm/yr`
+}
+
 export function formatSpeed(kmh: number, units: Units): string {
   return withUnit(String(Math.round(convertSpeed(kmh, units.speed))), units.speed)
 }
