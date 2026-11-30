@@ -1,19 +1,22 @@
 import type { Feature, FeatureCollection, MultiLineString, Point, Position } from 'geojson'
 import type { LayerSpecification } from 'maplibre-gl'
-import { colorIndex, type Borders } from '../../data/borders'
+import type { BorderSnapshot } from '../../data/borders'
+import { colorIndex } from '../../data/borderSnapshots'
 import {
   bbox,
   boxesOverlap,
   clipPart,
   inBox,
   labelPoint,
-  outlineLines,
   partArea,
   polygonParts,
   type Box,
 } from '../../lib/polygons'
 
-/** Muted tints for polities: a map wash, not data encoding, so 8 hues are reused. */
+/**
+ * Muted tints for polities: a map wash, not data encoding, so 8 hues are
+ * reused. The build picks one per polity that no neighbour shares.
+ */
 const TINTS = [
   '#c9a227',
   '#3f8f6b',
@@ -27,9 +30,9 @@ const TINTS = [
 
 interface Polity {
   name: string
-  /** Size of its largest part, which ranks labels (bigger first). */
+  /** Size of its largest part, which ranks labels (bigger first) and sizes them. */
   area: number
-  /** Inside its largest part. */
+  /** Inside its largest part, as far from its edges as possible. */
   label: Position
   box: Box
   parts: { rings: Position[][]; box: Box }[]
@@ -38,64 +41,105 @@ interface Polity {
 export interface BorderMapData {
   /** Tinted polity areas. */
   areas: FeatureCollection
-  /** Polity outlines, without the seams where the data splits polygons at ±180°. */
+  /** Borders between polities, each once (coasts come from the base map). */
   outlines: FeatureCollection<MultiLineString>
   /** Named polities, for `borderLabels`. */
   polities: Polity[]
 }
 
-/** What the map draws for a borders snapshot. Unnamed areas (no polity) are left blank. */
-export function borderMapData(borders: Borders): BorderMapData {
-  const areas: Feature[] = []
-  const outlines: Feature<MultiLineString>[] = []
-  // A polity can be several features (e.g. split at the antimeridian): gather them by name.
-  const byName = new Map<string, Polity['parts']>()
-  for (const f of borders.features) {
-    const name = f.properties?.NAME
-    if (!name || !f.geometry) continue
-    areas.push({
+/**
+ * Map data already worked out, per snapshot. The fetcher hands back the same
+ * object while it holds a snapshot in memory, so sliding back to a year
+ * already seen costs nothing.
+ */
+const computed = new WeakMap<BorderSnapshot, BorderMapData>()
+
+/** What the map draws for a borders snapshot. Unclaimed land (no polity) is left blank. */
+export function borderMapData(snapshot: BorderSnapshot): BorderMapData {
+  const cached = computed.get(snapshot)
+  if (cached) return cached
+  const result = computeBorderMapData(snapshot)
+  computed.set(snapshot, result)
+  return result
+}
+
+function computeBorderMapData({ areas, lines }: BorderSnapshot): BorderMapData {
+  const tinted: Feature[] = []
+  const polities: Polity[] = []
+  for (const f of areas.features) {
+    const p = f.properties
+    if (!p?.NAME || !f.geometry) continue
+    tinted.push({
       type: 'Feature',
       geometry: f.geometry,
-      properties: { tint: TINTS[colorIndex(name)] },
+      properties: { tint: TINTS[p.COLOR ?? colorIndex(p.NAME)] },
     })
-    outlines.push({
-      type: 'Feature',
-      geometry: { type: 'MultiLineString', coordinates: outlineLines(f.geometry) },
-      properties: {},
-    })
-    const parts = byName.get(name) ?? []
-    for (const rings of polygonParts(f.geometry)) {
-      if (rings[0]?.length >= 4) parts.push({ rings, box: bbox(rings[0]) })
+    const parts = polygonParts(f.geometry)
+      .filter((rings) => rings[0]?.length >= 4)
+      .map((rings) => ({ rings, box: bbox(rings[0]) }))
+    if (!parts.length) continue
+    // The build works out the label point and size; older files may lack them.
+    let label: Position | undefined =
+      p.LABEL_X !== undefined && p.LABEL_Y !== undefined ? [p.LABEL_X, p.LABEL_Y] : undefined
+    let area = p.AREA
+    if (!label || area === undefined) {
+      const largest = parts
+        .map((part) => ({ part, area: partArea(part.rings) }))
+        .reduce((a, b) => (b.area > a.area ? b : a))
+      label ??= labelPoint(largest.part.rings)
+      area ??= largest.area
     }
-    byName.set(name, parts)
-  }
-  const polities = [...byName].flatMap(([name, parts]): Polity[] => {
-    if (!parts.length) return []
-    const sized = parts.map((p) => ({ p, area: partArea(p.rings) }))
-    const largest = sized.reduce((a, b) => (b.area > a.area ? b : a))
     const box: Box = [
-      Math.min(...parts.map((p) => p.box[0])),
-      Math.min(...parts.map((p) => p.box[1])),
-      Math.max(...parts.map((p) => p.box[2])),
-      Math.max(...parts.map((p) => p.box[3])),
+      Math.min(...parts.map((q) => q.box[0])),
+      Math.min(...parts.map((q) => q.box[1])),
+      Math.max(...parts.map((q) => q.box[2])),
+      Math.max(...parts.map((q) => q.box[3])),
     ]
-    return [{ name, area: largest.area, label: labelPoint(largest.p.rings), box, parts }]
-  })
+    polities.push({ name: p.NAME, area, label, box, parts })
+  }
   return {
-    areas: { type: 'FeatureCollection', features: areas },
-    outlines: { type: 'FeatureCollection', features: outlines },
+    areas: { type: 'FeatureCollection', features: tinted },
+    outlines: { type: 'FeatureCollection', features: [lines] },
     polities,
   }
 }
 
 /**
- * One label per polity. Given the visible area (one box, or two either side
- * of the antimeridian), a polity whose usual label
- * point is off screen is labelled inside its largest visible piece instead,
- * so a large empire filling the view still shows its name.
+ * Scripts the map's font has no glyphs for, which would show as gaps:
+ * Canadian Aboriginal syllabics, and anything outside the Basic Multilingual
+ * Plane (Osage, for one). The rest of the name is kept.
+ */
+const NO_GLYPHS = /[᐀-ᙿᢰ-᣿\u{10000}-\u{10FFFF}]/gu
+
+/** A polity's name as the map can draw it, tidied where unsupported script was taken out. */
+export function labelText(name: string): string {
+  return name
+    .replace(NO_GLYPHS, '')
+    .replace(/\(\s*[/,;·]?\s*/g, '(')
+    .replace(/\s*[/,;·]?\s*\)/g, ')')
+    .replace(/\(\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\(([^()]*)\)$/, '$1')
+}
+
+/**
+ * How big a polity's name is drawn, 0–1, on a log scale of its size (square
+ * degrees): a city state (~0.1) is 0, France (~45) about 0.7, an empire of
+ * 500 or more 1.
+ */
+export function labelWeight(area: number): number {
+  return Math.min(1, Math.max(0, Math.log10(area * 10) / Math.log10(5000)))
+}
+
+/**
+ * One label per polity, at its centre. Given the visible area (one box, or
+ * two either side of the antimeridian), a polity whose centre is off screen
+ * is labelled at the centre of its largest visible piece instead, so a large
+ * empire filling the view still shows its name.
  */
 export function borderLabels(polities: Polity[], view: Box[] | null): FeatureCollection<Point> {
-  const features = polities.map((p): Feature<Point> => {
+  const features = polities.flatMap((p): Feature<Point>[] => {
     let at = p.label
     const near = view?.filter((b) => boxesOverlap(p.box, b)) ?? []
     if (near.length && !view!.some((b) => inBox(at, b))) {
@@ -111,12 +155,15 @@ export function borderLabels(polities: Polity[], view: Box[] | null): FeatureCol
       }
       if (best) at = labelPoint(best)
     }
-    return {
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: at },
-      // The map's font has no glyphs outside the Basic Multilingual Plane.
-      properties: { name: p.name.replace(/[\u{10000}-\u{10FFFF}]/gu, ''), area: p.area },
-    }
+    const name = labelText(p.name)
+    if (!name) return []
+    return [
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: at },
+        properties: { name, area: p.area, weight: labelWeight(p.area) },
+      },
+    ]
   })
   return { type: 'FeatureCollection', features }
 }

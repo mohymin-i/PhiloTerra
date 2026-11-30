@@ -1,0 +1,5 @@
+Derived from historical-basemaps by Andre Ourednik and contributors
+(https://github.com/aourednik/historical-basemaps), GPL-3.0.
+Changes (scripts/build-borders-data.ts): overlaps given to the smaller polity, each
+polity's pieces merged, slivers removed and their cracks filled, label points and
+neighbour-aware tints added, converted to TopoJSON.

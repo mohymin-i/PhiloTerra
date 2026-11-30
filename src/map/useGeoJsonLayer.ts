@@ -1,5 +1,10 @@
 import { useEffect } from 'react'
-import type { GeoJSONSource, LayerSpecification, Map as MlMap } from 'maplibre-gl'
+import type {
+  FilterSpecification,
+  GeoJSONSource,
+  LayerSpecification,
+  Map as MlMap,
+} from 'maplibre-gl'
 import type { FeatureCollection, GeoJsonProperties } from 'geojson'
 
 /** Layers whose features are clickable; the map skips place selection on them. */
@@ -7,10 +12,15 @@ export const INTERACTIVE_PREFIX = 'pt-interactive-'
 
 export const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-/** Font available in the OpenFreeMap styles' glyph set. */
+/** Fonts available in the OpenFreeMap styles' glyph set. */
 export const LABEL_FONT = ['Noto Sans Regular']
+export const BOLD_LABEL_FONT = ['Noto Sans Bold']
 
-type LayerWithoutSource = Omit<LayerSpecification, 'source'> & { type: string }
+// Omit over the layer union keeps only common keys, so `filter` is added back.
+type LayerWithoutSource = Omit<LayerSpecification, 'source'> & {
+  type: string
+  filter?: FilterSpecification
+}
 
 /** A point per item, at `[lon, lat]`, with the given properties; EMPTY before data arrives. */
 export function pointFeatures<T extends { lat: number; lon: number }>(
