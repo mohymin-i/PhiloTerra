@@ -6,7 +6,7 @@
  *  - a minimum interval per host, to respect free APIs' fair-use limits
  *  - the Api-User-Agent header that Wikimedia asks clients to send
  */
-import { createStore, delMany, entries, get as idbGet, set as idbSet } from 'idb-keyval'
+import { createStore, delMany, entries, get as idbGet, keys, set as idbSet } from 'idb-keyval'
 
 export interface CacheEntry {
   expires: number
@@ -16,8 +16,12 @@ export interface CacheEntry {
 export interface PersistentCache {
   get(key: string): Promise<CacheEntry | undefined>
   set(key: string, entry: CacheEntry): Promise<void>
-  /** Remove the entries `isStale` picks (so on-device storage doesn't grow forever). */
-  prune?(isStale: (key: string, entry: CacheEntry | undefined) => boolean): Promise<void>
+  /**
+   * Remove the entries `isStale` picks (so on-device storage doesn't grow
+   * forever), judged by key and expiry time (undefined if unknown) alone, so
+   * tidying never has to load the responses themselves.
+   */
+  prune?(isStale: (key: string, expires: number | undefined) => boolean): Promise<void>
 }
 
 /**
@@ -37,6 +41,15 @@ export class FetchError extends Error {
     this.status = status
     this.url = url
     this.body = body.slice(0, 500)
+  }
+}
+
+/** A request that got no complete answer in time (a stalled connection). */
+export class FetchTimeout extends Error {
+  readonly url: string
+  constructor(url: string, ms: number) {
+    super(`No answer within ${Math.round(ms / 1000)} s: ${url}`)
+    this.url = url
   }
 }
 
@@ -78,14 +91,37 @@ interface FetcherDeps {
   appOrigin?: string | null
   /** Pause before retrying a transient failure. */
   retryDelayMs?: number
+  /** How long one request (with its body) may take before it counts as stalled. */
+  timeoutMs?: number
+  /** How long a read from the on-device cache may take before the network is asked instead. */
+  cacheReadTimeoutMs?: number
 }
 
-/** A dropped connection, or a server that is overloaded or rate-limiting: worth one more try. */
+/** A dropped or stalled connection, or a server that is overloaded or rate-limiting: worth one more try. */
 function isTransient(error: unknown): boolean {
   return (
     error instanceof TypeError ||
+    error instanceof FetchTimeout ||
     (error instanceof FetchError && (error.status >= 500 || error.status === 429))
   )
+}
+
+/**
+ * `work`, given an AbortSignal, or a FetchTimeout after `ms`. Without it a
+ * stalled connection would leave a panel loading forever, and since requests
+ * are shared while in flight, "Try again" would wait on the same stalled one.
+ */
+function withTimeout<T>(url: string, ms: number, work: (signal: AbortSignal) => Promise<T>) {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new FetchTimeout(url, ms)
+      controller.abort(error)
+      reject(error)
+    }, ms)
+  })
+  return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
 }
 
 const warned = new Set<string>()
@@ -104,13 +140,28 @@ function idbCache(): PersistentCache | null {
   try {
     if (typeof indexedDB === 'undefined') return null
     const store = createStore('philoterra-cache', 'responses')
+    // Expiry times by key, apart from the responses: reading every response
+    // back (a borders snapshot takes ~30 ms) just to check its date froze the
+    // page for a second or more once a few were stored.
+    const expiry = createStore('philoterra-cache-expiry', 'expires')
     return {
       get: (key) => idbGet<CacheEntry>(key, store),
-      set: (key, entry) => idbSet(key, entry, store),
+      set: async (key, entry) => {
+        await idbSet(key, entry, store)
+        await idbSet(key, entry.expires, expiry)
+      },
       prune: async (isStale) => {
-        const all = await entries<string, CacheEntry>(store)
-        const stale = all.filter(([k, e]) => isStale(k, e)).map(([k]) => k)
+        const [stored, dates] = await Promise.all([
+          keys<string>(store),
+          entries<string, number>(expiry),
+        ])
+        const when = new Map(dates)
+        // No date: stored by an older version, or a write cut short. Stale either way.
+        const stale = stored.filter((k) => isStale(k, when.get(k)))
+        const present = new Set(stored)
+        const orphans = dates.map(([k]) => k).filter((k) => !present.has(k))
         if (stale.length) await delMany(stale, store)
+        if (stale.length || orphans.length) await delMany([...stale, ...orphans], expiry)
       },
     }
   } catch (e) {
@@ -125,6 +176,8 @@ export function createFetcher(deps: FetcherDeps = {}) {
   const now = deps.now ?? Date.now
   const intervals = deps.hostIntervals ?? DEFAULT_HOST_INTERVALS
   const retryDelayMs = deps.retryDelayMs ?? 1000
+  const timeoutMs = deps.timeoutMs ?? 15_000
+  const cacheReadTimeoutMs = deps.cacheReadTimeoutMs ?? 2000
   const appOrigin =
     deps.appOrigin === undefined
       ? typeof location === 'undefined'
@@ -161,11 +214,22 @@ export function createFetcher(deps: FetcherDeps = {}) {
   }
 
   async function readPersistent(key: string): Promise<CacheEntry | undefined> {
+    if (!persistent) return undefined
+    // A slow or stuck IndexedDB (busy disk, browser bugs) mustn't hold up the network.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const slow = new Promise<'slow'>((resolve) => {
+      timer = setTimeout(() => resolve('slow'), cacheReadTimeoutMs)
+    })
     try {
-      return await persistent?.get(key)
+      const entry = await Promise.race([persistent.get(key), slow])
+      if (entry !== 'slow') return entry
+      cacheTrouble('read', new Error(`no answer within ${cacheReadTimeoutMs} ms`))
+      return undefined
     } catch (e) {
       cacheTrouble('read', e)
       return undefined
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -183,17 +247,19 @@ export function createFetcher(deps: FetcherDeps = {}) {
     if (WIKIMEDIA_HOST.test(host)) headers.set('Api-User-Agent', USER_AGENT)
     const request = async () => {
       await waitForSlot(host)
-      const res = await fetchImpl(url, { ...opts.init, headers })
-      if (!res.ok) throw await failure(url, res)
-      return res
+      // The body is read inside the time limit too: it can stall as well.
+      return withTimeout(url, timeoutMs, async (signal) => {
+        const res = await fetchImpl(url, { ...opts.init, headers, signal })
+        if (!res.ok) throw await failure(url, res)
+        return (await res.json()) as T
+      })
     }
     // Free services drop the odd request; one quiet retry saves a "Try again".
-    const res = await request().catch(async (e: unknown) => {
+    const data = await request().catch(async (e: unknown) => {
       if (!isTransient(e)) throw e
       await new Promise((r) => setTimeout(r, retryDelayMs))
       return request()
     })
-    const data = (await res.json()) as T
 
     const entry = { expires: now() + ttl, data }
     remember(url, entry)
@@ -220,8 +286,8 @@ export function createFetcher(deps: FetcherDeps = {}) {
   /** Drop expired entries from on-device storage, and app files stored by older versions. */
   function prune(): Promise<void> {
     const t = now()
-    const isStale = (key: string, e: CacheEntry | undefined) => {
-      if (!e || e.expires <= t) return true
+    const isStale = (key: string, expires: number | undefined) => {
+      if (expires === undefined || expires <= t) return true
       try {
         return !persists(key)
       } catch {

@@ -10,4 +10,5 @@ export const satellitesLayer: LayerDef = {
   // Orbital elements are only good for predictions within a couple of weeks.
   supportsYear: (year) => withinDaysOfNow(year, 14),
   Panel: lazyNamed(() => import('./SatellitesPanel'), 'SatellitesPanel'),
+  preload: () => import('./SatellitesPanel'),
 }

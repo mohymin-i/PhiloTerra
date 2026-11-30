@@ -6,9 +6,13 @@ import { LayerMenu } from './components/LayerMenu'
 import { PlacePanel } from './components/PlacePanel'
 import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
+import { preloadLayers } from './layers/preload'
+import { useAppStore } from './state/store'
 
 export default function App() {
   useEffect(() => startUrlSync(), [])
+  // Shared data and code for the layers that are on, so the first place opens quickly.
+  useEffect(() => preloadLayers(useAppStore.getState().activeLayers), [])
 
   return (
     <div className="app">

@@ -1,5 +1,6 @@
 import type { LayerDef } from '../types'
 import { PeoplePanel } from './PeoplePanel'
+import { preloadPeopleIndex } from '../../data/history'
 
 export const peopleLayer: LayerDef = {
   id: 'people',
@@ -9,4 +10,5 @@ export const peopleLayer: LayerDef = {
   // The dataset starts around 3500 BCE.
   supportsYear: (year) => year >= -4000,
   Panel: PeoplePanel,
+  preload: preloadPeopleIndex,
 }

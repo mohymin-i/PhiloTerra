@@ -78,6 +78,9 @@ const loadGrid = loadOnce(async () => {
   return ctx.getImageData(0, 0, COLS, ROWS).data
 })
 
+/** Decodes the grid ahead of the first place (see LayerDef.preload). */
+export const preloadSkyglow = () => loadGrid()
+
 /** Estimated Bortle class for a place today. */
 export async function bortleAt(lat: number, lon: number): Promise<number> {
   const data = await loadGrid()

@@ -1,15 +1,18 @@
-import { memo, Suspense, useEffect } from 'react'
+import { memo, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from './ErrorBoundary'
+import { SectionLoading, useReportLoading } from './sectionLoading'
 import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
+import { useNearView } from '../lib/useNearView'
 import { layerSupports, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
 
 export function PlacePanel() {
+  const panel = useRef<HTMLElement>(null)
   const place = useAppStore((s) => s.place)
   // Panels follow the slider once it rests, not on every step of a drag.
   const year = useSettledValue(useAppStore((s) => s.year))
@@ -30,7 +33,7 @@ export function PlacePanel() {
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))
 
   return (
-    <aside className="place-panel panel" aria-label="Selected place">
+    <aside ref={panel} className="place-panel panel" aria-label="Selected place">
       <header>
         <div>
           <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
@@ -53,10 +56,32 @@ export function PlacePanel() {
       {panels.length === 0 ? (
         <p className="muted">Turn on layers to see what's here.</p>
       ) : (
-        panels.map((l) => <PanelSection key={l!.id} layer={l!} place={place} year={year} />)
+        panels.map((l) => (
+          <PanelSection key={l!.id} layer={l!} place={place} year={year} root={panel} />
+        ))
       )}
     </aside>
   )
+}
+
+/**
+ * A section loads once it comes within half a panel of view, so a new place
+ * fetches what's on screen (and just below it), not every section in the list.
+ */
+const NEAR_VIEW = '50% 0px'
+/** Height of a section that hasn't been shown yet. */
+const UNMEASURED_HEIGHT = 240
+/**
+ * Each layer's section height when last fully shown. A section waiting to
+ * load, or loading, keeps it, so the sections below stay where they were
+ * instead of sliding into view (and loading too) behind a one-line "Loading…".
+ */
+const sectionHeights = new Map<string, number>()
+
+/** A Suspense fallback that counts as loading for its section. */
+function LoadingLine() {
+  useReportLoading(true)
+  return <p className="muted small">Loading…</p>
 }
 
 /** Memoized so a panel re-renders only when its place or (settled) year changes. */
@@ -64,30 +89,65 @@ const PanelSection = memo(function PanelSection({
   layer,
   place,
   year,
+  root,
 }: {
   layer: LayerDef
   place: Place
   year: number
+  root: RefObject<HTMLElement | null>
 }) {
   const Panel = layer.Panel!
+  const section = useRef<HTMLElement>(null)
+  const near = useNearView(section, root, NEAR_VIEW)
+  // Once shown for a place, a section stays when scrolled past.
+  const placeKey = `${place.lat},${place.lon}`
+  const [shownFor, setShownFor] = useState<string | null>(null)
+  if (near && shownFor !== placeKey) setShownFor(placeKey)
+  const shown = near || shownFor === placeKey
+
+  // How many things inside are loading (see sectionLoading.ts).
+  const [loading, setLoading] = useState(0)
+  const reportLoading = useCallback(() => {
+    setLoading((n) => n + 1)
+    return () => setLoading((n) => n - 1)
+  }, [])
+  const settled = shown && loading === 0
+
+  useEffect(() => {
+    const el = section.current
+    if (!settled || !el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => sectionHeights.set(layer.id, el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [settled, layer.id])
+
   return (
-    <section>
+    <section
+      ref={section}
+      style={settled ? undefined : { minHeight: sectionHeights.get(layer.id) ?? UNMEASURED_HEIGHT }}
+    >
       <h3>{layer.name}</h3>
-      <ErrorBoundary
-        resetKey={`${place.lat},${place.lon},${year}`}
-        fallback={(reset) => (
-          <p className="muted small">
-            This section couldn't be shown.{' '}
-            <button className="link-button" onClick={reset}>
-              Try again
-            </button>
-          </p>
-        )}
-      >
-        <Suspense fallback={<p className="muted small">Loading…</p>}>
-          <Panel place={place} year={year} />
-        </Suspense>
-      </ErrorBoundary>
+      {shown ? (
+        <SectionLoading.Provider value={reportLoading}>
+          <ErrorBoundary
+            resetKey={`${place.lat},${place.lon},${year}`}
+            fallback={(reset) => (
+              <p className="muted small">
+                This section couldn't be shown.{' '}
+                <button className="link-button" onClick={reset}>
+                  Try again
+                </button>
+              </p>
+            )}
+          >
+            <Suspense fallback={<LoadingLine />}>
+              <Panel place={place} year={year} />
+            </Suspense>
+          </ErrorBoundary>
+        </SectionLoading.Provider>
+      ) : (
+        <p className="muted small">Loading…</p>
+      )}
     </section>
   )
 })

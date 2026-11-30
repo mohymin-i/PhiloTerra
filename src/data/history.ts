@@ -59,6 +59,12 @@ async function loadIndex(kind: Kind): Promise<Set<string>> {
   return new Set(await fetchJson<string[]>(dataUrl(`history/${kind}/index.json`), { ttlMs: DAY }))
 }
 
+/** Loads the people index ahead of the first place (see LayerDef.preload). */
+export const preloadPeopleIndex = () => tileIndexes.people()
+
+/** Loads the events index ahead of the first place (see LayerDef.preload). */
+export const preloadEventsIndex = () => tileIndexes.events()
+
 /** One tile's rows, most notable first. */
 function loadTile<T>(kind: Kind, key: string): Promise<T[]> {
   return fetchJson<T[]>(dataUrl(`history/${kind}/${key}.json`), { ttlMs: 30 * DAY })

@@ -17,6 +17,9 @@ const countries = loadOnce(() =>
   fetchJson<Record<string, CountryFacts>>(dataUrl('culture/countries.json'), { ttlMs: 30 * DAY }),
 )
 
+/** Loads the country facts ahead of the first place (see LayerDef.preload). */
+export const preloadCountries = () => countries()
+
 /** Facts for an ISO 3166-1 alpha-2 code, or null for a code Wikidata has none for. */
 export async function countryFacts(iso: string): Promise<CountryFacts | null> {
   return (await countries())[iso.toUpperCase()] ?? null
