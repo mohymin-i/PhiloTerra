@@ -4,31 +4,32 @@
  * Keep the two in step.
  */
 :root {
-  --bg: #0b0f17;
-  --panel: rgba(14, 20, 32, 0.86);
-  --panel-border: rgba(255, 255, 255, 0.1);
-  --text: #e6e9ef;
-  --muted: #98a2b3;
-  --accent: #f5b642;
-  --accent-soft: rgba(245, 182, 66, 0.18);
-  --button-bg: rgba(255, 255, 255, 0.06);
-  --button-hover: rgba(255, 255, 255, 0.12);
-  --input-bg: rgba(0, 0, 0, 0.3);
-  --checkbox-border: rgba(255, 255, 255, 0.35);
-  --hover: rgba(255, 255, 255, 0.08);
+  --bg: #1f1f1f;
+  --panel: rgba(24, 24, 24, 0.94);
+  --panel-border: #2b2b2b;
+  --text: #cccccc;
+  --muted: #9d9d9d;
+  --accent: #3794ff;
+  --accent-soft: rgba(55, 148, 255, 0.18);
+  --button-bg: #313131;
+  --button-hover: #3c3c3c;
+  --input-bg: #313131;
+  --checkbox-border: #6e6e6e;
+  --hover: #2a2d2e;
   --surface: rgba(255, 255, 255, 0.06);
-  --divider: rgba(255, 255, 255, 0.05);
-  --link: #8fb8ff;
-  --error: #e5484d;
-  --error-soft: rgba(229, 72, 77, 0.12);
-  --track: rgba(255, 255, 255, 0.18);
-  --scrollbar: rgba(255, 255, 255, 0.2);
-  --shadow: rgba(0, 0, 0, 0.6);
+  --divider: #2b2b2b;
+  --link: #88a3e8;
+  --error: #f85149;
+  --error-soft: rgba(248, 81, 73, 0.12);
+  --track: #454545;
+  --scrollbar: rgba(121, 121, 121, 0.4);
+  --shadow: rgba(0, 0, 0, 0.36);
   --chart-grid: rgba(255, 255, 255, 0.08);
   --chart-axis: rgba(255, 255, 255, 0.35);
   /* Chart series: categorical slots validated for both themes' panels (dataviz skill). */
   --series-1: #3987e5;
   --series-2: #d95926;
+  --marker: #b32424;
   /* The design is square-cornered throughout: no border-radius anywhere. */
   --control-h: 40px;
   --gutter: 12px;
@@ -38,6 +39,10 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Wikipedia's serif, for the wordmark and the place panel's article headings. */
+  --serif: 'Linux Libertine', 'Georgia', 'Times', serif;
+  /* VS Code's editor fonts, for coordinates and the date. */
+  --mono: ui-monospace, Menlo, Monaco, Consolas, 'Cascadia Mono', 'Courier New', monospace;
 
   font: 15px/1.45 var(--sans);
   color: var(--text);
@@ -121,7 +126,7 @@ input[type='checkbox']:checked::after {
   transform: translateY(-1px) rotate(-45deg);
 }
 /*
- * Sliders: a flat track that fills with gold up to a square thumb. The fill
+ * Sliders: a flat track that fills with the accent up to a square thumb. The fill
  * follows --p (0–1), which the component sets from its value.
  */
 input[type='range'] {
@@ -246,13 +251,17 @@ h3 {
   align-items: center;
   gap: 8px;
   height: var(--control-h);
-  font-size: 1.05rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: normal;
+  font-variant-caps: small-caps;
   letter-spacing: 0.04em;
-  padding: 0 4px;
-  /* It sits on the map: a halo in the theme's background keeps it readable. */
-  text-shadow:
-    0 0 3px var(--bg),
-    0 1px 4px var(--bg);
+  padding: 0 10px;
+  /* Wikipedia's serif wordmark on a bar like VS Code's title bar: a halo
+     alone doesn't keep thin serif letters readable over the map's labels. */
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(8px);
 }
 .brand img {
   width: 24px;
@@ -413,7 +422,18 @@ h3 {
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
+}
+/* The place panel reads like a Wikipedia article: a serif title, and serif
+   section headings over a grey rule. */
+.place-panel header h2 {
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: normal;
+}
+.place-panel .coords {
+  margin: 2px 0 0;
+  font-family: var(--mono);
 }
 .place-panel header button {
   flex: none;
@@ -424,8 +444,18 @@ h3 {
   line-height: 1;
 }
 .place-panel section {
-  border-top: 1px solid var(--panel-border);
   padding: 10px 0;
+}
+.place-panel section > h3 {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--panel-border);
+  margin-bottom: 8px;
 }
 
 /* Time slider */
@@ -442,6 +472,7 @@ h3 {
   display: flex;
 }
 .time-label {
+  font-family: var(--mono);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   min-width: 7em;
@@ -677,7 +708,7 @@ a:hover {
 .map-root .maplibregl-ctrl-attrib a:hover {
   color: var(--text);
 }
-/* The selected place: a gold diamond centred on the point (see src/map/placeMarker.ts). */
+/* The selected place: a red diamond centred on the point (see src/map/placeMarker.ts). */
 .place-marker {
   width: calc(22px * var(--scale, 1));
   height: calc(22px * var(--scale, 1));
@@ -687,7 +718,7 @@ a:hover {
   content: '';
   position: absolute;
   inset: 18%;
-  background: var(--accent);
+  background: var(--marker);
   border: 2px solid var(--bg);
   box-shadow: 0 1px 4px var(--shadow);
   transform: rotate(45deg);
@@ -729,7 +760,7 @@ a:hover {
   stroke-dasharray: 3 3;
 }
 .chart .mark-x {
-  stroke: var(--accent);
+  stroke: var(--text);
   stroke-width: 1.5;
 }
 .chart .crosshair {
@@ -840,12 +871,16 @@ button.primary {
   border-color: var(--accent);
   margin-bottom: 8px;
 }
+/* Facts in a box, like a Wikipedia infobox. */
 .facts {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 10px;
   font-size: 0.88rem;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--panel-border);
 }
 .facts dt {
   color: var(--muted);
@@ -949,7 +984,7 @@ button.primary {
 .settings-menu > button:hover {
   background: var(--hover);
 }
-/* An open menu's button keeps a gold underline. */
+/* An open menu's button keeps an accent underline, like VS Code's active tab. */
 .explore-menu > button[aria-expanded='true'],
 .layer-menu > button[aria-expanded='true'],
 .settings-menu > button[aria-expanded='true'] {

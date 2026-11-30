@@ -37,7 +37,7 @@ export function PlacePanel() {
       <header>
         <div>
           <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
-          <p className="muted small">
+          <p className="muted small coords">
             {formatLatitude(place.lat, 3)}, {formatLongitude(place.lon, 3)}
           </p>
           {geocoded.error !== undefined && (
