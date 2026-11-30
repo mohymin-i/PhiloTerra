@@ -35,6 +35,11 @@ function Country({ iso, year }: { iso: string; year: number }) {
   const population = useQuery(`wb:${iso}:population`, () => indicatorSeries(iso, 'population'))
   const life = useQuery(`wb:${iso}:life`, () => indicatorSeries(iso, 'lifeExpectancy'))
   const gdp = useQuery(`wb:${iso}:gdp`, () => indicatorSeries(iso, 'gdpPerCapita'))
+  // Shown with population; a failure says so instead of quietly leaving the figure out.
+  const failed = [
+    { what: 'life expectancy', query: life },
+    { what: 'GDP', query: gdp },
+  ].filter((f) => f.query.error !== undefined)
 
   return (
     <>
@@ -48,6 +53,14 @@ function Country({ iso, year }: { iso: string; year: number }) {
       >
         {(series) => <Indicators year={year} population={series} life={life.data} gdp={gdp.data} />}
       </QueryStatus>
+      {failed.length > 0 && (
+        <p className="muted small" role="alert">
+          Couldn't load {failed.map((f) => f.what).join(' or ')} right now.{' '}
+          <button className="link-button" onClick={() => failed.forEach((f) => f.query.retry?.())}>
+            Try again
+          </button>
+        </p>
+      )}
     </>
   )
 }

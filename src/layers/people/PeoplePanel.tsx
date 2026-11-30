@@ -1,7 +1,6 @@
 import { AroundList } from '../../components/AroundList'
 import { ExternalLink } from '../../components/ui'
 import { lifespan, peopleAround, peopleNear, type NearbyPerson } from '../../data/history'
-import { coordKey } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
 import { wikidataArticleUrl } from '../../lib/wiki'
 import type { PanelProps } from '../types'
@@ -12,7 +11,7 @@ function relation(p: NearbyPerson): string {
 }
 
 export function PeoplePanel({ place, year }: PanelProps) {
-  const query = useQuery(`people:${coordKey(place, 2)}`, () => peopleNear(place.lat, place.lon))
+  const query = useQuery(`people:${place.lat},${place.lon}`, () => peopleNear(place.lat, place.lon))
   return (
     <AroundList
       query={query}

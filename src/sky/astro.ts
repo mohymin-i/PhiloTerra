@@ -146,14 +146,23 @@ export function phaseName(angle: number): string {
   return names[Math.round(mod(angle, 360) / 45) % 8]
 }
 
-export function moonInfo(place: LatLon, t: AstroTime): MoonInfo {
-  const obs = observer(place)
-  const start = localMidnight(t, place.lon)
+/** The Moon's phase alone: cheap enough for every planetarium frame, unlike `moonInfo`'s searches. */
+export function moonPhase(
+  t: AstroTime,
+): Pick<MoonInfo, 'phaseAngle' | 'phaseName' | 'illuminated'> {
   const phaseAngle = MoonPhase(t)
   return {
     phaseAngle,
     phaseName: phaseName(phaseAngle),
     illuminated: Illumination(Body.Moon, t).phase_fraction,
+  }
+}
+
+export function moonInfo(place: LatLon, t: AstroTime): MoonInfo {
+  const obs = observer(place)
+  const start = localMidnight(t, place.lon)
+  return {
+    ...moonPhase(t),
     moonrise: SearchRiseSet(Body.Moon, obs, +1, start, 1),
     moonset: SearchRiseSet(Body.Moon, obs, -1, start, 1),
     nextFull: SearchMoonPhase(180, t, 40),

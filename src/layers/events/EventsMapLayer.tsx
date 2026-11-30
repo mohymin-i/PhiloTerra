@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Map as MlMap } from 'maplibre-gl'
 import { MapLayerStatus } from '../../components/ui'
 import { eventsAround, eventsInBBox } from '../../data/history'
-import type { BBox } from '../../lib/geo'
+import { bboxFromBounds, type BBox } from '../../lib/geo'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery } from '../../lib/useQuery'
 import { usePopupOnClick } from '../../map/usePopupOnClick'
@@ -26,7 +26,7 @@ const MAX_SHOWN = 400
 function viewBox(map: MlMap): BBox | null {
   if (map.getZoom() < EVENTS_MIN_ZOOM) return null
   const b = map.getBounds()
-  return { south: b.getSouth(), north: b.getNorth(), west: b.getWest(), east: b.getEast() }
+  return bboxFromBounds(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())
 }
 
 /**

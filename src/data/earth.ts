@@ -143,11 +143,13 @@ export async function gridElevation(lat: number, lon: number): Promise<number> {
   return g[r * GRID_COLS + c]
 }
 
-/** Best elevation for a point: precise on land, coarse depth at sea. */
+/** Best elevation for a point (to 4 decimals, ~10 m): precise on land, coarse depth at sea. */
 export async function elevationAt(
-  lat: number,
-  lon: number,
+  latitude: number,
+  longitude: number,
 ): Promise<{ metres: number; atSea: boolean }> {
+  const lat = Number(latitude.toFixed(4))
+  const lon = Number(longitude.toFixed(4))
   const land = await landElevation(lat, lon)
   if (land !== 0) return { metres: land, atSea: false }
   const coarse = await gridElevation(lat, lon)

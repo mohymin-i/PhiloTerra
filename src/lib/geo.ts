@@ -56,6 +56,16 @@ export function bboxAround(lat: number, lon: number, radiusKm: number): BBox {
   }
 }
 
+/**
+ * A bbox from map bounds, whose longitudes run past ±180° when the view
+ * crosses the antimeridian (east 190 is −170): wrapped, so west > east marks
+ * the crossing, as `tileKeysForBBox` expects.
+ */
+export function bboxFromBounds(south: number, west: number, north: number, east: number): BBox {
+  if (east - west >= 360) return { south, north, west: -180, east: 180 }
+  return { south, north, west: wrapLongitude(west), east: wrapLongitude(east) }
+}
+
 /** Keys ("latIndex_lonIndex") of the grid tiles of a given size covering a bbox. */
 export function tileKeysForBBox(box: BBox, tileDeg: number): string[] {
   const keys: string[] = []
@@ -76,9 +86,4 @@ export function tileKeysForBBox(box: BBox, tileDeg: number): string[] {
     }
   }
   return [...new Set(keys)]
-}
-
-export function formatDistance(km: number): string {
-  if (km < 1) return `${Math.round(km * 1000)} m`
-  return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`
 }
