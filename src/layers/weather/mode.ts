@@ -14,6 +14,4 @@ export function weatherMode(year: number, now: number): WeatherMode {
   return year < PROJECTION_END_YEAR + 1 ? 'projection' : 'beyond-projections'
 }
 
-export const formatTemp = (c: number) => `${Math.round(c)}°C`
-export const formatTempPrecise = (c: number) => `${c.toFixed(1)}°C`
-export const formatPrecip = (mm: number) => `${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm`
+// Values are formatted in the user's units by src/lib/units.ts.

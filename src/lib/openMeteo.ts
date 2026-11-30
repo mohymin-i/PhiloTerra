@@ -60,7 +60,12 @@ export interface DailyWeather {
   code: number | null
   max: number | null
   min: number | null
+  /** All precipitation, mm of water (rain plus melted snow). */
   precip: number | null
+  /** Rain, showers included, mm. */
+  rain: number | null
+  /** Fresh snow, cm (as it lies, not melted). */
+  snowfall: number | null
 }
 
 export interface Forecast {
@@ -80,6 +85,15 @@ interface DailyBlock {
   temperature_2m_max: (number | null)[]
   temperature_2m_min: (number | null)[]
   precipitation_sum: (number | null)[]
+  rain_sum?: (number | null)[]
+  showers_sum?: (number | null)[]
+  snowfall_sum?: (number | null)[]
+}
+
+/** Rain and showers together, or null if neither is known. */
+function rainOn(d: DailyBlock, i: number): number | null {
+  const parts = [d.rain_sum?.[i], d.showers_sum?.[i]].filter((v): v is number => v != null)
+  return parts.length ? parts.reduce((a, b) => a + b, 0) : null
 }
 
 function toDaily(d: DailyBlock): DailyWeather[] {
@@ -89,10 +103,13 @@ function toDaily(d: DailyBlock): DailyWeather[] {
     max: d.temperature_2m_max[i],
     min: d.temperature_2m_min[i],
     precip: d.precipitation_sum[i],
+    rain: rainOn(d, i),
+    snowfall: d.snowfall_sum?.[i] ?? null,
   }))
 }
 
-const DAILY_VARS = 'temperature_2m_max,temperature_2m_min,precipitation_sum'
+const DAILY_VARS =
+  'temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,showers_sum,snowfall_sum'
 
 interface ForecastResponse {
   current: {
