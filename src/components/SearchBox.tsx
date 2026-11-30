@@ -19,7 +19,13 @@ export function SearchBox() {
             setError(false)
           }
         })
-        .catch(() => !cancelled && setError(true))
+        .catch((e: unknown) => {
+          console.warn('PhiloTerra: place search failed', e)
+          if (cancelled) return
+          // Don't leave an earlier query's results under the error.
+          setResults([])
+          setError(true)
+        })
     }, 400)
     return () => {
       cancelled = true
@@ -27,7 +33,9 @@ export function SearchBox() {
     }
   }, [query])
 
-  const shown = query.trim().length < 2 ? [] : results
+  // Results and errors belong to a query; an emptied box shows neither.
+  const searching = query.trim().length >= 2
+  const shown = searching ? results : []
 
   function choose(r: GeocodeResult) {
     const { setPlace, flyTo } = useAppStore.getState()
@@ -46,7 +54,7 @@ export function SearchBox() {
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && shown[0] && choose(shown[0])}
       />
-      {error && <p className="muted small">Search is unavailable right now.</p>}
+      {error && searching && <p className="muted small">Search is unavailable right now.</p>}
       {shown.length > 0 && (
         <ul className="search-results">
           {shown.map((r) => (

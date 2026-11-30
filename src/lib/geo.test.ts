@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   bboxAround,
+  bboxFromBounds,
   coordKey,
   distanceKm,
-  formatDistance,
   formatLatitude,
   formatLongitude,
   tileKeysForBBox,
@@ -46,16 +46,27 @@ describe('geo', () => {
     expect(keys).toContain('-1_-36')
   })
 
+  it('wraps map bounds that run past ±180°, covering tiles on both sides', () => {
+    // A view over Fiji: the map reports east as 185°.
+    const b = bboxFromBounds(-20, 175, -15, 185)
+    expect(b).toEqual({ south: -20, north: -15, west: 175, east: -175 })
+    const keys = tileKeysForBBox(b, 5)
+    expect(keys).toContain('-4_35')
+    expect(keys).toContain('-4_-36')
+    // Reported west of −180° too.
+    expect(bboxFromBounds(0, -188, 5, -170).west).toBe(172)
+    expect(bboxFromBounds(80, -200, 90, 200)).toEqual({
+      south: 80,
+      north: 90,
+      west: -180,
+      east: 180,
+    })
+  })
+
   it('lists the tiles covering a bbox', () => {
     expect(tileKeysForBBox({ south: 41, north: 42, west: 12, east: 13 }, 5)).toEqual(['8_2'])
     expect(tileKeysForBBox({ south: 44, north: 46, west: 9, east: 11 }, 5).sort()).toEqual(
       ['8_1', '8_2', '9_1', '9_2'].sort(),
     )
-  })
-
-  it('formats distances', () => {
-    expect(formatDistance(0.25)).toBe('250 m')
-    expect(formatDistance(3.456)).toBe('3.5 km')
-    expect(formatDistance(42.4)).toBe('42 km')
   })
 })

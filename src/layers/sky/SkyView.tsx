@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { AstroTime, Body } from 'astronomy-engine'
 import { useAppStore } from '../../state/store'
 import type { LatLon } from '../../lib/geo'
@@ -12,7 +12,7 @@ import {
   formatSolarDate,
   formatSolarTime,
   localMidnight,
-  moonInfo,
+  moonPhase,
   solarDayFraction,
   tonight,
   yearOfAstroTime,
@@ -27,7 +27,6 @@ import {
   skyColor,
   unproject,
   type DomeView,
-  type Matrix,
 } from '../../sky/project'
 import { useBortle } from './useBortle'
 
@@ -95,49 +94,40 @@ export function SkyView({ onClose }: { onClose: () => void }) {
     rotation,
   }
 
+  // Where everything is in the sky depends on the moment and the place, not on
+  // how the dome is turned or zoomed: work it out once, not on every frame of a drag.
+  const sky = useMemo(() => {
+    const at = astroTimeForYear(year)
+    return at ? skyAt({ lat: place.lat, lon: place.lon }, at, year, catalog.data) : null
+  }, [place.lat, place.lon, year, catalog.data])
+
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !t) return
+    if (!canvas || !sky) return
     const dpr = window.devicePixelRatio || 1
     canvas.width = size.w * dpr
     canvas.height = size.h * dpr
     const ctx = canvas.getContext('2d')!
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const scene: Scene = { ctx, view, width: size.w, height: size.h, hits: [], labels: [] }
-    const sun = bodyHorizontal(Body.Sun, place, t)
 
     ctx.save()
-    drawDome(scene, sun.altitude)
+    drawDome(scene, sky.sun.altitude)
     // Stars wait for the light-pollution estimate rather than assume a pristine sky.
-    if (catalog.data && bortle.data !== undefined) {
+    if (catalog.data && sky.stars && bortle.data !== undefined) {
       // Twilight or light pollution, whichever hides more stars.
-      const limit = Math.min(limitingMagnitude(sun.altitude), nightLimit(bortle.data, year))
-      const rot = eqjToHor(place, t)
-      const years = year - 2000
-      const pos = catalog.data.stars.map((s) => horizontal(rot, starVector(s, years)))
-      if (lines) drawConstellations(scene, catalog.data, pos, rot, years, labels)
-      drawStars(scene, catalog.data.stars, pos, limit, labels)
+      const limit = Math.min(limitingMagnitude(sky.sun.altitude), nightLimit(bortle.data, year))
+      if (lines) drawConstellations(scene, catalog.data, sky.stars, sky.constellationNames, labels)
+      drawStars(scene, catalog.data.stars, sky.stars, limit, labels)
     }
-    drawSolarSystem(scene, place, t, sun)
+    drawSolarSystem(scene, sky)
     placeLabels(ctx, scene.labels)
     ctx.restore()
     drawHorizon(scene)
     hits.current = scene.hits
-    // `view`, `t` and `place` are derived from the listed state.
+    // `view` is derived from the listed state.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    catalog.data,
-    bortle.data,
-    place.lat,
-    place.lon,
-    year,
-    size,
-    rotation,
-    zoom,
-    offset,
-    lines,
-    labels,
-  ])
+  }, [sky, catalog.data, bortle.data, year, size, rotation, zoom, offset, lines, labels])
 
   function screenAngle(x: number, y: number) {
     return (Math.atan2(x - view.cx, view.cy - y) * 180) / Math.PI
@@ -312,6 +302,45 @@ interface Scene {
 
 type Horizontal = { alt: number; az: number }
 
+/** A body's place in the sky, in astronomy-engine's terms (degrees). */
+type BodyPosition = { altitude: number; azimuth: number }
+
+/** Everything's position in the sky for one place and moment. */
+interface SkyPositions {
+  sun: BodyPosition
+  moon: BodyPosition & { phaseName: string; illuminated: number }
+  planets: (BodyPosition & { name: string })[]
+  /** Per catalog star (null until the catalog loads). */
+  stars: Horizontal[] | null
+  /** Where each constellation's name goes: the mean direction of its stars. */
+  constellationNames: { name: string; at: Horizontal }[] | null
+}
+
+function skyAt(place: LatLon, t: AstroTime, year: number, catalog?: Catalog): SkyPositions {
+  const position = (body: Body): BodyPosition => {
+    const h = bodyHorizontal(body, place, t)
+    return { altitude: h.altitude, azimuth: h.azimuth }
+  }
+  let stars: Horizontal[] | null = null
+  let constellationNames: SkyPositions['constellationNames'] = null
+  if (catalog) {
+    const rot = eqjToHor(place, t)
+    const years = year - 2000
+    stars = catalog.stars.map((s) => horizontal(rot, starVector(s, years)))
+    constellationNames = catalog.constellations.map((c) => {
+      const members = [...new Set(c.lines.flat())].map((i) => starVector(catalog.stars[i], years))
+      return { name: c.name, at: horizontal(rot, meanDirection(members)) }
+    })
+  }
+  return {
+    sun: position(Body.Sun),
+    moon: { ...position(Body.Moon), ...moonPhase(t) },
+    planets: PLANETS.map((body) => ({ name: body, ...position(body) })),
+    stars,
+    constellationNames,
+  }
+}
+
 /** Dome radius on screen. */
 const domeRadius = (view: DomeView) => view.radius * view.zoom
 
@@ -331,8 +360,7 @@ function drawConstellations(
   scene: Scene,
   catalog: Catalog,
   pos: Horizontal[],
-  rot: Matrix,
-  years: number,
+  names: SkyPositions['constellationNames'],
   withLabels: boolean,
 ) {
   const { ctx, view } = scene
@@ -350,13 +378,13 @@ function drawConstellations(
       })
       ctx.stroke()
     }
-    if (!withLabels) continue
-    const stars = [...new Set(c.lines.flat())].map((i) => starVector(catalog.stars[i], years))
-    const h = horizontal(rot, meanDirection(stars))
+  }
+  if (!withLabels || !names) return
+  for (const { name, at: h } of names) {
     if (h.alt <= 3) continue
     const q = project(view, h.alt, h.az)
     scene.labels.push({
-      text: c.name.toUpperCase(),
+      text: name.toUpperCase(),
       x: q.x,
       y: q.y,
       align: 'center',
@@ -419,16 +447,11 @@ function drawStars(
 }
 
 /** Planets, the Moon (with its phase) and the Sun, when up. */
-function drawSolarSystem(
-  scene: Scene,
-  place: LatLon,
-  t: AstroTime,
-  sun: { altitude: number; azimuth: number },
-) {
+function drawSolarSystem(scene: Scene, { sun, moon, planets }: SkyPositions) {
   const { ctx, view } = scene
   const scale = Math.sqrt(view.zoom)
-  for (const body of PLANETS) {
-    const h = bodyHorizontal(body, place, t)
+  for (const h of planets) {
+    const body = h.name
     if (h.altitude < 0) continue
     const q = project(view, h.altitude, h.azimuth)
     ctx.fillStyle = '#ffe9a8'
@@ -446,18 +469,16 @@ function drawSolarSystem(
     })
     scene.hits.push({ x: q.x, y: q.y, label: body, detail: 'planet' })
   }
-  const moon = bodyHorizontal(Body.Moon, place, t)
   if (moon.altitude > -1) {
     const q = project(view, moon.altitude, moon.azimuth)
-    const m = moonInfo(place, t)
     // The lit limb faces the Sun, wherever it is (below the horizon too).
     const sq = project(view, sun.altitude, sun.azimuth)
-    drawMoon(ctx, q.x, q.y, 9 * scale, m.illuminated, Math.atan2(sq.y - q.y, sq.x - q.x))
+    drawMoon(ctx, q.x, q.y, 9 * scale, moon.illuminated, Math.atan2(sq.y - q.y, sq.x - q.x))
     scene.hits.push({
       x: q.x,
       y: q.y,
       label: 'Moon',
-      detail: `${m.phaseName}, ${Math.round(m.illuminated * 100)}% lit`,
+      detail: `${moon.phaseName}, ${Math.round(moon.illuminated * 100)}% lit`,
     })
   }
   if (sun.altitude > -1) {
