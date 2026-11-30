@@ -31,6 +31,12 @@ export interface LayerDef {
   /** The layer draws its own place marker (e.g. at an ancient position). */
   hidesPlaceMarker?: boolean
   Panel?: ComponentType<PanelProps>
+  /**
+   * Fetches what the layer's first use would otherwise wait for (shared
+   * indexes, its code), so the first place opens as fast as later ones. Run
+   * once the app is idle (src/layers/preload.ts): nothing per place, no API calls.
+   */
+  preload?: () => Promise<unknown>
 }
 
 export function layerSupports(layer: LayerDef, year: number): boolean {

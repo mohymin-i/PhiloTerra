@@ -1,6 +1,7 @@
 import type { LayerDef } from '../types'
 import { EventsPanel } from './EventsPanel'
 import { EventsMapLayer } from './EventsMapLayer'
+import { preloadEventsIndex } from '../../data/history'
 
 export const eventsLayer: LayerDef = {
   id: 'events',
@@ -11,4 +12,5 @@ export const eventsLayer: LayerDef = {
   supportsYear: (year) => year >= -4000,
   Panel: EventsPanel,
   MapLayer: EventsMapLayer,
+  preload: preloadEventsIndex,
 }

@@ -30,6 +30,9 @@ const tileIndex = loadOnce(async () => {
   return new Set(await fetchJson<string[]>(dataUrl('climate/index.json'), { ttlMs: DAY }))
 })
 
+/** Loads the tile index ahead of the first place (see LayerDef.preload). */
+export const preloadClimateIndex = () => tileIndex()
+
 export function cellFor(lat: number, lon: number): [number, number] {
   const r = clamp(Math.round((LAT0 - lat) / STEP), 0, ROWS - 1)
   return [r, mod(Math.round((lon - LON0) / STEP), COLS)]

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createFetcher, FetchError, type CacheEntry, type PersistentCache } from './fetcher'
+import {
+  createFetcher,
+  FetchError,
+  FetchTimeout,
+  type CacheEntry,
+  type PersistentCache,
+} from './fetcher'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status })
@@ -134,6 +140,42 @@ describe('fetcher retries', () => {
     await expect(fetchJson('https://example.com/missing')).rejects.toBeInstanceOf(FetchError)
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
+
+  it('gives up on a stalled request, so "Try again" really asks again', async () => {
+    vi.useFakeTimers()
+    const stalled = () => new Promise<Response>(() => {})
+    const fetchImpl = vi
+      .fn()
+      .mockImplementationOnce(stalled)
+      .mockImplementationOnce(stalled)
+      .mockResolvedValueOnce(jsonResponse({ ok: true }))
+    const { fetchJson } = createFetcher({
+      fetchImpl,
+      cache: null,
+      retryDelayMs: 10,
+      timeoutMs: 1000,
+    })
+    const first = fetchJson('https://example.com/x').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(1000 + 10 + 1000)
+    const error = await first
+    expect(error).toBeInstanceOf(FetchTimeout)
+    // The stalled request was aborted, not left running.
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+    expect(await fetchJson('https://example.com/x')).toEqual({ ok: true })
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks the network when the on-device cache is too slow to answer', async () => {
+    vi.useFakeTimers()
+    const stuck: PersistentCache = { get: () => new Promise(() => {}), set: async () => {} }
+    const fetchImpl = vi.fn(async () => jsonResponse({ a: 1 }))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fetchJson } = createFetcher({ fetchImpl, cache: stuck, cacheReadTimeoutMs: 500 })
+    const result = fetchJson('https://example.com/x')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await result).toEqual({ a: 1 })
+    warn.mockRestore()
+  })
 })
 
 describe('fetcher memory limits', () => {
@@ -149,17 +191,24 @@ describe('fetcher memory limits', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(MEMORY_ENTRIES + 2)
   })
 
-  it('prunes expired entries, and app files older versions stored', async () => {
-    const store = new Map<string, CacheEntry>([
-      ['https://example.com/old', { expires: 5, data: 1 }],
-      ['https://example.com/fresh', { expires: 50, data: 2 }],
-      ['https://app.example/data/sky/stars.json', { expires: 50, data: 3 }],
+  it('prunes expired, undated and app-file entries by their dates alone', async () => {
+    const store = new Map<string, unknown>([
+      ['https://example.com/old', 1],
+      ['https://example.com/fresh', 2],
+      ['https://example.com/undated', 3],
+      ['https://app.example/data/sky/stars.json', 4],
+    ])
+    // Expiry dates are kept apart from the responses, as on the device.
+    const dates = new Map([
+      ['https://example.com/old', 5],
+      ['https://example.com/fresh', 50],
+      ['https://app.example/data/sky/stars.json', 50],
     ])
     const cache: PersistentCache = {
-      get: async (k) => store.get(k),
-      set: async (k, e) => void store.set(k, e),
+      get: async () => undefined,
+      set: async () => {},
       prune: async (isStale) => {
-        for (const [k, e] of store) if (isStale(k, e)) store.delete(k)
+        for (const k of store.keys()) if (isStale(k, dates.get(k))) store.delete(k)
       },
     }
     await createFetcher({ cache, now: () => 10, appOrigin: 'https://app.example' }).prune()

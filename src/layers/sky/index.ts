@@ -11,4 +11,10 @@ export const skyLayer: LayerDef = {
   description: 'Sun, Moon, planets and eclipses for the place and time, plus a planetarium.',
   supportsYear: skySupportsYear,
   Panel: lazyNamed(() => import('./SkyPanel'), 'SkyPanel'),
+  // The panel's code (with astronomy-engine) and the light-pollution grid.
+  preload: () =>
+    Promise.all([
+      import('./SkyPanel'),
+      import('../../sky/skyglow').then((m) => m.preloadSkyglow()),
+    ]),
 }

@@ -9,6 +9,8 @@ import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { placeMarker } from './placeMarker'
 import { layerSupports } from '../layers/types'
+import { retryFailedTiles, type TileRetry } from './tileRetry'
+import { flightMs } from './flight'
 
 /** Free OpenStreetMap vector tiles, no API key required. */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
@@ -19,6 +21,9 @@ export function GlobeMap() {
   const mapRef = useRef<MlMap | null>(null)
   // The base style failed to load (offline, flaky mobile data, DNS…).
   const [failed, setFailed] = useState(false)
+  // Tiles in view that still failed after retrying (see tileRetry.ts).
+  const [missingTiles, setMissingTiles] = useState(0)
+  const tileRetry = useRef<TileRetry | null>(null)
 
   // Create the map once.
   useEffect(() => {
@@ -48,10 +53,13 @@ export function GlobeMap() {
       m.setProjection({ type: 'globe' })
       setMap(m)
     })
-    // Errors before the style loads leave a blank map; later ones are just tiles.
+    // Errors before the style loads leave a blank map. Later ones are mostly
+    // tiles, which MapLibre never asks for again: retry those, or a square of
+    // the map would stay blank.
     m.on('error', () => {
       if (!styleLoaded) setFailed(true)
     })
+    tileRetry.current = retryFailedTiles(m, setMissingTiles)
     m.on('moveend', () => {
       const c = m.getCenter()
       useAppStore.getState().setView({ lat: c.lat, lon: c.lng, zoom: m.getZoom() })
@@ -67,6 +75,8 @@ export function GlobeMap() {
     })
 
     return () => {
+      tileRetry.current?.stop()
+      tileRetry.current = null
       setMap(null)
       mapRef.current = null
       m.remove()
@@ -76,7 +86,13 @@ export function GlobeMap() {
   return (
     <div className="map-root">
       <div ref={container} className="map-canvas" />
-      {map && <MapChildren map={map} />}
+      {map && (
+        <MapChildren
+          map={map}
+          missingTiles={missingTiles}
+          retryTiles={() => tileRetry.current?.retryNow()}
+        />
+      )}
       {failed && (
         <div className="map-error panel" role="alert">
           <p>The map couldn't load. Check your connection.</p>
@@ -95,7 +111,15 @@ export function GlobeMap() {
 }
 
 /** Things that need a loaded map: place marker, fly requests and feature layers. */
-function MapChildren({ map }: { map: MlMap }) {
+function MapChildren({
+  map,
+  missingTiles,
+  retryTiles,
+}: {
+  map: MlMap
+  missingTiles: number
+  retryTiles: () => void
+}) {
   const place = useAppStore((s) => s.place)
   const flyRequest = useAppStore((s) => s.flyRequest)
   const activeLayers = useAppStore((s) => s.activeLayers)
@@ -115,12 +139,32 @@ function MapChildren({ map }: { map: MlMap }) {
   }, [map, place, hideMarker])
 
   useEffect(() => {
-    if (flyRequest) map.flyTo({ center: [flyRequest.lon, flyRequest.lat], zoom: flyRequest.zoom })
+    if (!flyRequest) return
+    const c = map.getCenter()
+    const { clientWidth, clientHeight } = map.getContainer()
+    map.flyTo({
+      center: [flyRequest.lon, flyRequest.lat],
+      zoom: flyRequest.zoom,
+      // Capped, so a long flight doesn't hold up the new place's map for seconds.
+      duration: flightMs(
+        { lat: c.lat, lon: c.lng, zoom: map.getZoom() },
+        flyRequest,
+        Math.max(clientWidth, clientHeight),
+      ),
+    })
   }, [map, flyRequest])
 
   // Layers render only their status lines (if any); those stack above the map.
   return (
     <div className="map-status-stack">
+      {missingTiles > 0 && (
+        <div className="map-status panel" role="alert">
+          Part of the map couldn't load.{' '}
+          <button className="link-button" onClick={retryTiles}>
+            Try again
+          </button>
+        </div>
+      )}
       {activeLayers.map((id) => {
         const layer = getLayer(id)
         if (!layer?.MapLayer || !layerSupports(layer, year)) return null

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { FetchError } from '../lib/fetcher'
 import type { QueryResult } from '../lib/useQuery'
+import { useReportLoading } from './sectionLoading'
 
 /** A rate-limited free service: retrying now would only fail again. */
 const isRateLimited = (error: unknown) => error instanceof FetchError && error.status === 429
@@ -17,6 +18,7 @@ export function QueryStatus<T>({
   empty: ReactNode
   children: (data: T) => ReactNode
 }) {
+  useReportLoading(query.loading)
   if (query.loading) return <p className="muted small">Loading…</p>
   if (query.error) {
     const limited = isRateLimited(query.error)
