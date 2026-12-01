@@ -4,12 +4,15 @@ import { icosphere } from './grid'
 import { history } from './history'
 import { DEFAULT_PARAMS } from './params'
 import { buildWorld } from './tectonics'
-import { worldVectors } from './vectors'
+import { computeClimate } from './climate'
+import { hydrology } from './hydrology'
+import { RIVER_MIN, riverLines, worldVectors } from './vectors'
 
 const grid = icosphere(5)
 const world = buildWorld({ seed: 'Veloria', ...DEFAULT_PARAMS }, grid)
 const frames = [...history(world)]
-const vectors = worldVectors(grid, frames[frames.length - 1], world.radiusKm)
+const last = frames[frames.length - 1]
+const vectors = worldVectors(grid, last, world.radiusKm)
 
 describe('world overlays', () => {
   it('draw every kind of plate boundary', () => {
@@ -41,5 +44,26 @@ describe('world overlays', () => {
       }
     }
     expect(vectors.hotspots.features).toHaveLength(8)
+  })
+})
+
+describe('rivers', () => {
+  const climate = computeClimate(last, grid, { seed: 'Veloria', ...DEFAULT_PARAMS })
+  const water = hydrology(grid, last.elevation, climate.rain, climate.evaporation, world.radiusKm)
+  const rivers = riverLines(grid, last.elevation, water)
+
+  it('draw the big rivers as unbroken curves over land', () => {
+    expect(rivers.features.length).toBeGreaterThan(20)
+    for (const f of rivers.features) {
+      expect(f.properties.flow).toBeGreaterThanOrEqual(RIVER_MIN)
+      const points = f.geometry.coordinates
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]]
+        expect(Number.isFinite(b[0]) && Number.isFinite(b[1])).toBe(true)
+        // Steps of under a cell (~220 km here), never the long way round.
+        expect(distanceKm(a[1], a[0], b[1], b[0])).toBeLessThan(250)
+        expect(Math.abs(a[0] - b[0])).toBeLessThanOrEqual(180)
+      }
+    }
   })
 })

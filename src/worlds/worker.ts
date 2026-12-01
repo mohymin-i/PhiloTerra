@@ -22,9 +22,10 @@ import {
   type ClimateRaster,
   type WorldRaster,
 } from './tiles'
-import { worldVectors } from './vectors'
+import { riverLines, worldVectors } from './vectors'
 import { koppen, ZONE_CODES } from './biomes'
 import { computeClimate, type Climate } from './climate'
+import { hydrology, type Hydrology } from './hydrology'
 
 /** 40,962 cells, about 1° apart. */
 const GRID_LEVEL = 6
@@ -41,8 +42,8 @@ const scope = self as unknown as {
 interface Current {
   key: string
   params: WorldParams
-  /** Climates worked out, by frame and climate settings (most recent last). */
-  climates: Map<string, { climate: Climate; raster: ClimateRaster }>
+  /** Climates (and where their water goes) worked out, by frame and climate settings (most recent last). */
+  climates: Map<string, { climate: Climate; water: Hydrology; raster: ClimateRaster }>
   radiusKm: number
   frames: Frame[]
   /** Plate colour slots per frame, each kept from the frame before where it can be. */
@@ -143,6 +144,8 @@ function climateOf(c: Current, frame: number, settings: string) {
     return cached
   }
   const climate = computeClimate(c.frames[frame], grid!, withClimate(c.params, settings))
+  const elevation = c.frames[frame].elevation
+  const water = hydrology(grid!, elevation, climate.rain, climate.evaporation, c.radiusKm)
   const count = grid!.count
   const zones = new Uint8Array(count)
   const annual = new Float32Array(count)
@@ -161,8 +164,10 @@ function climateOf(c: Current, frame: number, settings: string) {
     rain: rasterizeSmooth(plan!, climate.rain),
     zone: rasterizeNearest(plan!, zones),
     ice: rasterizeNearest(plan!, climate.ice),
+    lakeLevel: rasterizeNearest(plan!, water.lakeLevel),
+    lake: rasterizeNearest(plan!, water.lake),
   }
-  const entry = { climate, raster }
+  const entry = { climate, water, raster }
   c.climates.set(id, entry)
   if (c.climates.size > CLIMATE_CACHE) c.climates.delete(c.climates.keys().next().value!)
   return entry
@@ -207,6 +212,14 @@ scope.onmessage = async (e) => {
           meanRain: climate.meanRain,
         },
       })
+    } else if (request.type === 'rivers') {
+      const c = currentWorld(request.key, request.frame)
+      const { water } = climateOf(c, request.frame, request.climate)
+      scope.postMessage({
+        id: request.id,
+        type: 'rivers',
+        rivers: riverLines(grid!, c.frames[request.frame].elevation, water),
+      })
     } else if (request.type === 'vectors') {
       const c = currentWorld(request.key, request.frame)
       scope.postMessage({
@@ -216,6 +229,7 @@ scope.onmessage = async (e) => {
       })
     } else {
       const c = currentWorld(request.key, request.frame)
+      const { climate, water } = climateOf(c, request.frame, request.climate)
       scope.postMessage({
         id: request.id,
         type: 'probe',
@@ -227,7 +241,8 @@ scope.onmessage = async (e) => {
           rasterOf(c, request.frame),
           request.lat,
           request.lon,
-          climateOf(c, request.frame, request.climate).climate,
+          climate,
+          water,
         ),
       })
     }

@@ -2,7 +2,7 @@
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
-import type { WorldVectors } from './vectors'
+import type { Rivers, WorldVectors } from './vectors'
 
 export interface WorldSummary {
   /** Names this build in tile URLs, so tiles of an older world are never mixed in. */
@@ -45,6 +45,7 @@ export type WorkerRequest =
       lon: number
     }
   | { id: number; type: 'vectors'; key: string; frame: number }
+  | { id: number; type: 'rivers'; key: string; frame: number; climate: string }
   | { id: number; type: 'climate'; key: string; frame: number; climate: string }
 
 export type WorkerResponse =
@@ -52,6 +53,7 @@ export type WorkerResponse =
   | { id: number; type: 'tile'; data: ArrayBuffer }
   | { id: number; type: 'probe'; probe: Probe }
   | { id: number; type: 'vectors'; vectors: WorldVectors }
+  | { id: number; type: 'rivers'; rivers: Rivers }
   | { id: number; type: 'climate'; summary: ClimateSummary }
   | { id: number; type: 'error'; message: string }
   /** Unrequested (id 0): another frame of a build's history is ready. */

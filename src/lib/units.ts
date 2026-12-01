@@ -203,6 +203,14 @@ export function formatPlateSpeed(cmPerYear: number, units: Units): string {
     : `${cmPerYear.toFixed(1)} cm/yr`
 }
 
+/** A river's flow, in the height unit's cube: "2,300 m³/s", or ft³/s with feet. */
+export function formatFlow(m3PerSecond: number, units: Units): string {
+  const feet = units.height === 'ft'
+  const v = feet ? m3PerSecond * 35.3147 : m3PerSecond
+  const rounded = Number(v.toPrecision(2))
+  return `${rounded.toLocaleString()} ${feet ? 'ft³/s' : 'm³/s'}`
+}
+
 export function formatSpeed(kmh: number, units: Units): string {
   return withUnit(String(Math.round(convertSpeed(kmh, units.speed))), units.speed)
 }

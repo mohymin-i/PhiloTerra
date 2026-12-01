@@ -1,11 +1,13 @@
 /**
  * Map overlays for a moment of a world's history, as GeoJSON: the plate
  * boundaries (by type), arrows for how the plates are moving, and the
- * hotspots. Built in the worker for each frame.
+ * hotspots, built in the worker for each frame; and the rivers, for each
+ * frame and climate.
  */
 import type { Feature, FeatureCollection, LineString, MultiLineString, Point } from 'geojson'
 import { icosphere, nearestCell, vectorToLatLon, type Grid } from './grid'
 import type { Frame } from './history'
+import type { Hydrology } from './hydrology'
 import { BOUNDARY, plateVelocity } from './tectonics'
 
 export interface WorldVectors {
@@ -174,4 +176,61 @@ export function worldVectors(grid: Grid, frame: Frame, radiusKm: number): WorldV
       })),
     },
   }
+}
+
+/** Rivers carrying at least this much are drawn, m³/s (Earth has about a hundred). */
+export const RIVER_MIN = 1000
+
+export type Rivers = FeatureCollection<LineString, { flow: number }>
+
+/**
+ * The rivers: a smooth curve through each river cell, from where its main
+ * tributary comes in to where it hands its water on (the coast, a lake's
+ * shore, or the river it joins), so the grid's zigzags don't show.
+ */
+export function riverLines(grid: Grid, elevation: Int16Array, water: Hydrology): Rivers {
+  const { xyz, count } = grid
+  const { downstream, discharge, lake } = water
+  const isRiver = (c: number) => elevation[c] > 0 && !lake[c] && discharge[c] >= RIVER_MIN
+  // Each river cell's main source: the biggest flow coming in (a lake
+  // spilling out counts).
+  const main = new Int32Array(count).fill(-1)
+  for (let c = 0; c < count; c++) {
+    const d = downstream[c]
+    if (d < 0 || !isRiver(d) || elevation[c] <= 0 || discharge[c] < RIVER_MIN) continue
+    if (main[d] < 0 || discharge[c] > discharge[main[d]]) main[d] = c
+  }
+  const point = (c: number) => [xyz[3 * c], xyz[3 * c + 1], xyz[3 * c + 2]]
+  const halfway = (a: number, b: number) => point(a).map((v, i) => (v + xyz[3 * b + i]) / 2)
+  /** Where a river cell's curve starts, bends and ends (3D). */
+  const curve = (c: number) => {
+    const d = downstream[c]
+    return [main[c] >= 0 ? halfway(main[c], c) : point(c), point(c), halfway(c, d)]
+  }
+  const features: Rivers['features'] = []
+  for (let c = 0; c < count; c++) {
+    if (!isRiver(c) || downstream[c] < 0) continue
+    const [a, b, e] = curve(c)
+    const points: number[][] = []
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      points.push([0, 1, 2].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * b[i] + t * t * e[i]))
+    }
+    // A tributary runs on to the middle of the river it joins.
+    const d = downstream[c]
+    if (isRiver(d) && main[d] !== c && downstream[d] >= 0) {
+      const [da, db, de] = curve(d)
+      points.push([0, 1, 2].map((i) => (da[i] + 2 * db[i] + de[i]) / 4))
+    }
+    const coordinates: Lonlat[] = []
+    for (const [x, y, z] of points) {
+      const next = toLonLat(x, y, z)
+      coordinates.push(coordinates.length ? segment(coordinates.at(-1)!, next)[1] : next)
+    }
+    features.push({
+      type: 'Feature',
+      properties: { flow: Math.round(discharge[c]) },
+      geometry: { type: 'LineString', coordinates },
+    })
+  }
+  return { type: 'FeatureCollection', features }
 }

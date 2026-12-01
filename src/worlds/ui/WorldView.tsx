@@ -12,7 +12,7 @@ import { shareUrl } from '../../explore/bookmarks'
 import { share } from '../../lib/share'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery, type QueryResult } from '../../lib/useQuery'
-import { formatPrecipitation, formatTemperature } from '../../lib/units'
+import { formatFlow, formatPrecipitation, formatTemperature } from '../../lib/units'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { useThrottledValue } from '../../lib/useThrottledValue'
 import { placeMarker } from '../../map/placeMarker'
@@ -24,12 +24,15 @@ import { climateKey, geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
+import { RIVER_MIN } from '../vectors'
 import { HowItWorks } from './HowItWorks'
 import {
   addOverlays,
   BOUNDARY_COLORS,
   FIRST_OVERLAY,
+  RIVER_COLOR,
   setOverlayData,
+  setRiverData,
   showOverlays,
   type Overlay,
 } from './overlays'
@@ -157,6 +160,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [side, setSide] = useState<'planet' | 'about' | null>(null)
   const toggleSide = (which: 'planet' | 'about') => setSide(side === which ? null : which)
   const [overlays, setOverlays] = useState<Record<Overlay, boolean>>({
+    rivers: true,
     boundaries: true,
     motion: false,
     hotspots: true,
@@ -238,6 +242,15 @@ function OpenWorld({ params }: { params: WorldParams }) {
   useEffect(() => {
     if (map && vectors) setOverlayData(map, vectors)
   }, [map, vectors])
+  // The rivers, for the frame and climate on show (asked for only while shown).
+  const riverQuery = useQuery(
+    overlays.rivers && key ? `rivers:${key}:${frame}:${climate}` : null,
+    () => client.rivers(key!, frame, climate),
+  )
+  const rivers = useLastDefined(riverQuery.data)
+  useEffect(() => {
+    if (map && rivers) setRiverData(map, rivers)
+  }, [map, rivers])
   useEffect(() => {
     if (map) showOverlays(map, overlays)
   }, [map, overlays])
@@ -317,6 +330,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
               <div className="world-overlays" role="group" aria-label="Show on the map">
                 {(
                   [
+                    ['rivers', 'Rivers'],
                     ['boundaries', 'Plate boundaries'],
                     ['motion', 'Plate motion'],
                     ['hotspots', 'Hotspots'],
@@ -332,6 +346,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
                   </label>
                 ))}
               </div>
+              {overlays.rivers && <RiverKey query={riverQuery} />}
               {overlays.boundaries && (
                 <ul className="world-key">
                   <li>
@@ -383,6 +398,29 @@ function OpenWorld({ params }: { params: WorldParams }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** The rivers' key, or why they couldn't be shown. */
+function RiverKey({ query }: { query: QueryResult<unknown> }) {
+  const units = useAppStore((s) => s.units)
+  if (query.error !== undefined) {
+    return (
+      <p className="muted" role="alert">
+        Couldn't work out the rivers.{' '}
+        <button className="link-button" onClick={query.retry}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+  return (
+    <ul className="world-key">
+      <li>
+        <span style={{ background: RIVER_COLOR }} /> Rivers carrying over{' '}
+        {formatFlow(RIVER_MIN, units)}
+      </li>
+    </ul>
   )
 }
 

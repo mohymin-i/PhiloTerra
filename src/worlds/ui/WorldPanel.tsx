@@ -6,6 +6,7 @@ import {
   convertHeight,
   convertTemperature,
   formatDistance,
+  formatFlow,
   formatHeight,
   formatInUnit,
   formatPlateSpeed,
@@ -14,9 +15,10 @@ import {
   type Units,
 } from '../../lib/units'
 import { useAppStore } from '../../state/store'
-import type { BoundaryName, Probe, SpotClimate } from '../probe'
+import type { BoundaryName, Probe, SpotClimate, SpotWater } from '../probe'
 import { CONTINENTAL_KM } from '../tectonics'
 import { formatWorldTime } from '../history'
+import { RIVER_MIN } from '../vectors'
 
 const BOUNDARIES: Record<BoundaryName, string> = {
   convergent: 'Plates moving together',
@@ -83,6 +85,22 @@ function ThroughTime({ p, ma, units }: { p: Probe; ma: number; units: Units }) {
   )
 }
 
+/** Where a spot's water goes, in a sentence. */
+function waterText(w: SpotWater, units: Units): string {
+  const onward = {
+    sea: 'to the sea',
+    'salt lake': 'into a salt lake with no outlet',
+    'dry basin': 'into a basin with no outlet, where it dries up',
+  }[w.endsIn]
+  if (w.lake === 'salt') {
+    return 'A salt lake: no river leaves it, so its water only evaporates, leaving the salt behind'
+  }
+  if (w.lake === 'fresh') return `A lake that overflows, its river running on ${onward}`
+  if (w.flow >= RIVER_MIN) return `A river carrying ${formatFlow(w.flow, units)} ${onward}`
+  if (w.runoffMm < 1) return 'Almost all the rain evaporates again'
+  return `${formatPrecipitation(w.runoffMm, units)} a year runs off, ${onward}`
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** The spot's climate: its zone, seasons, rain and wind, and a chart of the months. */
@@ -119,6 +137,12 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
         </dd>
         <dt>Rain and snow</dt>
         <dd>{formatPrecipitation(c.rainMm, units)} a year</dd>
+        {c.water && (
+          <>
+            <dt>Water</dt>
+            <dd>{waterText(c.water, units)}</dd>
+          </>
+        )}
         <dt>Wind</dt>
         <dd>Mostly from the {compass(c.windFrom)}</dd>
       </dl>

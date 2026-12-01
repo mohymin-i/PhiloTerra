@@ -22,12 +22,14 @@
  * subtropics), less. Their model assumes moist air everywhere, which holds
  * over the oceans but not inland, so on land the vapour is carried from
  * the coasts by the same storms, trades and the prevailing winds, raining
- * out on the way. Air forced up a windward slope cools until it is
- * saturated and rains what it can no longer hold, so the land beyond lies
- * in a rain shadow.
+ * out on the way, as the land gives back to the air what its water balance
+ * allows (Budyko's curve; see hydrology.ts). Air forced up a windward
+ * slope cools until it is saturated and rains what it can no longer hold,
+ * so the land beyond lies in a rain shadow.
  */
 import { icosphere, locate, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
+import { evaporatedShare } from './hydrology'
 import { derive, GREENHOUSE_K, type WorldParams } from './params'
 
 /** The Sun's output at 1 AU, W/m² (Kopp & Lean 2011). */
@@ -77,8 +79,6 @@ const SEASON_YEARS = 6
 const OCEAN_EVAPORATION = 1200
 const EARTH_SEA_SURFACE = 18
 const EVAPORATION_PER_K = 0.02
-/** Share of the rain on land that evaporates or transpires again: 73 of 113 thousand km³ a year (Trenberth et al. 2007). */
-const LAND_RECYCLING = 0.65
 /** Specific heat of air, J/kg/K, and latent heat of vaporisation, J/kg. */
 const AIR_HEAT = 1004
 const LATENT_HEAT = 2.5e6
@@ -116,6 +116,12 @@ export interface Climate {
   monthly: Float32Array
   /** Yearly precipitation, mm. */
   rain: Float32Array
+  /**
+   * What open water would evaporate here in a year, mm: at sea what it does
+   * (unless frozen over), on land the potential evaporation that bounds how
+   * much of the rain goes back to the air.
+   */
+  evaporation: Float32Array
   /** Covered by ice all year (ice sheets on land, sea ice at sea). */
   ice: Uint8Array
   /** The surface wind's direction: towards the east and the north (unit, per cell). */
@@ -401,9 +407,32 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     d,
     spin,
   )
-  const { rain, windEast, windNorth } = precipitation(frame, grid, annual, d, moist, spin)
+  // What open water would evaporate at each cell, month by month at its own
+  // temperature (sea ice: next to nothing).
+  const evaporation = new Float32Array(grid.count)
+  for (let c = 0; c < grid.count; c++) {
+    if (ice[c] && frame.elevation[c] <= 0) continue
+    const [b0, f] = bandOf(axisOf(d.tidallyLocked, grid.xyz[3 * c], grid.xyz[3 * c + 2]))
+    let sum = 0
+    for (let m = 0; m < 12; m++) {
+      const at = m * BANDS + b0
+      const sun = moist.sun[at] + f * (moist.sun[at + 1] - moist.sun[at])
+      sum += evaporativeShare(fine[m * grid.count + c]) * sun
+    }
+    evaporation[c] = (moist.evaporationScale * sum * YEAR_SECONDS) / 12
+  }
+  const { rain, windEast, windNorth } = precipitation(
+    frame,
+    grid,
+    annual,
+    evaporation,
+    d,
+    moist,
+    spin,
+  )
   if (runaway) {
     rain.fill(0)
+    evaporation.fill(0)
     ice.fill(0)
   }
   let meanRain = 0
@@ -415,6 +444,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   return {
     monthly: fine,
     rain,
+    evaporation,
     ice,
     windEast,
     windNorth,
@@ -457,6 +487,10 @@ function evaporativeShare(celsius: number): number {
 interface MoistBands {
   /** Rain per unit of the air's vapour, P / ((p/g)·q), at each band's centre, 1/s. */
   rainRate: Float64Array
+  /** Open water's evaporation, kg/m²/s, is this times its evaporative share (`evaporativeShare`) and the month's band sunlight. */
+  evaporationScale: number
+  /** Sunlight absorbed at the surface by month and band (12 × BANDS), W/m². */
+  sun: Float64Array
   /** The Hadley cell's low-level mass transport towards lower x at each band edge, kg/s. */
   hadley: Float64Array
   /** How far from the equator the Hadley cell carries the transport, in x (Infinity: everywhere). */
@@ -468,6 +502,13 @@ interface MoistBands {
  * its star, round which the air overturns (rising under the star).
  */
 const axisOf = (locked: boolean, x: number, z: number) => (locked ? x : z)
+
+/** The band below x (by its centre) and how far towards the next one x lies, for interpolating. */
+function bandOf(x: number): [number, number] {
+  const f = Math.min(BANDS - 1, Math.max(0, (x + 1) / (2 / BANDS) - 0.5))
+  const b0 = Math.min(BANDS - 2, Math.floor(f))
+  return [b0, f - b0]
+}
 
 /** Legendre polynomials P₀…P₆ at x (smooth profiles along the circulation's axis). */
 const DEGREE = 6
@@ -659,7 +700,7 @@ function moistBands(
   }
   const rainRate = new Float64Array(BANDS)
   for (let b = 0; b < BANDS; b++) rainRate[b] = rain[b] / vapourMass(mean[b], g)
-  return { rainRate, hadley, width }
+  return { rainRate, evaporationScale: scale, sun, hadley, width }
 }
 
 /**
@@ -667,13 +708,14 @@ function moistBands(
  * rains at its band's rate (warmer seas, holding more, rain more). Inland,
  * the vapour comes from the coasts, carried by eddies, the Hadley cell and
  * the prevailing winds, raining out on the way (and partly evaporating
- * again); air the wind lifts up a slope rains what it can no longer hold,
+ * again, by Budyko's curve); air the wind lifts up a slope rains what it can no longer hold,
  * leaving drier air for the land beyond.
  */
 function precipitation(
   frame: Frame,
   grid: Grid,
   annual: Float32Array,
+  evaporation: Float32Array,
   d: ReturnType<typeof derive>,
   moist: MoistBands,
   spin: number,
@@ -701,9 +743,8 @@ function precipitation(
     const north = [-z * Math.cos(lon), -z * Math.sin(lon), Math.cos(Math.asin(z))]
     const s = axisOf(locked, x, z)
     // The band's rain rate and the Hadley transport here, interpolated.
-    const f = Math.min(BANDS - 1, Math.max(0, (s + 1) / dx - 0.5))
-    const b0 = Math.min(BANDS - 2, Math.floor(f))
-    rate[c] = moist.rainRate[b0] + (f - b0) * (moist.rainRate[b0 + 1] - moist.rainRate[b0])
+    const [b0, f] = bandOf(s)
+    rate[c] = moist.rainRate[b0] + f * (moist.rainRate[b0 + 1] - moist.rainRate[b0])
     const fe = Math.min(BANDS, (s + 1) / dx)
     const e0 = Math.min(BANDS - 1, Math.floor(fe))
     const psi = moist.hadley[e0] + (fe - e0) * (moist.hadley[e0 + 1] - moist.hadley[e0])
@@ -828,12 +869,18 @@ function precipitation(
   }
   // (Over-relaxing more makes cells the wind dominates overshoot.)
   const relax = 1.4
+  // The share of the rain that runs off rather than evaporating again
+  // (Budyko's curve), updated every few sweeps as the rain settles.
+  const lost = new Float32Array(count)
   for (let sweep = 0; sweep < 500; sweep++) {
     let change = 0
     for (const c of inland) {
-      const steady =
-        (inflowTo(c) - (1 - LAND_RECYCLING) * slopeRain(c)) /
-        (outSum[c] + (1 - LAND_RECYCLING) * above[c] * rate[c])
+      const lifted = slopeRain(c)
+      if (sweep % 4 === 0) {
+        const rainHere = (above[c] * rate[c] * vapour[c] + lifted) * YEAR_SECONDS
+        lost[c] = 1 - evaporatedShare(evaporation[c], rainHere)
+      }
+      const steady = (inflowTo(c) - lost[c] * lifted) / (outSum[c] + lost[c] * above[c] * rate[c])
       const next = Math.max(0, vapour[c] + relax * (steady - vapour[c]))
       change = Math.max(change, Math.abs(next - vapour[c]) / (next + 0.01))
       vapour[c] = next

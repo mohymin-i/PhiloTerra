@@ -73,8 +73,18 @@ export const MODELS: Model[] = [
     ],
   },
   {
+    title: 'Rivers and lakes',
+    text: 'Of the rain that falls on land, some evaporates again and the rest runs off. How much evaporates depends on how wet a place is against how much water its sunshine could evaporate (Budyko’s curve): given Earth’s own rain, it sends about 36% to the sea, as Earth does. The water runs downhill to the sea, gathering into rivers. A hollow in its way fills until its lake evaporates all that flows in, or it overflows and the river runs on; in a dry basin the lake stays small with no outlet, so it turns salty, like the Dead Sea. On Earth’s map this finds the Amazon as the biggest river, at its real mouth, and lakes where the Great Lakes are.',
+    sources: [
+      'Fu 1981, Sci. Atmos. Sin.; Zhang et al. 2004, Water Resour. Res. (Budyko’s curve)',
+      'Barnes, Lehman & Mulla 2014, Comput. Geosci. (priority flood)',
+      'Mason, Guzkowska & Rapley 1994, Climatic Change (lakes’ water balance)',
+      'Trenberth et al. 2007, J. Hydrometeorol. (Earth’s runoff, for the check)',
+    ],
+  },
+  {
     title: 'What is simplified',
-    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, and its rain belts are the same all the way round the planet, so there are no monsoons (India gets about a third of its real rain) and no subtropical highs over the continents: interiors and plateaus at 30–50° come out about twice as wet as Earth’s and deserts too few. Land gives the same share of its rain back to the air everywhere; working that out from the water each place keeps comes with rivers. High ground is a few degrees too cold, and zones are sorted without knowing which season the rain falls in. Past the runaway greenhouse limit it no longer applies. Rivers and erosion come in a later update.',
+    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, and its rain belts are the same all the way round the planet, so there are no monsoons (India gets about a third of its real rain) and no subtropical highs over the continents: interiors and plateaus at 30–50° come out about twice as wet as Earth’s and deserts too few. High ground is a few degrees too cold, and zones are sorted without knowing which season the rain falls in. Past the runaway greenhouse limit it no longer applies. Water flows from cell to cell, so flat lowlands can hold lakes where Earth has swamps and floodplains, and the rivers don’t yet wear the land down: erosion comes in a later update.',
     sources: [
       'Armstrong 1981, Phil. Trans. R. Soc. Lond. A',
       'Bird 2003, Geochem. Geophys. Geosyst.',

@@ -1,6 +1,6 @@
 /**
- * The worlds' climate model run on Earth's own geography (ETOPO heights,
- * public/data/earth) and checked, land cell by land cell, against
+ * The worlds' climate and rivers run on Earth's own geography (ETOPO
+ * heights, public/data/earth) and checked, land cell by land cell, against
  * TerraClimate's 1991–2020 normals (public/data/climate), which the app
  * self-hosts for the real Earth.
  *
@@ -8,13 +8,17 @@
  * Southeast Asia come out at about a third of their rain) and no
  * subtropical highs over the continents, so interiors and plateaus at
  * 30–50° are about twice as wet as Earth's and deserts too few; high
- * ground is a few degrees too cold.
+ * ground is a few degrees too cold. So the rivers of Siberia and Central
+ * Asia come out several times too big. At this grid's ~110 km, the low
+ * sills of flat basins are averaged away, so the Amazon and Congo basins
+ * hold lakes where Earth has floodplains and swamps.
  */
 import { describe, expect, it } from 'vitest'
 import { koppen } from './biomes'
 import { computeClimate } from './climate'
 import { icosphere } from './grid'
 import type { Frame } from './history'
+import { evaporatedShare, hydrology } from './hydrology'
 import { DEFAULT_PARAMS } from './params'
 
 interface NodeFs {
@@ -27,11 +31,12 @@ const fs = (
 ).process.getBuiltinModule('node:fs')
 const data = (path: string) => new URL(`../../public/data/${path}`, import.meta.url)
 
-const grid = icosphere(5)
+// The worlds' own grid (~110 km between cells), which the rivers need.
+const grid = icosphere(6)
 const deg = (rad: number) => (rad * 180) / Math.PI
 
 // Earth's heights on the grid: ETOPO every 0.25° (Int16, row 0 at 90° N,
-// column 0 at 180° W), averaged over a cell's width.
+// column 0 at 180° W), averaged over about a cell's width.
 const etopo = new Int16Array(new Uint8Array(fs.readFileSync(data('earth/elevation.bin'))).buffer)
 const lat = new Float64Array(grid.count)
 const lon = new Float64Array(grid.count)
@@ -42,13 +47,13 @@ for (let c = 0; c < grid.count; c++) {
   const row = Math.round((90 - lat[c]) * 4)
   const col = Math.round((lon[c] + 180) * 4)
   let sum = 0
-  for (let dr = -4; dr <= 4; dr++) {
-    for (let dc = -4; dc <= 4; dc++) {
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dc = -2; dc <= 2; dc++) {
       const r = Math.min(720, Math.max(0, row + dr))
       sum += etopo[r * 1441 + ((((col + dc) % 1440) + 1440) % 1440)]
     }
   }
-  elevation[c] = Math.round(sum / 81)
+  elevation[c] = Math.round(sum / 25)
 }
 const climate = computeClimate({ elevation } as Frame, grid, { seed: 'Earth', ...DEFAULT_PARAMS })
 
@@ -65,6 +70,7 @@ for (const name of fs.readdirSync(data('climate'))) {
 }
 
 interface Pair {
+  cell: number
   band: number
   model: { months: number[]; rain: number }
   earth: { months: number[]; rain: number }
@@ -88,6 +94,7 @@ for (let c = 0; c < grid.count; c++) {
   if (!v) continue
   const months = (f: (m: number) => number) => Array.from({ length: 12 }, (_, m) => f(m))
   pairs.push({
+    cell: c,
     band: Math.min(8, Math.floor(Math.abs(lat[c]) / 10)),
     model: { months: months((m) => climate.monthly[m * grid.count + c]), rain: climate.rain[c] },
     earth: {
@@ -169,5 +176,56 @@ describe('the climate model on Earth’s geography', () => {
         koppen(p.model.months, p.model.rain).group === koppen(p.earth.months, p.earth.rain).group,
     ).length
     expect(same / pairs.length).toBeGreaterThan(0.55)
+  })
+})
+
+describe('the rivers on Earth’s geography', () => {
+  const rivers = hydrology(grid, elevation, climate.rain, climate.evaporation, 6371)
+  const cellArea = (4 * Math.PI * 6371 ** 2) / grid.count // km²
+  const near = (c: number, la: number, lo: number, within: number) =>
+    Math.abs(lat[c] - la) < within && Math.abs(lon[c] - lo) < within
+
+  it('with Earth’s own rain, sends Earth’s share of it to the sea', () => {
+    // Land gets ~113,000 km³ of rain a year and ~40,000 km³ runs off
+    // (Trenberth et al. 2007, J. Hydrometeorol. 8).
+    let rain = 0
+    let runoff = 0
+    for (const p of pairs) {
+      rain += p.earth.rain
+      runoff += p.earth.rain * (1 - evaporatedShare(climate.evaporation[p.cell], p.earth.rain))
+    }
+    expect(runoff / rain).toBeGreaterThan(0.3)
+    expect(runoff / rain).toBeLessThan(0.42)
+    const km3 = (runoff * cellArea) / 1e6
+    expect(km3).toBeGreaterThan(32000)
+    expect(km3).toBeLessThan(48000)
+  })
+
+  it('makes the Amazon the biggest river, at its mouth, from a basin like its own', () => {
+    let mouth = -1
+    for (let c = 0; c < grid.count; c++) {
+      const d = rivers.downstream[c]
+      if (elevation[c] > 0 && d >= 0 && elevation[d] <= 0) {
+        if (mouth < 0 || rivers.discharge[c] > rivers.discharge[mouth]) mouth = c
+      }
+    }
+    expect(near(mouth, 0, -50, 4)).toBe(true)
+    // The Amazon drains about 7 million km² (Encyclopaedia Britannica, “Amazon River”).
+    let basin = 0
+    for (let c = 0; c < grid.count; c++) {
+      let x = c
+      while (elevation[x] > 0 && x !== mouth && rivers.downstream[x] >= 0) x = rivers.downstream[x]
+      if (x === mouth) basin += cellArea
+    }
+    expect(basin).toBeGreaterThan(5e6)
+    expect(basin).toBeLessThan(8.5e6)
+  })
+
+  it('fills the Great Lakes', () => {
+    let cells = 0
+    for (let c = 0; c < grid.count; c++) {
+      if (rivers.lake[c] && lat[c] > 41 && lat[c] < 49 && lon[c] > -92 && lon[c] < -76) cells++
+    }
+    expect(cells).toBeGreaterThanOrEqual(2)
   })
 })

@@ -6,6 +6,7 @@ import {
   formatHeight,
   formatPrecipitation,
   formatSnowfall,
+  formatFlow,
   formatPlateSpeed,
   formatSpeed,
   formatTemperature,
@@ -52,7 +53,7 @@ describe('units', () => {
     expect(formatDistance(10, imperial)).toBe('6.2 mi')
   })
 
-  it('shows heights without their sign, and speeds', () => {
+  it('shows heights without their sign, speeds and flows', () => {
     expect(formatHeight(-3, metric)).toBe('3.0 m')
     expect(formatHeight(1234, imperial)).toBe(`${(4049).toLocaleString()} ft`)
     expect(formatSpeed(36, metric)).toBe('36 km/h')
@@ -61,6 +62,8 @@ describe('units', () => {
     expect(formatSpeed(37.04, { ...metric, speed: 'kn' })).toBe('20 kn')
     expect(formatPlateSpeed(4.2, metric)).toBe('4.2 cm/yr')
     expect(formatPlateSpeed(2.54, imperial)).toBe('1.0 in/yr')
+    expect(formatFlow(2330, metric)).toBe(`${(2300).toLocaleString()} m³/s`)
+    expect(formatFlow(100, imperial)).toBe(`${(3500).toLocaleString()} ft³/s`)
   })
 
   it('recognises the systems, and a mix of them', () => {

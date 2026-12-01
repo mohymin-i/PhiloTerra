@@ -35,6 +35,9 @@ export interface ClimateRaster {
   /** Köppen zone (index into ZONE_CODES) and year-round ice, per sample. */
   zone: Uint8Array
   ice: Uint8Array
+  /** Lakes: their surface, m (NaN: none), and 1 fresh, 2 salt (see hydrology.ts). */
+  lakeLevel: Float32Array
+  lake: Uint8Array
 }
 
 export type TileKind = 'dem' | 'plates' | 'age' | 'surface' | 'temperature' | 'rain' | 'zones'
@@ -253,6 +256,9 @@ const SEA_STOPS: [number, [number, number, number]][] = [
 ]
 const SEA_ICE: [number, number, number] = [228, 236, 243]
 const ZONE_SEA: [number, number, number] = [44, 62, 88]
+/** Lakes: fresh like shallow sea, salt paler and greener (brine and salt flats). */
+const FRESH_LAKE = SEA_STOPS[0][1]
+const SALT_LAKE: [number, number, number] = [150, 200, 210]
 
 function climateColor(
   r: WorldRaster,
@@ -269,6 +275,13 @@ function climateColor(
   if (kind === 'rain')
     return ramp(RAIN_STOPS, sampleSmooth(climate.rain, r.width, r.height, lat, lon))
   const code = ZONE_CODES[climate.zone[s]]
+  // A lake covers the ground below its surface (so its shore follows the
+  // detail), frozen over where the ground is icy all year.
+  if (climate.lake[s] && height < climate.lakeLevel[s]) {
+    if (climate.ice[s]) return SEA_ICE
+    if (kind === 'zones') return ZONE_SEA
+    return climate.lake[s] === 2 ? SALT_LAKE : FRESH_LAKE
+  }
   if (height <= 0) {
     if (climate.ice[s]) return SEA_ICE
     return kind === 'zones' ? ZONE_SEA : ramp(SEA_STOPS, -height)

@@ -4,6 +4,7 @@ import { latLonToVector, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
 import { koppen, type Zone } from './biomes'
 import type { Climate } from './climate'
+import type { Hydrology } from './hydrology'
 import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
@@ -39,6 +40,18 @@ export interface SpotClimate {
   /** Where the prevailing wind blows from, degrees clockwise from north. */
   windFrom: number
   regime: Climate['regime']
+  /** Where its water goes (on land). */
+  water?: SpotWater
+}
+
+export interface SpotWater {
+  /** Rain that runs off rather than evaporating again, mm a year. */
+  runoffMm: number
+  /** Water flowing out of this spot, m³/s (its river, if it has one). */
+  flow: number
+  lake: 'fresh' | 'salt' | null
+  /** Where the water ends up: the sea, a salt lake, or sinking into a dry basin. */
+  endsIn: 'sea' | 'salt lake' | 'dry basin'
 }
 
 const BOUNDARY_NAMES: Record<number, BoundaryName> = {
@@ -56,6 +69,7 @@ export function probe(
   lat: number,
   lon: number,
   climate?: Climate,
+  water?: Hydrology,
 ): Probe {
   const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
@@ -92,11 +106,17 @@ export function probe(
       ma: frames.map((f) => f.ma),
       elevation: frames.map((f) => f.elevation[cell]),
     },
-    climate: climate && spotClimate(climate, cell, grid.count),
+    climate: climate && spotClimate(climate, cell, grid.count, frame.elevation, water),
   }
 }
 
-function spotClimate(climate: Climate, cell: number, count: number): SpotClimate {
+function spotClimate(
+  climate: Climate,
+  cell: number,
+  count: number,
+  elevation: Int16Array,
+  water?: Hydrology,
+): SpotClimate {
   const monthly = Array.from({ length: 12 }, (_, m) => climate.monthly[m * count + cell])
   const east = climate.windEast[cell]
   const north = climate.windNorth[cell]
@@ -107,5 +127,23 @@ function spotClimate(climate: Climate, cell: number, count: number): SpotClimate
     ice: climate.ice[cell] === 1,
     windFrom: mod((Math.atan2(-east, -north) * 180) / Math.PI, 360),
     regime: climate.regime,
+    water: water && elevation[cell] > 0 ? spotWater(water, cell, elevation) : undefined,
+  }
+}
+
+function spotWater(water: Hydrology, cell: number, elevation: Int16Array): SpotWater {
+  // Follow the water down to where it stops.
+  let c = cell
+  for (let steps = 0; steps < elevation.length; steps++) {
+    const d = water.downstream[c]
+    if (d < 0 || elevation[d] <= 0) break
+    c = water.downstream[c]
+  }
+  const d = water.downstream[c]
+  return {
+    runoffMm: water.runoff[cell],
+    flow: water.discharge[cell],
+    lake: water.lake[cell] === 1 ? 'fresh' : water.lake[cell] === 2 ? 'salt' : null,
+    endsIn: d >= 0 ? 'sea' : water.lake[c] === 2 ? 'salt lake' : 'dry basin',
   }
 }

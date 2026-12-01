@@ -67,10 +67,14 @@ export function rasterizeSmooth(plan: RasterPlan, values: ArrayLike<number>): Fl
   return out
 }
 
-/** A field taken from the nearest cell (categories such as plate ids). */
-export function rasterizeNearest(plan: RasterPlan, values: Uint8Array): Uint8Array {
-  const out = new Uint8Array(plan.width * plan.height)
-  for (let s = 0; s < out.length; s++) out[s] = values[plan.nearest[s]]
+/** A field taken from the nearest cell (categories such as plate ids, or a lake's level). */
+export function rasterizeNearest<T extends Uint8Array | Float32Array>(
+  plan: RasterPlan,
+  values: T,
+): T {
+  const size = plan.width * plan.height
+  const out = (values instanceof Float32Array ? new Float32Array(size) : new Uint8Array(size)) as T
+  for (let s = 0; s < size; s++) out[s] = values[plan.nearest[s]]
   return out
 }
 

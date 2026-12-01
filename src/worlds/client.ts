@@ -7,7 +7,7 @@ import type { ClimateSummary, WorkerRequest, WorkerResponse, WorldSummary } from
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
-import type { WorldVectors } from './vectors'
+import type { Rivers, WorldVectors } from './vectors'
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }
 type ProgressListener = (key: string, frames: number) => void
@@ -103,6 +103,13 @@ export class WorldClient {
     const r = await this.send({ type: 'vectors', key, frame })
     if (r.type !== 'vectors') throw new Error(`Unexpected reply: ${r.type}`)
     return r.vectors
+  }
+
+  /** The rivers at a moment, for climate settings. */
+  async rivers(key: string, frame: number, climate: string): Promise<Rivers> {
+    const r = await this.send({ type: 'rivers', key, frame, climate })
+    if (r.type !== 'rivers') throw new Error(`Unexpected reply: ${r.type}`)
+    return r.rivers
   }
 
   async climate(key: string, frame: number, climate: string): Promise<ClimateSummary> {
