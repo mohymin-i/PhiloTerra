@@ -2,23 +2,29 @@
  * A world's climate at one moment of its history: monthly temperatures and
  * yearly rain for every cell, from standard simple models.
  *
- * Temperature: a seasonal energy-balance model on the sphere, after North,
- * Cahalan & Coakley (1981, Rev. Geophys. 19): each place gains sunlight
- * (daily-mean insolation for its latitude and season), loses heat to space
- * as A + B·T, and shares heat with its neighbours by diffusion (D); ice
- * reflects more sunlight. Oceans store heat in a ~50 m mixed layer, land
- * barely at all, so continents swing between seasons and oceans don't.
+ * Temperature: a seasonal moist energy-balance model on the sphere. Each
+ * place gains sunlight (daily-mean insolation for its latitude and season),
+ * loses heat to space as A + B·T, and reflects more where it is icy, with
+ * the values North, Cahalan & Coakley (1981, Rev. Geophys. 19) fitted to
+ * Earth; the air carries heat down the gradient of moist static energy
+ * (heat plus the latent heat of its vapour), as in Hwang & Frierson (2010)
+ * and Siler, Roe & Armour (2018), so warm, moist tropics share their heat
+ * readily and stay evenly warm. Oceans store heat in a ~50 m mixed layer,
+ * land barely at all, so continents swing between seasons and oceans don't.
  * Heights then cool by the standard lapse rate.
  *
- * Rain: water vapour evaporates from the oceans (at Earth's measured rate,
- * scaled by how much vapour warm air can hold), rides the prevailing winds
- * of the planet's circulation cells, and rains out: most where air rises
- * (the equator's ITCZ, the polar fronts) and on windward slopes, least in
- * the subtropical highs and in the lee of mountains. Against Earth it gets
- * the global total, the ITCZ and the subtropics about right, but carries
- * too little vapour poleward, so high latitudes come out too dry; a moist
- * energy-balance transport (Frierson, Held & Zurita-Gotor 2007; Siler et
- * al. 2018) is the fix to come.
+ * Rain: the moist energy-balance model of Siler, Roe & Armour (2018, J.
+ * Climate 31) sets how much rain each latitude gets. The air holds 80% of
+ * the vapour it could at its temperature; storms (eddies) carry vapour
+ * down its gradient, towards the poles; the Hadley cell's low-level trade
+ * winds carry it towards the equator. Where these converge (the ITCZ, the
+ * storm tracks) more rain falls than evaporates; where they diverge (the
+ * subtropics), less. Their model assumes moist air everywhere, which holds
+ * over the oceans but not inland, so on land the vapour is carried from
+ * the coasts by the same storms, trades and the prevailing winds, raining
+ * out on the way. Air forced up a windward slope cools until it is
+ * saturated and rains what it can no longer hold, so the land beyond lies
+ * in a rain shadow.
  */
 import { icosphere, locate, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
@@ -27,13 +33,12 @@ import { derive, GREENHOUSE_K, type WorldParams } from './params'
 /** The Sun's output at 1 AU, W/m² (Kopp & Lean 2011). */
 const SOLAR_CONSTANT = 1361
 /**
- * Outgoing longwave radiation A + B·T (T in °C), heat transport D and
+ * Outgoing longwave radiation A + B·T (T in °C), W/m² and W/m²/K, and
  * co-albedos (1 − albedo), as fitted to Earth by North, Cahalan & Coakley
- * (1981): W/m², W/m²/K, W/m²/K.
+ * (1981).
  */
 const OLR_A = 203.3
 const OLR_B = 2.09
-const DIFFUSION = 0.649
 const COALBEDO_A0 = 0.681
 const COALBEDO_A2 = -0.202
 const ICE_COALBEDO = 0.38
@@ -50,36 +55,61 @@ export const LAPSE_RATE = 6.5
 /** Sea water freezes at about −1.8 °C. */
 const SEA_FREEZES = -1.8
 /**
- * Steps per year (half a day each: explicit steps on this grid are stable
- * below ~1 day even over land) and years run to settle into a repeating
- * seasonal cycle (the ocean mixed layer takes ~3 years to respond).
+ * Steps per year (half a day each; each cell's own terms are taken
+ * implicitly, so the steps stay stable however fast heat spreads), sweeps
+ * towards the steady state of the year's mean sunlight to start from, and
+ * years of seasons run from there to settle into a repeating cycle (the
+ * ocean mixed layer takes ~3 years to respond; after 6 the planet's mean is
+ * within 0.1 K of a 40-year run).
  */
 const STEPS_PER_YEAR = 730
-const SPIN_UP_YEARS = 10
+const STEADY_SWEEPS = 200
+const SEASON_YEARS = 6
 /**
  * Evaporation from Earth's oceans, ~1,200 mm a year on average (Trenberth et
- * al. 2007, J. Hydrometeorol. 8), with a mean sea surface near 18 °C. Where
- * it happens follows how much vapour the air can hold (Clausius–Clapeyron,
- * ~7% more per kelvin), but the global total is limited by energy and rises
- * only ~2% per kelvin of warming (Held & Soden 2006, J. Climate 19).
+ * al. 2007, J. Hydrometeorol. 8), with a mean sea surface near 18 °C. The
+ * global total is limited by energy and rises only ~2% per kelvin of
+ * warming (Held & Soden 2006, J. Climate 19). Where it happens follows the
+ * energy reaching the surface, split between evaporation and heating the
+ * air as over any wet surface (Priestley & Taylor 1972, Mon. Weather Rev.
+ * 100): the warmer, the more goes into evaporation.
  */
 const OCEAN_EVAPORATION = 1200
 const EARTH_SEA_SURFACE = 18
 const EVAPORATION_PER_K = 0.02
+/** Share of the rain on land that evaporates or transpires again: 73 of 113 thousand km³ a year (Trenberth et al. 2007). */
+const LAND_RECYCLING = 0.65
+/** Specific heat of air, J/kg/K, and latent heat of vaporisation, J/kg. */
+const AIR_HEAT = 1004
+const LATENT_HEAT = 2.5e6
 /**
- * Share of the vapour leaving a cell that spreads evenly to all sides
- * rather than with the prevailing wind: passing storms (eddies) carry much
- * of the moisture towards the poles (Peixoto & Oort 1992). Tuned.
+ * The moist energy-balance model's constants (Siler, Roe & Armour 2018):
+ * near-surface relative humidity, fixed at 80% (close to that over the
+ * oceans, Peixoto & Oort 1996, J. Climate 9); the diffusivity of moist static energy,
+ * m²/s, fitted to Earth's temperatures (ERA-Interim); the width, in sine
+ * of latitude, of the Hadley cell's share of the transport (σx = 0.3,
+ * Earth's cells reaching ~30°); and the upper troposphere's moist static
+ * energy, 6% above the surface's at the equator.
  */
-const EDDY_SHARE = 0.6
-/** Share of the rain on land that evaporates or transpires again (~65% on Earth). */
-const LAND_RECYCLING = 0.6
+const RELATIVE_HUMIDITY = 0.8
+const MOIST_DIFFUSIVITY = 1.16e6
+const HADLEY_WIDTH = 0.3
+const UPPER_ENERGY = 1.06
+/** Surface pressure the model is set for, Pa. */
+const SURFACE_PRESSURE = 1e5
 /**
- * Share of the vapour rained out per grid step where air neither rises nor
- * sinks: vapour stays aloft ~8 days (Trenberth 1998) and winds carry it
- * ~5,000 km meanwhile, about 25 steps of this grid.
+ * Prevailing low-level winds, m/s (Earth's trade winds and westerlies blow
+ * at ~5–7 m/s near the surface; Peixoto & Oort 1992), and the share of the
+ * moist static energy model's humidity measure, (p/g)·q, that the column
+ * really holds: water vapour thins out with height over ~2 km, the air as
+ * a whole over ~8 km.
  */
-const RAIN_OUT = 0.03
+const WIND_SPEED = 5
+const VAPOUR_SCALE_HEIGHT = 2000
+const COLUMN_SHARE = VAPOUR_SCALE_HEIGHT / 8000
+const YEAR_SECONDS = 365.25 * 86400
+/** Latitude bands for the moist energy-balance model, equal in area. */
+const BANDS = 48
 
 export interface Climate {
   /** Temperature at each cell's own height, °C: 12 months × cells, January first. */
@@ -121,12 +151,46 @@ export function dailyInsolation(solar: number, latRad: number, decRad: number): 
   )
 }
 
+/** Moist static energy per kg of air at 80% humidity, J/kg (temperature in °C), tabulated every 0.1 K. */
+const TABLE_FROM = -150
+const TABLE_STEP = 0.1
+let energyTable: Float64Array | null = null
+
+function getEnergyTable(): Float64Array {
+  if (!energyTable) {
+    energyTable = new Float64Array(2101) // −150 to 60 °C
+    for (let i = 0; i < energyTable.length; i++) {
+      const t = TABLE_FROM + i * TABLE_STEP
+      energyTable[i] =
+        AIR_HEAT * t +
+        (LATENT_HEAT * 0.622 * RELATIVE_HUMIDITY * saturationVapour(t) * 100) / SURFACE_PRESSURE
+    }
+  }
+  return energyTable
+}
+
+/** Moist static energy, J/kg, for a temperature in °C (beyond the table, extended in a straight line). */
+function moistEnergy(celsius: number): number {
+  const table = energyTable ?? getEnergyTable()
+  const f = (celsius - TABLE_FROM) / TABLE_STEP
+  const i = Math.min(table.length - 2, Math.max(0, Math.floor(f)))
+  return table[i] + (table[i + 1] - table[i]) * (f - i)
+}
+
+/** How fast moist static energy rises with temperature, J/kg/K. */
+function moistSlope(celsius: number): number {
+  const table = energyTable ?? getEnergyTable()
+  const i = Math.min(table.length - 2, Math.max(0, Math.floor((celsius - TABLE_FROM) / TABLE_STEP)))
+  return (table[i + 1] - table[i]) / TABLE_STEP
+}
+
 let climateGrid: Grid | null = null
 
 /**
  * The coarse grid the energy balance runs on (642 cells, ~8° apart). The
- * model's own diffusion smooths out anything smaller than √(D/B) ≈ 32°, so
- * a finer grid would add nothing but cost (and stiffness).
+ * model's own diffusion smooths out anything smaller than √(D/B), ~25° in
+ * cold, dry air and ~40° in warm, moist air, so a finer grid would add
+ * nothing but cost.
  */
 function getClimateGrid(): Grid {
   climateGrid ??= icosphere(3)
@@ -168,21 +232,18 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   const dayHours = d.tidallyLocked ? d.yearDays * 24 : params.dayHours
   // (Capped at 3×: transport can't keep growing as spin slows, and a locked
   // planet keeps a strong day–night contrast in climate models; tuned.)
-  const diffusion = DIFFUSION * Math.min(3, Math.max(0.1, (dayHours / 24) ** 2))
-  // The discrete Laplacian on the grid: (2 / 3h²) Σ (neighbour − cell).
-  const k = (diffusion * 2) / (3 * cg.spacing ** 2)
+  const spin = Math.min(3, Math.max(0.1, (dayHours / 24) ** 2))
+  // Heat carried per unit difference in moist static energy (J/kg) between
+  // neighbours, kg/m²/s: the air's mass (p/g) times the diffusivity, through
+  // the discrete Laplacian on the grid, (2 / 3h²) Σ (neighbour − cell).
+  const spacing = cg.spacing * d.radiusKm * 1000
+  const k = ((SURFACE_PRESSURE / d.gravity) * MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing ** 2)
   // Land and sea in a coarse cell keep their own temperatures (an 8° cell
   // averaged into one would let the ocean's ~20× heat capacity smother the
   // continents' seasons), exchanging heat as if across a cell's width.
   const exchange = k
-  // Explicit steps stay stable while land's change per step is under its own
-  // temperature; half a day or less.
-  const yearSeconds = 365.25 * 86400
-  const steps = Math.max(
-    STEPS_PER_YEAR,
-    Math.ceil((yearSeconds * (OLR_B + 7 * k + exchange)) / (0.8 * LAND_HEAT)),
-  )
-  const dt = yearSeconds / steps
+  const steps = STEPS_PER_YEAR
+  const dt = YEAR_SECONDS / steps
 
   const lat = new Float32Array(n)
   const coalbedo = new Float32Array(n)
@@ -202,39 +263,97 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   const mean = new Float32Array(n)
   const monthlyLand = new Float32Array(12 * n)
   const monthlySea = new Float32Array(12 * n)
-  for (let step = 0; step < steps * SPIN_UP_YEARS; step++) {
-    const season = (2 * Math.PI * (step % steps)) / steps
-    const dec = Math.asin(Math.sin(tilt) * Math.sin(season))
-    for (let i = 0; i < n; i++) mean[i] = land[i] * tLand[i] + (1 - land[i]) * tSea[i]
+  // Sunlight the sea absorbs each month of the last year, W/m² (for evaporation).
+  const absorbed = new Float32Array(12 * n)
+  const energy = new Float32Array(n)
+  const slope = new Float32Array(n)
+  // A year of daily sunlight, the same every year.
+  const sunshine = new Float32Array(steps * n)
+  for (let step = 0; step < steps; step++) {
+    const dec = Math.asin(Math.sin(tilt) * Math.sin((2 * Math.PI * step) / steps))
     for (let i = 0; i < n; i++) {
-      const sunlight = d.tidallyLocked ? solar * sub[i] : dailyInsolation(solar, lat[i], dec)
+      sunshine[step * n + i] = d.tidallyLocked
+        ? solar * sub[i]
+        : dailyInsolation(solar, lat[i], dec)
+    }
+  }
+  /** One step: land and sea gain sunlight, lose heat to space and share it (records into a month unless −1). */
+  const advance = (sun: Float32Array, at: number, dt: number, month: number) => {
+    for (let i = 0; i < n; i++) {
+      mean[i] = land[i] * tLand[i] + (1 - land[i]) * tSea[i]
+      energy[i] = moistEnergy(mean[i])
+      slope[i] = moistSlope(mean[i])
+    }
+    for (let i = 0; i < n; i++) {
+      const sunlight = sun[at + i]
       let spread = 0
-      for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += mean[neighbors[j]] - mean[i]
+      for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += energy[neighbors[j]] - energy[i]
       const transport = k * spread
-      const gap = tSea[i] - tLand[i]
+      const f = land[i]
       const absorbedLand = sunlight * (tLand[i] < ICE_BELOW ? ICE_COALBEDO : coalbedo[i])
       const absorbedSea = sunlight * (tSea[i] < ICE_BELOW ? ICE_COALBEDO : coalbedo[i])
+      if (month >= 0) absorbed[month * n + i] += (12 * absorbedSea) / steps
+      // How fast each one's own heating falls as it warms, taken implicitly
+      // so long steps stay stable.
+      const linked = (offsets[i + 1] - offsets[i]) * k * slope[i]
+      let selfLand = OLR_B + f * linked
+      let selfSea = OLR_B + (1 - f) * linked
+      let gap = 0
+      if (f > 0 && f < 1) {
+        gap = exchange * (moistEnergy(tSea[i]) - moistEnergy(tLand[i]))
+        selfLand += (1 - f) * exchange * moistSlope(tLand[i])
+        selfSea += f * exchange * moistSlope(tSea[i])
+      }
       nextLand[i] =
         tLand[i] +
-        (dt / LAND_HEAT) *
-          (absorbedLand - (olrA + OLR_B * tLand[i]) + transport + exchange * (1 - land[i]) * gap)
+        (dt * (absorbedLand - (olrA + OLR_B * tLand[i]) + transport + (1 - f) * gap)) /
+          (LAND_HEAT + dt * selfLand)
       nextSea[i] =
         tSea[i] +
-        (dt / OCEAN_HEAT) *
-          (absorbedSea - (olrA + OLR_B * tSea[i]) + transport - exchange * land[i] * gap)
+        (dt * (absorbedSea - (olrA + OLR_B * tSea[i]) + transport - f * gap)) /
+          (OCEAN_HEAT + dt * selfSea)
     }
     ;[tLand, nextLand] = [nextLand, tLand]
     ;[tSea, nextSea] = [nextSea, tSea]
-    if (step >= steps * (SPIN_UP_YEARS - 1)) {
-      const month = Math.floor(((step % steps) * 12) / steps)
-      // Step 0 is the March equinox (northern spring): that month is about
-      // March, so shift by two to put January first.
-      const m = (month + 2) % 12
+    if (month >= 0) {
       for (let i = 0; i < n; i++) {
-        monthlyLand[m * n + i] += tLand[i] / (steps / 12)
-        monthlySea[m * n + i] += tSea[i] / (steps / 12)
+        monthlyLand[month * n + i] += tLand[i] / (steps / 12)
+        monthlySea[month * n + i] += tSea[i] / (steps / 12)
       }
     }
+  }
+
+  // Start from the steady state under the year's mean sunlight, so a few
+  // years of seasons settle it: one temperature per cell (land and sea
+  // agree over a year), by Jacobi sweeps, rebalancing the planet's total
+  // energy after each (transport only moves heat around).
+  const yearly = new Float32Array(n)
+  for (let i = 0; i < steps * n; i++) yearly[i % n] += sunshine[i] / steps
+  const steady = tLand
+  for (let sweep = 0; sweep < STEADY_SWEEPS; sweep++) {
+    for (let i = 0; i < n; i++) {
+      energy[i] = moistEnergy(steady[i])
+      slope[i] = moistSlope(steady[i])
+    }
+    let imbalance = 0
+    for (let i = 0; i < n; i++) {
+      let spread = 0
+      for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += energy[neighbors[j]] - energy[i]
+      const t = steady[i]
+      const heating = yearly[i] * (t < ICE_BELOW ? ICE_COALBEDO : coalbedo[i]) - (olrA + OLR_B * t)
+      imbalance += heating / n
+      nextLand[i] =
+        t + (heating + k * spread) / (OLR_B + (offsets[i + 1] - offsets[i]) * k * slope[i])
+    }
+    // Half the correction each sweep, so the ice's feedback can't overshoot it.
+    for (let i = 0; i < n; i++) steady[i] = nextLand[i] + imbalance / OLR_B / 2
+  }
+  tSea.set(steady)
+  for (let step = 0; step < steps * SEASON_YEARS; step++) {
+    // Step 0 is the March equinox (northern spring): that month is about
+    // March, so shift by two to put January first.
+    const m = (Math.floor(((step % steps) * 12) / steps) + 2) % 12
+    advance(sunshine, (step % steps) * n, dt, step >= steps * (SEASON_YEARS - 1) ? m : -1)
   }
 
   // Down to the fine grid: land cells from the land temperatures, sea cells
@@ -269,7 +388,20 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   // (Kopparapu et al. 2014): no rain, no sea ice, and this model's
   // temperatures stop meaning much.
   const runaway = params.distanceAu < d.habitableZone[0]
-  const { rain, windEast, windNorth } = precipitation(frame, grid, params, annual, ice, d)
+  const moist = moistBands(
+    cg,
+    land,
+    monthlyLand,
+    monthlySea,
+    absorbed,
+    frame,
+    grid,
+    annual,
+    ice,
+    d,
+    spin,
+  )
+  const { rain, windEast, windNorth } = precipitation(frame, grid, annual, d, moist, spin)
   if (runaway) {
     rain.fill(0)
     ice.fill(0)
@@ -292,24 +424,6 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   }
 }
 
-/**
- * Where the air rises (rain) and sinks (dry) in each hemisphere: at the
- * edges of the circulation cells, rising at the equator and every second
- * edge (Earth: rising at 0° and ~60°, sinking at ~30° and the poles).
- */
-function ascent(latDeg: number, cellsPerHemisphere: number, tiltDeg: number): number {
-  const width = 90 / cellsPerHemisphere
-  const a = Math.abs(latDeg)
-  let up = 0
-  for (let edge = 0; edge <= cellsPerHemisphere; edge += 2) {
-    const at = edge * width
-    // The ITCZ wanders with the seasons, by about half the tilt.
-    const spread = edge === 0 ? Math.hypot(8, tiltDeg / 2) : 10
-    up += (edge === 0 ? 1 : 0.8) * Math.exp(-(((a - at) / spread) ** 2))
-  }
-  return 0.6 + 1.6 * up
-}
-
 /** The prevailing surface wind's direction (east, north) at a latitude. */
 function prevailingWind(latDeg: number, cellsPerHemisphere: number): [number, number] {
   const width = 90 / cellsPerHemisphere
@@ -321,21 +435,262 @@ function prevailingWind(latDeg: number, cellsPerHemisphere: number): [number, nu
   return k % 2 === 0 ? [-0.85, -0.5 * pole] : [0.85, 0.5 * pole]
 }
 
-function precipitation(
+/** The air's vapour as the moist energy-balance model counts it, (p/g)·q, kg/m², at 80% humidity. */
+function vapourMass(celsius: number, gravity: number): number {
+  return (0.622 * RELATIVE_HUMIDITY * saturationVapour(celsius) * 100) / gravity
+}
+
+/**
+ * The share of a wet surface's energy that goes into evaporation, ε/(1+ε)
+ * where ε is L/cₚ times the rate saturation humidity rises with temperature
+ * (Priestley & Taylor 1972): ~0.75 at 25 °C, ~0.4 at 0 °C.
+ */
+function evaporativeShare(celsius: number): number {
+  const slope = (17.67 * 243.5) / (celsius + 243.5) ** 2 // how fast ln(saturation vapour) rises, per K (Bolton 1980)
+  const e =
+    (LATENT_HEAT / AIR_HEAT) *
+    ((0.622 * saturationVapour(celsius) * 100) / SURFACE_PRESSURE) *
+    slope
+  return e / (1 + e)
+}
+
+interface MoistBands {
+  /** Rain per unit of the air's vapour, P / ((p/g)·q), at each band's centre, 1/s. */
+  rainRate: Float64Array
+  /** The Hadley cell's low-level mass transport towards lower x at each band edge, kg/s. */
+  hadley: Float64Array
+  /** How far from the equator the Hadley cell carries the transport, in x (Infinity: everywhere). */
+  width: number
+}
+
+/**
+ * The circulation's axis: the spin axis, or on a locked planet the line to
+ * its star, round which the air overturns (rising under the star).
+ */
+const axisOf = (locked: boolean, x: number, z: number) => (locked ? x : z)
+
+/** Legendre polynomials P₀…P₆ at x (smooth profiles along the circulation's axis). */
+const DEGREE = 6
+function legendre(x: number, out: Float64Array): Float64Array {
+  out[0] = 1
+  out[1] = x
+  for (let n = 1; n < DEGREE; n++)
+    out[n + 1] = ((2 * n + 1) * x * out[n] - n * out[n - 1]) / (n + 1)
+  return out
+}
+
+/**
+ * Least-squares fits of fields on the coarse grid to Legendre polynomials
+ * in x, as energy-balance models describe their zonal means (North et al.
+ * 1981): smooth, where averaging ~640 cells into bands would be noisy.
+ */
+function legendreFitter(xs: Float64Array) {
+  const terms = DEGREE + 1
+  const basis = new Float64Array(xs.length * terms)
+  const row = new Float64Array(terms)
+  const normal = new Float64Array(terms * terms)
+  for (let i = 0; i < xs.length; i++) {
+    legendre(xs[i], row)
+    basis.set(row, i * terms)
+    for (let r = 0; r < terms; r++)
+      for (let c = 0; c < terms; c++) normal[r * terms + c] += row[r] * row[c]
+  }
+  return (field: (i: number) => number): Float64Array => {
+    // Solve the normal equations by Gaussian elimination (7 × 7).
+    const m = Float64Array.from(normal)
+    const v = new Float64Array(terms)
+    for (let i = 0; i < xs.length; i++) {
+      const f = field(i)
+      for (let r = 0; r < terms; r++) v[r] += basis[i * terms + r] * f
+    }
+    for (let col = 0; col < terms; col++) {
+      for (let r = col + 1; r < terms; r++) {
+        const factor = m[r * terms + col] / m[col * terms + col]
+        for (let c = col; c < terms; c++) m[r * terms + c] -= factor * m[col * terms + c]
+        v[r] -= factor * v[col]
+      }
+    }
+    for (let r = terms - 1; r >= 0; r--) {
+      let sum = v[r]
+      for (let c = r + 1; c < terms; c++) sum -= m[r * terms + c] * v[c]
+      v[r] = sum / m[r * terms + r]
+    }
+    return v
+  }
+}
+
+function evaluate(coefficients: Float64Array, x: number, scratch: Float64Array): number {
+  legendre(x, scratch)
+  let sum = 0
+  for (let n = 0; n <= DEGREE; n++) sum += coefficients[n] * scratch[n]
+  return sum
+}
+
+/**
+ * The moist energy-balance model of Siler, Roe & Armour (2018) in bands of
+ * x (sine of latitude, or of the star's height on a locked planet), month
+ * by month so the rain belts follow the seasons: the vapour each band's air
+ * carries to its neighbours, by eddies down the gradient and in the Hadley
+ * cell's low-level branch towards the equator, and from that how much rain
+ * falls in each band beyond what evaporates.
+ */
+function moistBands(
+  cg: Grid,
+  land: Float32Array,
+  monthlyLand: Float32Array,
+  monthlySea: Float32Array,
+  absorbed: Float32Array,
   frame: Frame,
   grid: Grid,
-  params: WorldParams,
   annual: Float32Array,
   ice: Uint8Array,
   d: ReturnType<typeof derive>,
+  spin: number,
+): MoistBands {
+  const locked = d.tidallyLocked
+  const g = d.gravity
+  const a = d.radiusKm * 1000
+  const n = cg.count
+  const dx = 2 / BANDS
+  const scratch = new Float64Array(DEGREE + 1)
+
+  // Smooth monthly profiles of temperature (land and sea blended) and of
+  // the sunlight the sea absorbs.
+  const xs = new Float64Array(n)
+  for (let i = 0; i < n; i++) xs[i] = axisOf(locked, cg.xyz[3 * i], cg.xyz[3 * i + 2])
+  const fit = legendreFitter(xs)
+  const t = new Float64Array(12 * BANDS)
+  const sun = new Float64Array(12 * BANDS)
+  for (let m = 0; m < 12; m++) {
+    const tc = fit((i) => land[i] * monthlyLand[m * n + i] + (1 - land[i]) * monthlySea[m * n + i])
+    const sc = fit((i) => absorbed[m * n + i])
+    for (let b = 0; b < BANDS; b++) {
+      const x = -1 + (b + 0.5) * dx
+      t[m * BANDS + b] = evaluate(tc, x, scratch)
+      sun[m * BANDS + b] = Math.max(0, evaluate(sc, x, scratch))
+    }
+  }
+
+  // Each band's share of sea, and of its sea that is open water.
+  const sea = new Float64Array(BANDS)
+  const open = new Float64Array(BANDS)
+  const cells = new Float64Array(BANDS)
+  let seaTemperature = 0
+  let seaCells = 0
+  for (let c = 0; c < grid.count; c++) {
+    const x = axisOf(locked, grid.xyz[3 * c], grid.xyz[3 * c + 2])
+    const b = Math.min(BANDS - 1, Math.floor((x + 1) / dx))
+    cells[b]++
+    if (frame.elevation[c] > 0) continue
+    sea[b]++
+    if (ice[c]) continue
+    open[b]++
+    seaTemperature += annual[c]
+    seaCells++
+  }
+  const mean = new Float64Array(BANDS)
+  for (let b = 0; b < BANDS; b++) {
+    for (let m = 0; m < 12; m++) mean[b] += t[m * BANDS + b] / 12
+    // A band with no sea: open water if its sea would be warm enough.
+    open[b] = sea[b] ? open[b] / sea[b] : mean[b] >= SEA_FREEZES ? 1 : 0
+    sea[b] /= cells[b]
+  }
+
+  // Evaporation from open water, scaled to Earth's total for the world's
+  // sea temperature (~2% more per kelvin).
+  const pattern = new Float64Array(12 * BANDS)
+  let wet = 0
+  let weighted = 0
+  for (let b = 0; b < BANDS; b++) {
+    for (let m = 0; m < 12; m++) {
+      const k = m * BANDS + b
+      pattern[k] = evaporativeShare(t[k]) * sun[k]
+      weighted += (sea[b] * open[b] * pattern[k]) / 12
+    }
+    wet += sea[b] * open[b]
+  }
+  const target = seaCells
+    ? OCEAN_EVAPORATION *
+      Math.exp(EVAPORATION_PER_K * (seaTemperature / seaCells - EARTH_SEA_SURFACE))
+    : 0
+  const scale = weighted ? (target * wet) / weighted / YEAR_SECONDS : 0
+
+  // The Hadley cell reaches as far as the planet's first circulation cell
+  // (Earth's three cells per hemisphere: σx = 0.3). On a locked planet the
+  // day–night overturning carries it all, as in idealised models of such
+  // planets (Merlis & Schneider 2010).
+  const width = locked
+    ? Infinity
+    : (HADLEY_WIDTH * Math.sin(Math.PI / (2 * d.circulationCells))) / Math.sin(Math.PI / 6)
+  const diffusivity = MOIST_DIFFUSIVITY * spin
+  const vapour = new Float64Array(BANDS)
+  const q = new Float64Array(BANDS)
+  const h = new Float64Array(BANDS)
+  const flux = new Float64Array(BANDS + 1) // vapour carried towards higher x, kg/s
+  const hadley = new Float64Array(BANDS + 1)
+  const rain = new Float64Array(BANDS)
+  for (let m = 0; m < 12; m++) {
+    let hMax = -Infinity
+    for (let b = 0; b < BANDS; b++) {
+      vapour[b] = vapourMass(t[m * BANDS + b], g)
+      q[b] = (vapour[b] * g) / SURFACE_PRESSURE
+      h[b] = AIR_HEAT * (t[m * BANDS + b] + 273.15) + LATENT_HEAT * q[b]
+      hMax = Math.max(hMax, h[b])
+    }
+    const top = UPPER_ENERGY * hMax
+    for (let e = 1; e < BANDS; e++) {
+      const x = -1 + e * dx
+      const geometry = 2 * Math.PI * diffusivity * (1 - x * x)
+      // Total moist static energy transport (W), the Hadley cell's share of
+      // it, and the mass its low-level branch carries back the other way.
+      const total = (-(SURFACE_PRESSURE / g) * geometry * (h[e] - h[e - 1])) / dx
+      const w = locked ? 1 : Math.exp(-((x / width) ** 2))
+      const stability = top - (h[e] + h[e - 1]) / 2
+      const psi = stability > 0 ? (w * total) / stability : 0
+      hadley[e] += psi / 12
+      flux[e] =
+        (-geometry * (1 - w) * (vapour[e] - vapour[e - 1])) / dx - (psi * (q[e] + q[e - 1])) / 2
+    }
+    for (let b = 0; b < BANDS; b++) {
+      const evaporation = open[b] * scale * pattern[m * BANDS + b]
+      const converging = -(flux[b + 1] - flux[b]) / (2 * Math.PI * a * a * dx)
+      rain[b] += Math.max(0, evaporation + converging) / 12
+    }
+  }
+  const rainRate = new Float64Array(BANDS)
+  for (let b = 0; b < BANDS; b++) rainRate[b] = rain[b] / vapourMass(mean[b], g)
+  return { rainRate, hadley, width }
+}
+
+/**
+ * Rain on the fine grid. At sea the air holds 80% of what it could, and
+ * rains at its band's rate (warmer seas, holding more, rain more). Inland,
+ * the vapour comes from the coasts, carried by eddies, the Hadley cell and
+ * the prevailing winds, raining out on the way (and partly evaporating
+ * again); air the wind lifts up a slope rains what it can no longer hold,
+ * leaving drier air for the land beyond.
+ */
+function precipitation(
+  frame: Frame,
+  grid: Grid,
+  annual: Float32Array,
+  d: ReturnType<typeof derive>,
+  moist: MoistBands,
+  spin: number,
 ) {
   const { xyz, offsets, neighbors, count } = grid
+  const locked = d.tidallyLocked
+  const g = d.gravity
+  const a = d.radiusKm * 1000
+  const spacing = grid.spacing * a
+  const dx = 2 / BANDS
   const windEast = new Float32Array(count)
   const windNorth = new Float32Array(count)
-  // Wind as a 3D vector per cell, for finding who is downwind of whom.
+  // The prevailing wind (unit, 3D) and the vapour's drift (m/s, 3D).
   const wind = new Float32Array(3 * count)
+  const drift = new Float32Array(3 * count)
   const rate = new Float32Array(count)
-  const source = new Float32Array(count)
+  const eddy = new Float32Array(count)
   for (let c = 0; c < count; c++) {
     const x = xyz[3 * c]
     const y = xyz[3 * c + 1]
@@ -344,104 +699,153 @@ function precipitation(
     const lon = Math.atan2(y, x)
     const east = [-Math.sin(lon), Math.cos(lon), 0]
     const north = [-z * Math.cos(lon), -z * Math.sin(lon), Math.cos(Math.asin(z))]
+    const s = axisOf(locked, x, z)
+    // The band's rain rate and the Hadley transport here, interpolated.
+    const f = Math.min(BANDS - 1, Math.max(0, (s + 1) / dx - 0.5))
+    const b0 = Math.min(BANDS - 2, Math.floor(f))
+    rate[c] = moist.rainRate[b0] + (f - b0) * (moist.rainRate[b0 + 1] - moist.rainRate[b0])
+    const fe = Math.min(BANDS, (s + 1) / dx)
+    const e0 = Math.min(BANDS - 1, Math.floor(fe))
+    const psi = moist.hadley[e0] + (fe - e0) * (moist.hadley[e0 + 1] - moist.hadley[e0])
+    eddy[c] = locked ? 0 : 1 - Math.exp(-((s / moist.width) ** 2))
+    // Towards higher x along the surface, and the Hadley drift that way.
+    const across = Math.max(0.05, Math.sqrt(1 - s * s))
+    const axis = locked ? [1, 0, 0] : [0, 0, 1]
+    const up = [0, 1, 2].map((i) => (axis[i] - s * xyz[3 * c + i]) / across)
+    const hadleyDrift = (-psi * g) / (2 * Math.PI * a * across * SURFACE_PRESSURE)
     let we: number
     let wn: number
-    let up: number
-    if (d.tidallyLocked) {
+    let zonal = 0
+    if (locked) {
       // Surface air flows towards the point under the star and rises there.
-      const toward = [1 - x * x, -x * y, -x * z]
-      const l = Math.hypot(toward[0], toward[1], toward[2]) || 1
-      we = (toward[0] * east[0] + toward[1] * east[1]) / l
-      wn = (toward[0] * north[0] + toward[1] * north[1] + toward[2] * north[2]) / l
-      up = 0.6 + 1.6 * Math.max(0, x) ** 4
+      we = up[0] * east[0] + up[1] * east[1]
+      wn = up[0] * north[0] + up[1] * north[1] + up[2] * north[2]
+      const l = Math.hypot(we, wn) || 1
+      we /= l
+      wn /= l
     } else {
       ;[we, wn] = prevailingWind(latDeg, d.circulationCells)
-      up = ascent(latDeg, d.circulationCells, params.tiltDeg)
+      // The trades and westerlies carry the column's vapour with them.
+      zonal = Math.sign(we) * WIND_SPEED * COLUMN_SHARE
     }
     windEast[c] = we
     windNorth[c] = wn
-    for (let i = 0; i < 3; i++) wind[3 * c + i] = we * east[i] + wn * north[i]
-    rate[c] = RAIN_OUT * up
-    // Open ocean evaporates, more where the air can hold more vapour.
-    if (frame.elevation[c] <= 0 && !ice[c]) source[c] = saturationVapour(annual[c])
-  }
-  // Scale to the global total: Earth's ~1,200 mm a year, ~2% more per kelvin.
-  let pattern = 0
-  let sea = 0
-  let seaTemperature = 0
-  for (let c = 0; c < count; c++) {
-    if (!source[c]) continue
-    pattern += source[c]
-    seaTemperature += annual[c]
-    sea++
-  }
-  if (sea) {
-    const total =
-      OCEAN_EVAPORATION * Math.exp(EVAPORATION_PER_K * (seaTemperature / sea - EARTH_SEA_SURFACE))
-    for (let c = 0; c < count; c++) source[c] *= (total * sea) / pattern
+    for (let i = 0; i < 3; i++) {
+      wind[3 * c + i] = we * east[i] + wn * north[i]
+      drift[3 * c + i] = zonal * east[i] + hadleyDrift * up[i]
+    }
   }
 
-  // Air forced up a slope rains more; air sinking down the lee side dries
-  // out (the rain shadow).
+  // What the air at each cell could hold, saturated, at the temperature it
+  // would have at sea level (the air over high ground forms its own layer).
+  const capacity = new Float32Array(count)
   for (let c = 0; c < count; c++) {
-    let rise = 0
+    const seaLevel = annual[c] + (LAPSE_RATE * Math.max(0, frame.elevation[c])) / 1000
+    capacity[c] = vapourMass(seaLevel, g) / RELATIVE_HUMIDITY
+  }
+
+  // What each cell passes to each neighbour per unit of its vapour, 1/s:
+  // eddy diffusion, and the drift downwind (finite volumes on the
+  // hexagonal cells, upwind).
+  const out = new Float32Array(neighbors.length)
+  const carried = new Float32Array(neighbors.length) // the drift's part
+  const kept = new Float32Array(neighbors.length)
+  const outSum = new Float32Array(count)
+  const toDiffuse = (MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing * spacing)
+  const toDrift = 2 / (3 * spacing)
+  for (let c = 0; c < count; c++) {
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      const ex = xyz[3 * n] - xyz[3 * c]
+      const ey = xyz[3 * n + 1] - xyz[3 * c + 1]
+      const ez = xyz[3 * n + 2] - xyz[3 * c + 2]
+      const l = Math.hypot(ex, ey, ez)
+      const along = (drift[3 * c] * ex + drift[3 * c + 1] * ey + drift[3 * c + 2] * ez) / l
+      carried[k] = toDrift * Math.max(0, along)
+      // Wind blowing up a slope by Δz lifts the air in its lowest Δz, which
+      // holds 1 − e^(−Δz/H) of the column's vapour (H: vapour's ~2 km scale
+      // height), and cools it until it holds e^(−Δz/H) as much.
+      const rise = Math.max(0, frame.elevation[n]) - Math.max(0, frame.elevation[c])
+      kept[k] = Math.exp(-Math.max(0, rise) / VAPOUR_SCALE_HEIGHT)
+      out[k] = (toDiffuse * (eddy[c] + eddy[n])) / 2 + carried[k]
+      outSum[c] += out[k]
+    }
+  }
+  // Where each link's reverse is (the neighbour's link back to the cell).
+  const back = new Int32Array(neighbors.length)
+  for (let c = 0; c < count; c++) {
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      for (let j = offsets[n]; j < offsets[n + 1]; j++) {
+        if (neighbors[j] === c) back[k] = j
+      }
+    }
+  }
+
+  // The sea holds its vapour fixed; inland, solve for the steady state
+  // (inflow = outflow + rain not evaporated again) by over-relaxed
+  // Gauss–Seidel sweeps.
+  const vapour = new Float32Array(count)
+  const inland: number[] = []
+  for (let c = 0; c < count; c++) {
+    vapour[c] = vapourMass(annual[c], g)
+    if (frame.elevation[c] > 0) inland.push(c)
+  }
+  const inflowTo = (c: number) => {
+    let sum = 0
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) sum += out[back[k]] * vapour[neighbors[k]]
+    return sum
+  }
+  /** Rain from air the wind lifts up the slope to here, beyond what it can then hold. */
+  const slopeRain = (c: number) => {
+    let sum = 0
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const j = back[k]
+      const e = kept[j]
+      if (e === 1 || !carried[j]) continue
+      const n = neighbors[k]
+      sum += carried[j] * (1 - e) * Math.max(0, vapour[n] - e * capacity[n])
+    }
+    return sum
+  }
+  // Rain falls from the vapour above the ground, a share e^(−z/H) of the
+  // column over high ground (H: vapour's ~2 km scale height); what is
+  // carried stays the air's moisture content, which the eddies mix. Air the
+  // wind brings down a lee slope by Δz warms until it could hold e^(Δz/H) as
+  // much, so its relative humidity, and rain, falls by e^(−Δz/H) (the föhn
+  // on the lee side of a range).
+  const above = new Float32Array(count)
+  for (const c of inland) {
+    let drop = 0
     let weight = 0
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      // How much the wind at the neighbour blows from it towards this cell.
-      const toward =
-        wind[3 * n] * (xyz[3 * c] - xyz[3 * n]) +
-        wind[3 * n + 1] * (xyz[3 * c + 1] - xyz[3 * n + 1]) +
-        wind[3 * n + 2] * (xyz[3 * c + 2] - xyz[3 * n + 2])
-      if (toward <= 0) continue
-      rise += toward * (Math.max(0, frame.elevation[c]) - Math.max(0, frame.elevation[n]))
-      weight += toward
+      const j = back[k]
+      drop += carried[j] * Math.max(0, frame.elevation[neighbors[k]] - frame.elevation[c])
+      weight += carried[j]
     }
-    const slope = weight ? rise / weight : 0
-    if (slope > 0) rate[c] += 0.25 * Math.min(1, slope / 1500)
-    else rate[c] *= Math.max(0.4, 1 + slope / 2000)
-    rate[c] = Math.min(0.9, rate[c])
+    const descent = weight ? drop / weight : 0
+    above[c] = Math.exp(-(frame.elevation[c] + descent) / VAPOUR_SCALE_HEIGHT)
+  }
+  // (Over-relaxing more makes cells the wind dominates overshoot.)
+  const relax = 1.4
+  for (let sweep = 0; sweep < 500; sweep++) {
+    let change = 0
+    for (const c of inland) {
+      const steady =
+        (inflowTo(c) - (1 - LAND_RECYCLING) * slopeRain(c)) /
+        (outSum[c] + (1 - LAND_RECYCLING) * above[c] * rate[c])
+      const next = Math.max(0, vapour[c] + relax * (steady - vapour[c]))
+      change = Math.max(change, Math.abs(next - vapour[c]) / (next + 0.01))
+      vapour[c] = next
+    }
+    if (change < 1e-4) break
   }
 
-  // Each cell's share of its outgoing vapour per downwind neighbour.
-  const share = new Float32Array(neighbors.length)
-  for (let c = 0; c < count; c++) {
-    let total = 0
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      const toward =
-        wind[3 * c] * (xyz[3 * n] - xyz[3 * c]) +
-        wind[3 * c + 1] * (xyz[3 * n + 1] - xyz[3 * c + 1]) +
-        wind[3 * c + 2] * (xyz[3 * n + 2] - xyz[3 * c + 2])
-      share[k] = Math.max(0, toward)
-      total += share[k]
-    }
-    // Some goes with the wind, some spreads to all sides (eddies).
-    const m = offsets[c + 1] - offsets[c]
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      share[k] = (1 - EDDY_SHARE) * (total ? share[k] / total : 1 / m) + EDDY_SHARE / m
-    }
-  }
-
-  // Carry vapour downwind until it settles: each step, a cell rains out its
-  // share of what arrives plus what it evaporates, and passes the rest on.
   const rain = new Float32Array(count)
-  const vapour = new Float32Array(count)
-  const incoming = new Float32Array(count)
-  for (let iter = 0; iter < 120; iter++) {
-    incoming.fill(0)
-    for (let c = 0; c < count; c++) {
-      const out = vapour[c]
-      if (!out) continue
-      for (let k = offsets[c]; k < offsets[c + 1]; k++) incoming[neighbors[k]] += out * share[k]
-    }
-    for (let c = 0; c < count; c++) {
-      const sea = frame.elevation[c] <= 0
-      const recycled = sea ? 0 : LAND_RECYCLING * rain[c]
-      const total = incoming[c] + source[c] + recycled
-      rain[c] = total * rate[c]
-      vapour[c] = total - rain[c]
-    }
+  for (let c = 0; c < count; c++) {
+    const r =
+      frame.elevation[c] > 0 ? above[c] * rate[c] * vapour[c] + slopeRain(c) : rate[c] * vapour[c]
+    rain[c] = r * YEAR_SECONDS // kg/m² = mm
   }
   return { rain, windEast, windNorth }
 }

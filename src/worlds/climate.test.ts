@@ -96,6 +96,39 @@ describe('an Earth-like climate', () => {
   })
 })
 
+describe('rain shadows', () => {
+  // A continent across the westerlies (35–55°) with a 2.5 km ridge running
+  // north–south at 15–20° E.
+  const elevation = new Int16Array(grid.count)
+  const lon = (c: number) => deg(Math.atan2(grid.xyz[3 * c + 1], grid.xyz[3 * c]))
+  const lat = (c: number) => deg(Math.asin(grid.xyz[3 * c + 2]))
+  for (let c = 0; c < grid.count; c++) {
+    const onLand = lat(c) > 35 && lat(c) < 55 && lon(c) > 0 && lon(c) < 60
+    elevation[c] = !onLand ? -4000 : lon(c) > 15 && lon(c) < 20 ? 2500 : 200
+  }
+  const ridge = computeClimate({ ...frame, elevation }, grid, earth)
+  const strip = (from: number, to: number) => {
+    let sum = 0
+    let n = 0
+    for (let c = 0; c < grid.count; c++) {
+      if (lat(c) > 40 && lat(c) < 50 && lon(c) >= from && lon(c) < to) {
+        sum += ridge.rain[c]
+        n++
+      }
+    }
+    return sum / n
+  }
+  const upwind = strip(5, 12)
+
+  it('wrings rain out of the air the wind lifts over a range', () => {
+    expect(strip(15, 20)).toBeGreaterThan(2 * upwind)
+  })
+
+  it('leaves the air coming down the lee side drier', () => {
+    expect(strip(20, 25)).toBeLessThan(0.85 * upwind)
+  })
+})
+
 describe('other planets', () => {
   it('has no seasons without tilt', () => {
     const flat = computeClimate(frame, grid, { ...earth, tiltDeg: 0 })

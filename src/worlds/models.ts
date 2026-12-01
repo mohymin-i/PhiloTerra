@@ -59,18 +59,22 @@ export const MODELS: Model[] = [
   },
   {
     title: 'Climate',
-    text: 'Each place gains sunlight for its latitude and season (set by the tilt), loses heat to space, and shares heat with its neighbours, with Earth’s fitted values; ice reflects more light, so a world can freeze over. Oceans store heat in a ~50 m mixed layer and land barely at all, so continents swing between seasons. Faster spin hinders heat flow towards the poles. Mountains are 6.5 °C colder per kilometre. Vapour evaporates from the sea at Earth’s rate (more where it is warm), rides the wind belts and rains out where air rises and on windward slopes, leaving rain shadows and deserts under the sinking air near 30°. Zones follow the Köppen–Geiger rules.',
+    text: 'Each place gains sunlight for its latitude and season (set by the tilt) and loses heat to space, with Earth’s fitted values; ice reflects more light, so a world can freeze over. The air carries heat and the latent heat of its water vapour from warm places to cold, so the moist tropics stay evenly warm. Oceans store heat in a ~50 m mixed layer and land barely at all, so continents swing between seasons. Faster spin hinders heat flow towards the poles. Mountains are 6.5 °C colder per kilometre. Water evaporates from the sea at Earth’s rate (more where it is warm). The Hadley cell’s trade winds carry vapour to the equator, where it rains, leaving deserts near 30°, and storms carry it towards the poles. Inland, the winds bring it from the coasts, raining out on the way. Air forced up a range rains on the windward side and comes down the far side dry, leaving a rain shadow. Zones follow the Köppen–Geiger rules. On Earth’s own map the model gets land temperatures by latitude within a few degrees and the main wet and dry belts in place.',
     sources: [
       'North, Cahalan & Coakley 1981, Rev. Geophys. (energy-balance model)',
+      'Hwang & Frierson 2010, Geophys. Res. Lett. (moist heat transport)',
+      'Siler, Roe & Armour 2018, J. Climate (rain from the moist energy-balance model)',
       'Spiegel, Menou & Scharf 2008, Astrophys. J. (spin and heat transport)',
       'Trenberth et al. 2007, J. Hydrometeorol.; Held & Soden 2006, J. Climate (evaporation)',
+      'Priestley & Taylor 1972, Mon. Weather Rev. (where water evaporates)',
       'Bolton 1980, Mon. Weather Rev. (water vapour)',
       'Peel, Finlayson & McMahon 2007, Hydrol. Earth Syst. Sci. (Köppen–Geiger)',
+      'Abatzoglou et al. 2018, Sci. Data (TerraClimate, for the check against Earth)',
     ],
   },
   {
     title: 'What is simplified',
-    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, sorts zones without knowing which season the rain falls in, and carries too little moisture towards the poles, so high latitudes come out drier than Earth’s and continental (D) climates rarer. Past the runaway greenhouse limit it no longer applies. Rivers and erosion come in a later update.',
+    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, and its rain belts are the same all the way round the planet, so there are no monsoons (India gets about a third of its real rain) and no subtropical highs over the continents: interiors and plateaus at 30–50° come out about twice as wet as Earth’s and deserts too few. Land gives the same share of its rain back to the air everywhere; working that out from the water each place keeps comes with rivers. High ground is a few degrees too cold, and zones are sorted without knowing which season the rain falls in. Past the runaway greenhouse limit it no longer applies. Rivers and erosion come in a later update.',
     sources: [
       'Armstrong 1981, Phil. Trans. R. Soc. Lond. A',
       'Bird 2003, Geochem. Geophys. Geosyst.',
