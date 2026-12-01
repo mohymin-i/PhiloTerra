@@ -4,7 +4,6 @@ import {
   Map as MlMap,
   NavigationControl,
   removeProtocol,
-  type ExpressionSpecification,
   type StyleSpecification,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -13,62 +12,42 @@ import { Toggle } from '../../components/ui'
 import { shareUrl } from '../../explore/bookmarks'
 import { share } from '../../lib/share'
 import { useQuery } from '../../lib/useQuery'
+import { useThrottledValue } from '../../lib/useThrottledValue'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
 import { writeUrlState } from '../../state/url'
 import { WorldClient } from '../client'
 import type { WorldParams } from '../params'
 import { useWorldStore } from '../store'
-import { TILE_SIZE, type TileKind } from '../tiles'
+import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
 import { WorldPanel } from './WorldPanel'
+import { PROTOCOL, WorldLayers, type Mode } from './worldLayers'
+import { WorldTimeSlider } from './WorldTimeSlider'
 
-type Mode = 'elevation' | 'plates'
-
-const PROTOCOL = 'ptworld'
-const TILE_URL = /^ptworld:\/\/([^/]+)\/(dem|plates)\/(\d+)\/(\d+)\/(\d+)$/
+const TILE_URL = /^ptworld:\/\/([^/]+)\/(\d+)\/(dem|plates|age)\/(\d+)\/(\d+)\/(\d+)$/
+/**
+ * While the history is worked out, the view moves to the newest frame at most
+ * this often: each move redraws every tile in view, in the same worker.
+ */
+const FOLLOW_MS = 1500
+/** How long Play shows each frame (10 million years). */
+const PLAY_MS = 700
 
 // The world map's own colours, like the Earth map's style: space around the
-// globe, open sea while tiles load, and a height ramp from deep sea to snow.
+// globe, and open sea while tiles load (the height ramp is in worldLayers.ts).
 const SPACE = '#05070d'
 const STYLE: StyleSpecification = {
   version: 8,
   sources: {},
   layers: [{ id: 'world-sea', type: 'background', paint: { 'background-color': '#1f5d94' } }],
 }
-const RELIEF: ExpressionSpecification = [
-  'interpolate',
-  ['linear'],
-  ['elevation'],
-  -8000,
-  '#08172e',
-  -5000,
-  '#0f3460',
-  -2500,
-  '#1f5d94',
-  -200,
-  '#4a90c8',
-  0,
-  '#86c1e6',
-  1,
-  '#5b8c4a',
-  400,
-  '#86a35a',
-  1200,
-  '#c4b47e',
-  2500,
-  '#9c7c56',
-  4000,
-  '#8b8079',
-  5500,
-  '#eceef2',
-]
-
 const LEGENDS: Record<Mode, string> = {
   elevation:
     'Height comes from the crust: thick continental crust floats high, and ocean floor sinks as it ages. Tap anywhere to see why.',
   plates:
-    'Each colour is a plate, lighter where it carries a continent. Tap a spot to see where its plate is heading.',
+    'Each colour is a plate, lighter where it carries a continent. Press Play to watch them drift; tap a spot to see where its plate is heading.',
+  age: 'Ocean floor by age: palest at the ridges where it forms, darkest where it is oldest (200 million years and more). Continents in grey.',
 }
 
 /**
@@ -80,79 +59,58 @@ function fittingZoom(width: number, height: number): number {
   return Math.max(0.5, Math.min(3, Math.log2(across / 143)))
 }
 
-/** The world's sources and layers for a build and map mode; returns a function removing them. */
-function addWorldLayers(map: MlMap, key: string, mode: Mode): () => void {
-  const tiles = (kind: TileKind) => [`${PROTOCOL}://${key}/${kind}/{z}/{x}/{y}`]
-  const sources = ['world-dem']
-  const layers: string[] = []
-  map.addSource('world-dem', {
-    type: 'raster-dem',
-    tiles: tiles('dem'),
-    tileSize: TILE_SIZE,
-    encoding: 'terrarium',
-    maxzoom: 11,
-  })
-  if (mode === 'elevation') {
-    map.addLayer({
-      id: 'world-relief',
-      type: 'color-relief',
-      source: 'world-dem',
-      paint: { 'color-relief-color': RELIEF },
-    })
-    layers.push('world-relief')
-  } else {
-    map.addSource('world-plates', {
-      type: 'raster',
-      tiles: tiles('plates'),
-      tileSize: TILE_SIZE,
-      maxzoom: 7,
-    })
-    sources.push('world-plates')
-    map.addLayer({ id: 'world-plates', type: 'raster', source: 'world-plates' })
-    layers.push('world-plates')
-  }
-  map.addLayer({
-    id: 'world-shade',
-    type: 'hillshade',
-    source: 'world-dem',
-    paint: {
-      'hillshade-exaggeration': 0.45,
-      'hillshade-shadow-color': 'rgba(0, 0, 0, 0.55)',
-      'hillshade-highlight-color': 'rgba(255, 255, 255, 0.18)',
-    },
-  })
-  layers.push('world-shade')
-  return () => {
-    for (const id of layers) if (map.getLayer(id)) map.removeLayer(id)
-    for (const id of sources) if (map.getSource(id)) map.removeSource(id)
-  }
-}
-
 function OpenWorld({ params }: { params: WorldParams }) {
   const { close, openNew } = useWorldStore.getState()
   const [client] = useState(() => new WorldClient())
   useEffect(() => () => client.dispose(), [client])
 
   const built = useQuery(`world:${encodeWorld(params)}`, () => client.build(params))
-  const key = built.data?.key ?? null
+  const summary = built.data
+  const key = summary?.key ?? null
   const keyRef = useRef(key)
   useEffect(() => {
     keyRef.current = key
   }, [key])
 
+  // Frames of the history worked out so far, reported by the worker.
+  const [progress, setProgress] = useState<{ key: string; frames: number } | null>(null)
+  useEffect(() => client.onProgress((k, frames) => setProgress({ key: k, frames })), [client])
+  const total = summary?.totalFrames ?? 1
+  const ready = summary ? Math.max(summary.frames, progress?.key === key ? progress.frames : 0) : 0
+
+  // The frame shown: the one picked on the slider, or else the newest one.
+  const [picked, setPicked] = useState<{ key: string; frame: number } | null>(null)
+  const followed = useThrottledValue(Math.max(0, ready - 1), FOLLOW_MS)
+  const frame = picked && picked.key === key ? picked.frame : Math.min(followed, ready - 1)
+  const ma = summary ? (total - 1 - frame) * summary.frameMyr : 0
+
+  // The frame whose tiles have all loaded (see worldLayers.ts).
+  const [onShow, setOnShow] = useState<number | null>(null)
+  const [playRequested, setPlaying] = useState(false)
+  // Play stops by itself at the end of the history.
+  const playing = playRequested && !(ready >= total && frame >= total - 1)
+  useEffect(() => {
+    // Wait for this frame to be on show, and at the newest frame worked out
+    // so far, for the next one.
+    if (!playing || !key || frame >= ready - 1 || onShow !== frame) return
+    const t = setTimeout(() => setPicked({ key, frame: frame + 1 }), PLAY_MS)
+    return () => clearTimeout(t)
+  }, [playing, key, frame, ready, onShow])
+
   const [mode, setMode] = useState<Mode>('elevation')
-  const [picked, setPicked] = useState<{ key: string; lat: number; lon: number } | null>(null)
-  const shown = picked && picked.key === key ? picked : null
+  const [spot, setSpot] = useState<{ key: string; lat: number; lon: number } | null>(null)
+  const shown = spot && spot.key === key ? spot : null
   const [note, setNote] = useState('')
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
+  const [layers, setLayers] = useState<WorldLayers | null>(null)
 
   // Tiles are drawn by the worker and reach MapLibre through a custom protocol.
   useEffect(() => {
     addProtocol(PROTOCOL, async (request, abort) => {
       const m = TILE_URL.exec(request.url)
       if (!m) throw new Error(`Not a world tile: ${request.url}`)
-      const data = await client.tile(m[1], m[2] as TileKind, +m[3], +m[4], +m[5])
+      const data = await client.tile(m[1], +m[2], m[3] as TileKind, +m[4], +m[5], +m[6])
       if (abort.signal.aborted) throw new DOMException('Tile no longer needed', 'AbortError')
       return { data }
     })
@@ -174,24 +132,28 @@ function OpenWorld({ params }: { params: WorldParams }) {
       new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
       corner,
     )
+    const worldLayers = new WorldLayers(m, setOnShow)
     m.on('style.load', () => {
       m.setProjection({ type: 'globe' })
       setMap(m)
+      setLayers(worldLayers)
     })
     m.on('click', (e) => {
       const { lat, lng } = e.lngLat.wrap()
-      if (keyRef.current) setPicked({ key: keyRef.current, lat, lon: lng })
+      if (keyRef.current) setSpot({ key: keyRef.current, lat, lon: lng })
     })
     return () => {
+      worldLayers.dispose()
+      setLayers(null)
       setMap(null)
       m.remove()
     }
   }, [])
 
+  // Each frame and mode is drawn in fresh layers that replace the old once loaded.
   useEffect(() => {
-    if (!map || !key) return
-    return addWorldLayers(map, key, mode)
-  }, [map, key, mode])
+    if (layers && key) layers.show(key, mode, frame)
+  }, [layers, key, mode, frame])
 
   useEffect(() => {
     if (!map || !shown) return
@@ -201,8 +163,11 @@ function OpenWorld({ params }: { params: WorldParams }) {
     }
   }, [map, shown])
 
-  const probed = useQuery(shown ? `probe:${shown.key}:${shown.lat},${shown.lon}` : null, () =>
-    client.probe(shown!.key, shown!.lat, shown!.lon),
+  // Asked again once the history is complete, so its chart covers all of it.
+  const complete = ready >= total
+  const probed = useQuery(
+    shown ? `probe:${shown.key}:${frame}:${shown.lat},${shown.lon}:${complete}` : null,
+    () => client.probe(shown!.key, frame, shown!.lat, shown!.lon),
   )
 
   async function shareWorld() {
@@ -221,6 +186,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
           options={[
             { value: 'elevation', label: 'Elevation' },
             { value: 'plates', label: 'Plates' },
+            { value: 'age', label: 'Seafloor age' },
           ]}
         />
         <button onClick={openNew}>New world</button>
@@ -250,13 +216,34 @@ function OpenWorld({ params }: { params: WorldParams }) {
             <button onClick={built.retry}>Try again</button>
           </div>
         )}
-        {built.data && <p className="world-legend panel small">{LEGENDS[mode]}</p>}
+        {summary && (
+          <div className="world-bottom">
+            <p className="world-legend panel small">{LEGENDS[mode]}</p>
+            <WorldTimeSlider
+              frame={frame}
+              ready={ready}
+              total={total}
+              frameMyr={summary.frameMyr}
+              playing={playing}
+              onChange={(f) => {
+                setPlaying(false)
+                setPicked({ key: summary.key, frame: f })
+              }}
+              onPlay={() => {
+                if (frame >= total - 1) setPicked({ key: summary.key, frame: 0 })
+                setPlaying(true)
+              }}
+              onPause={() => setPlaying(false)}
+            />
+          </div>
+        )}
         {shown && (
           <WorldPanel
             lat={shown.lat}
             lon={shown.lon}
+            ma={ma}
             query={probed}
-            onClose={() => setPicked(null)}
+            onClose={() => setSpot(null)}
           />
         )}
       </div>

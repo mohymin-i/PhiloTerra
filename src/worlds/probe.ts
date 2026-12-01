@@ -1,7 +1,8 @@
-/** What the panel shows about one spot on a world. */
+/** What the panel shows about one spot on a world, at one moment of its history. */
 import { mod } from '../lib/math'
-import { latLonToVector, nearestCell } from './grid'
-import { BOUNDARY, CRUST, plateVelocity, type World } from './tectonics'
+import { latLonToVector, nearestCell, type Grid } from './grid'
+import type { Frame } from './history'
+import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
 export type BoundaryName = 'convergent' | 'divergent' | 'transform'
@@ -21,6 +22,8 @@ export interface Probe {
   heading: number
   /** The plate boundary at or next to this spot, if any. */
   boundary: BoundaryName | null
+  /** This spot's height in each frame so far (metres), and when (million years ago). */
+  through: { ma: number[]; elevation: number[] }
 }
 
 const BOUNDARY_NAMES: Record<number, BoundaryName> = {
@@ -29,14 +32,22 @@ const BOUNDARY_NAMES: Record<number, BoundaryName> = {
   [BOUNDARY.transform]: 'transform',
 }
 
-export function probe(world: World, raster: WorldRaster, lat: number, lon: number): Probe {
-  const { grid } = world
+export function probe(
+  frames: Frame[],
+  index: number,
+  grid: Grid,
+  radiusKm: number,
+  raster: WorldRaster,
+  lat: number,
+  lon: number,
+): Probe {
+  const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
   const cell = nearestCell(grid, x, y, z)
-  const plate = world.plate[cell]
+  const plate = frame.plate[cell]
 
   // Split the plate's motion into east and north components here.
-  const [vx, vy, vz] = plateVelocity(world.plates[plate], x, y, z, world.radiusKm)
+  const [vx, vy, vz] = plateVelocity(frame.plates[plate], x, y, z, radiusKm)
   const phi = (lat * Math.PI) / 180
   const lambda = (lon * Math.PI) / 180
   const east = -Math.sin(lambda) * vx + Math.cos(lambda) * vy
@@ -45,21 +56,25 @@ export function probe(world: World, raster: WorldRaster, lat: number, lon: numbe
     Math.sin(phi) * Math.sin(lambda) * vy +
     Math.cos(phi) * vz
 
-  let boundary: number = world.boundary[cell]
+  let boundary: number = frame.boundary[cell]
   for (let k = grid.offsets[cell]; !boundary && k < grid.offsets[cell + 1]; k++) {
-    boundary = world.boundary[grid.neighbors[k]]
+    boundary = frame.boundary[grid.neighbors[k]]
   }
 
   return {
     elevation: surfaceHeight(raster, lat, lon, x, y, z, PROBE_OCTAVES),
-    crust: world.crust[cell] === CRUST.continental ? 'continental' : 'oceanic',
-    thicknessKm: world.thicknessKm[cell],
-    ageMyr: world.ageMyr[cell],
+    crust: frame.crust[cell] === CRUST.continental ? 'continental' : 'oceanic',
+    thicknessKm: frame.thicknessKm[cell],
+    ageMyr: frame.ageMyr[cell],
     plate,
-    plateCount: world.plates.length,
+    plateCount: new Set(frame.plate).size,
     // 1 km per million years is 0.1 cm per year.
     speedCmPerYear: Math.hypot(east, north) * 0.1,
     heading: mod((Math.atan2(east, north) * 180) / Math.PI, 360),
     boundary: BOUNDARY_NAMES[boundary] ?? null,
+    through: {
+      ma: frames.map((f) => f.ma),
+      elevation: frames.map((f) => f.elevation[cell]),
+    },
   }
 }

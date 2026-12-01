@@ -1,10 +1,19 @@
+import { LineChart } from '../../components/charts/LineChart'
 import { QueryStatus } from '../../components/ui'
 import { compass, formatLatitude, formatLongitude } from '../../lib/geo'
 import type { QueryResult } from '../../lib/useQuery'
-import { formatDistance, formatHeight, formatPlateSpeed, type Units } from '../../lib/units'
+import {
+  convertHeight,
+  formatDistance,
+  formatHeight,
+  formatInUnit,
+  formatPlateSpeed,
+  type Units,
+} from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import type { BoundaryName, Probe } from '../probe'
 import { CONTINENTAL_KM } from '../tectonics'
+import { formatWorldTime } from '../history'
 
 const BOUNDARIES: Record<BoundaryName, string> = {
   convergent: 'Plates moving together',
@@ -37,10 +46,45 @@ function explanation(p: Probe, units: Units): string {
   )
 }
 
-function Facts({ p }: { p: Probe }) {
+/**
+ * What stood at this spot through the history. The spot stays put while the
+ * crust drifts past it, so the line shows seas opening, continents arriving
+ * and mountains rising and wearing down.
+ */
+function ThroughTime({ p, ma, units }: { p: Probe; ma: number; units: Units }) {
+  const { through } = p
+  if (through.ma.length < 2) return null
+  return (
+    <>
+      <p className="chart-title small">Height here through time</p>
+      <LineChart
+        x={through.ma.map((m) => -m)}
+        series={[
+          {
+            name: 'Height',
+            color: 'var(--series-1)',
+            values: through.elevation.map((e) => convertHeight(e, units.height)),
+          },
+        ]}
+        formatX={(x) => (x === 0 ? 'Now' : `${-x} Ma`)}
+        formatY={(y) => formatInUnit(y, units.height)}
+        label={`Height at this spot over the last ${through.ma[0]} million years`}
+        markX={-ma}
+        referenceY={{ value: 0, label: 'Sea level' }}
+      />
+      <p className="muted small">
+        The spot stays put while the crust drifts past it: watch seas open, continents arrive and
+        mountains rise and wear down.
+      </p>
+    </>
+  )
+}
+
+function Facts({ p, ma }: { p: Probe; ma: number }) {
   const units = useAppStore((s) => s.units)
   return (
     <>
+      <p className="muted small">{formatWorldTime(ma)}</p>
       <dl className="facts">
         <dt>Height</dt>
         <dd>
@@ -73,6 +117,7 @@ function Facts({ p }: { p: Probe }) {
           crust is one solid shell, as on Mars.
         </p>
       )}
+      <ThroughTime p={p} ma={ma} units={units} />
     </>
   )
 }
@@ -81,11 +126,14 @@ function Facts({ p }: { p: Probe }) {
 export function WorldPanel({
   lat,
   lon,
+  ma,
   query,
   onClose,
 }: {
   lat: number
   lon: number
+  /** The moment shown, million years ago. */
+  ma: number
   query: QueryResult<Probe>
   onClose: () => void
 }) {
@@ -100,7 +148,7 @@ export function WorldPanel({
         </button>
       </header>
       <QueryStatus query={query} empty={null}>
-        {(p) => <Facts p={p} />}
+        {(p) => <Facts p={p} ma={ma} />}
       </QueryStatus>
     </aside>
   )

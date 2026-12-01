@@ -985,12 +985,29 @@ button.primary {
 .world-message p {
   margin: 0 0 10px;
 }
-.world-legend {
+/* Legend and time slider, stacked at the bottom (clear of the map controls). */
+.world-bottom {
   position: absolute;
   left: var(--gutter);
+  right: calc(var(--gutter) + 52px);
   bottom: var(--gutter);
-  max-width: min(420px, calc(100% - 2 * var(--gutter)));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.world-bottom > * {
+  pointer-events: auto;
+}
+.world-legend {
+  max-width: min(460px, 100%);
   margin: 0;
+}
+.world-time {
+  align-self: stretch;
+  max-width: 760px;
+  padding: 8px 12px;
 }
 .world-panel {
   position: absolute;
@@ -1018,13 +1035,19 @@ button.primary {
   .world-bar h2 {
     flex-basis: 100%;
   }
-  /* On phones the panel is a sheet at the bottom, above the legend. */
+  /* On phones the panel is a sheet at the bottom, over the legend and slider. */
   .world-panel {
     top: auto;
     left: var(--gutter);
     bottom: var(--gutter);
     width: auto;
-    max-height: 45%;
+    max-height: 55%;
+  }
+  .world-bottom {
+    right: var(--gutter);
+  }
+  .world-legend {
+    display: none;
   }
 }
 

@@ -9,6 +9,7 @@ import type { Probe } from './probe'
 import type { TileKind } from './tiles'
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }
+type ProgressListener = (key: string, frames: number) => void
 /** A request before it gets its id (Omit spread over each kind of request). */
 type Request = WorkerRequest extends infer R ? (R extends unknown ? Omit<R, 'id'> : never) : never
 
@@ -17,10 +18,21 @@ export class WorldClient {
   private nextId = 1
   private builds = 0
   private pending = new Map<number, Pending>()
+  private listeners = new Set<ProgressListener>()
+
+  /** Calls `listener` as each frame of a build's history is ready; returns an unsubscribe. */
+  onProgress(listener: ProgressListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
 
   private start(): Worker {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+      if (e.data.type === 'progress') {
+        for (const listener of this.listeners) listener(e.data.key, e.data.frames)
+        return
+      }
       const p = this.pending.get(e.data.id)
       if (!p) return
       this.pending.delete(e.data.id)
@@ -60,14 +72,21 @@ export class WorldClient {
     return r.summary
   }
 
-  async tile(key: string, kind: TileKind, z: number, x: number, y: number): Promise<ArrayBuffer> {
-    const r = await this.send({ type: 'tile', key, kind, z, x, y })
+  async tile(
+    key: string,
+    frame: number,
+    kind: TileKind,
+    z: number,
+    x: number,
+    y: number,
+  ): Promise<ArrayBuffer> {
+    const r = await this.send({ type: 'tile', key, frame, kind, z, x, y })
     if (r.type !== 'tile') throw new Error(`Unexpected reply: ${r.type}`)
     return r.data
   }
 
-  async probe(key: string, lat: number, lon: number): Promise<Probe> {
-    const r = await this.send({ type: 'probe', key, lat, lon })
+  async probe(key: string, frame: number, lat: number, lon: number): Promise<Probe> {
+    const r = await this.send({ type: 'probe', key, frame, lat, lon })
     if (r.type !== 'probe') throw new Error(`Unexpected reply: ${r.type}`)
     return r.probe
   }

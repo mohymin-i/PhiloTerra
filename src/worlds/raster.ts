@@ -54,7 +54,7 @@ export function rasterPlan(grid: Grid, width: number, height: number): RasterPla
 }
 
 /** A field blended smoothly between cells. */
-export function rasterizeSmooth(plan: RasterPlan, values: Float32Array): Float32Array {
+export function rasterizeSmooth(plan: RasterPlan, values: ArrayLike<number>): Float32Array {
   const { cells, weights } = plan
   const out = new Float32Array(plan.width * plan.height)
   for (let s = 0; s < out.length; s++) {

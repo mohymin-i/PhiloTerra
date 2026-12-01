@@ -16,6 +16,8 @@ export interface WorldRaster {
   elevation: Float32Array
   plate: Uint8Array
   crust: Uint8Array
+  /** Crust age, million years (blended; shown for ocean floor). */
+  age: Float32Array
   /** The grid's spacing, radians: detail starts below it. */
   spacing: number
   detail: Noise3
@@ -23,7 +25,7 @@ export interface WorldRaster {
   plateSlots: Uint8Array
 }
 
-export type TileKind = 'dem' | 'plates'
+export type TileKind = 'dem' | 'plates' | 'age'
 export const TILE_SIZE = 256
 /** Detail octaves for the panel's figures (about what zoom 9 shows). */
 export const PROBE_OCTAVES = 7
@@ -131,13 +133,16 @@ export function plateColor(slot: number, continental: boolean): [number, number,
 
 /**
  * A colour slot per plate that none of its neighbours has (greedy, largest
- * plates first, so the big ones get the most distinct hues).
+ * plates first, so the big ones get the most distinct hues). A plate keeps
+ * its slot from `previous` (the last frame) when it still can, so colours
+ * don't jump around as the history plays.
  */
 export function plateColorSlots(
   offsets: Uint32Array,
   neighbors: Uint32Array,
   plate: Uint8Array,
   count: number,
+  previous?: Uint8Array,
 ): Uint8Array {
   const touching = Array.from({ length: count }, () => new Set<number>())
   const area = new Array<number>(count).fill(0)
@@ -152,11 +157,39 @@ export function plateColorSlots(
   const order = [...Array(count).keys()].sort((a, b) => area[b] - area[a])
   for (const p of order) {
     const used = new Set([...touching[p]].map((q) => slots[q]))
+    const kept = previous?.[p]
     let slot = 0
-    while (used.has(slot)) slot++
+    if (kept !== undefined && kept !== 255 && !used.has(kept)) slot = kept
+    else while (used.has(slot)) slot++
     slots[p] = slot
   }
   return slots
+}
+
+/** Ocean floor by age: light where it is young (at ridges), dark where it is old. */
+const AGE_STOPS: [number, [number, number, number]][] = [
+  [0, [254, 230, 206]],
+  [40, [253, 174, 107]],
+  [100, [230, 85, 13]],
+  [200, [127, 39, 4]],
+]
+const LAND_GREY: [number, number, number] = [150, 154, 160]
+
+function ageColor(age: number): [number, number, number] {
+  if (age >= AGE_STOPS[AGE_STOPS.length - 1][0]) return AGE_STOPS[AGE_STOPS.length - 1][1]
+  for (let i = 1; i < AGE_STOPS.length; i++) {
+    const [a1, c1] = AGE_STOPS[i]
+    if (age <= a1) {
+      const [a0, c0] = AGE_STOPS[i - 1]
+      const t = (age - a0) / (a1 - a0)
+      return [0, 1, 2].map((k) => Math.round(c0[k] + t * (c1[k] - c0[k]))) as [
+        number,
+        number,
+        number,
+      ]
+    }
+  }
+  return AGE_STOPS[0][1]
 }
 
 /** RGBA pixels of one tile. */
@@ -204,6 +237,17 @@ export function renderTile(
         octaves,
       )
       const s = sampleIndex(r.width, r.height, wLat, wLon)
+      if (kind === 'age') {
+        const [red, green, blue] =
+          r.crust[s] === 1
+            ? LAND_GREY
+            : ageColor(sampleSmooth(r.age, r.width, r.height, wLat, wLon))
+        out[o] = red
+        out[o + 1] = green
+        out[o + 2] = blue
+        out[o + 3] = 255
+        continue
+      }
       const p = r.plate[s]
       const edge =
         r.plate[sampleIndex(r.width, r.height, wLat, wLon + 1.5 * pixelDeg)] !== p ||

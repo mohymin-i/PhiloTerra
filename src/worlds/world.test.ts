@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { icosphere, latLonToVector } from './grid'
 import { simplexNoise } from './noise'
 import { DEFAULT_PARAMS, type WorldParams } from './params'
+import { frameOf, startHistory } from './history'
 import { probe } from './probe'
 import { seededRandom } from './random'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth } from './raster'
@@ -37,6 +38,7 @@ function rasterOf(w: World): WorldRaster {
     elevation: rasterizeSmooth(plan, w.elevation),
     plate: rasterizeNearest(plan, w.plate),
     crust: rasterizeNearest(plan, w.crust),
+    age: rasterizeSmooth(plan, w.ageMyr),
     spacing: w.grid.spacing,
     detail: simplexNoise(seededRandom(`${w.params.seed}/detail`)),
     plateSlots: plateColorSlots(w.grid.offsets, w.grid.neighbors, w.plate, w.plates.length),
@@ -166,20 +168,23 @@ describe('plate colours', () => {
 })
 
 describe('probing a spot', () => {
-  it('reports the ground under it', () => {
+  it('reports the ground under it, and its heights through time', () => {
     const raster = rasterOf(world)
+    const frame = frameOf(startHistory(world), 500)
     for (const [lat, lon] of [
       [0, 0],
       [45, 120],
       [-60, -70],
     ]) {
-      const p = probe(world, raster, lat, lon)
+      const p = probe([frame], 0, grid, world.radiusKm, raster, lat, lon)
       expect(p.plate).toBeLessThan(p.plateCount)
       expect(p.speedCmPerYear).toBeGreaterThanOrEqual(0)
       expect(p.speedCmPerYear).toBeLessThan(10)
       expect(p.heading).toBeGreaterThanOrEqual(0)
       expect(p.heading).toBeLessThan(360)
       expect(p.thicknessKm).toBeGreaterThan(0)
+      expect(p.through.ma).toEqual([500])
+      expect(p.through.elevation).toHaveLength(1)
     }
   })
 })

@@ -6,21 +6,31 @@ import type { TileKind } from './tiles'
 export interface WorldSummary {
   /** Names this build in tile URLs, so tiles of an older world are never mixed in. */
   key: string
-  plates: number
-  /** Share of the surface above sea level, percent. */
-  landPct: number
-  /** Highest and lowest points, metres. */
-  highest: number
-  lowest: number
+  /** Frames of its history ready so far (the first comes with the build), and in all. */
+  frames: number
+  totalFrames: number
+  /** Million years between frames. */
+  frameMyr: number
 }
 
 export type WorkerRequest =
   | { id: number; type: 'build'; key: string; params: WorldParams }
-  | { id: number; type: 'tile'; key: string; kind: TileKind; z: number; x: number; y: number }
-  | { id: number; type: 'probe'; key: string; lat: number; lon: number }
+  | {
+      id: number
+      type: 'tile'
+      key: string
+      frame: number
+      kind: TileKind
+      z: number
+      x: number
+      y: number
+    }
+  | { id: number; type: 'probe'; key: string; frame: number; lat: number; lon: number }
 
 export type WorkerResponse =
   | { id: number; type: 'built'; summary: WorldSummary }
   | { id: number; type: 'tile'; data: ArrayBuffer }
   | { id: number; type: 'probe'; probe: Probe }
   | { id: number; type: 'error'; message: string }
+  /** Unrequested (id 0): another frame of a build's history is ready. */
+  | { id: 0; type: 'progress'; key: string; frames: number }
