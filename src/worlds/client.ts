@@ -1,27 +1,37 @@
 /**
- * The page's side of the world worker: requests as promises. If the worker
- * itself fails (it couldn't load, or it crashed), pending requests reject
- * and the next build starts a fresh worker, so "Try again" really retries.
+ * The page's side of the world workers: requests to the drawing worker as
+ * promises. The page starts it and the history worker together, with a
+ * channel between them for the frames. If either fails (it couldn't load,
+ * or it crashed), pending requests reject and the next build starts fresh
+ * workers, so "Try again" really retries.
  */
-import type { ClimateSummary, WorkerRequest, WorkerResponse, WorldSummary } from './messages'
+import type {
+  ClimateSummary,
+  Connect,
+  WorkerRequest,
+  WorkerResponse,
+  WorldSummary,
+} from './messages'
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
 import type { Rivers, WorldVectors } from './vectors'
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }
-type ProgressListener = (key: string, frames: number) => void
+/** Frames of a build's history ready so far, and why it stopped if it did. */
+type ProgressListener = (key: string, frames: number, error?: string) => void
 /** A request before it gets its id (Omit spread over each kind of request). */
 type Request = WorkerRequest extends infer R ? (R extends unknown ? Omit<R, 'id'> : never) : never
 
 export class WorldClient {
   private worker: Worker | null = null
+  private history: Worker | null = null
   private nextId = 1
   private builds = 0
   private pending = new Map<number, Pending>()
   private listeners = new Set<ProgressListener>()
 
-  /** Calls `listener` as each frame of a build's history is ready; returns an unsubscribe. */
+  /** Calls `listener` as each frame of a build's history is ready, or if it stops; returns an unsubscribe. */
   onProgress(listener: ProgressListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -29,9 +39,15 @@ export class WorldClient {
 
   private start(): Worker {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    const history = new Worker(new URL('./historyWorker.ts', import.meta.url), { type: 'module' })
+    const { port1, port2 } = new MessageChannel()
+    worker.postMessage({ type: 'connect', port: port1 } satisfies Connect, [port1])
+    history.postMessage({ type: 'connect', port: port2 } satisfies Connect, [port2])
+    this.history = history
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       if (e.data.type === 'progress') {
-        for (const listener of this.listeners) listener(e.data.key, e.data.frames)
+        const { key, frames, error } = e.data
+        for (const listener of this.listeners) listener(key, frames, error)
         return
       }
       const p = this.pending.get(e.data.id)
@@ -40,28 +56,44 @@ export class WorldClient {
       if (e.data.type === 'error') p.reject(new Error(e.data.message))
       else p.resolve(e.data)
     }
-    worker.onerror = (e) => {
+    const failed = (e: ErrorEvent) => {
       e.preventDefault()
       const error = new Error(e.message || 'The world worker stopped')
       console.warn('PhiloTerra: world worker failed', error)
       this.stop(error)
     }
+    worker.onerror = failed
+    history.onerror = failed
     return worker
   }
 
-  /** Rejects what's pending and ends the worker; the next request starts a new one. */
+  /** Rejects what's pending and ends the workers; the next request starts new ones. */
   private stop(error: Error) {
     for (const p of this.pending.values()) p.reject(error)
     this.pending.clear()
     this.worker?.terminate()
+    this.history?.terminate()
     this.worker = null
+    this.history = null
   }
 
-  private send(request: Request): Promise<WorkerResponse> {
+  /** Sends a request; aborting `signal` drops it, in the worker too if it's still waiting there. */
+  private send(request: Request, signal?: AbortSignal): Promise<WorkerResponse> {
     const worker = (this.worker ??= this.start())
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject })
+      const aborted = () => {
+        this.pending.delete(id)
+        worker.postMessage({ type: 'cancel', id } satisfies WorkerRequest)
+        reject(new DOMException('No longer needed', 'AbortError'))
+      }
+      if (signal?.aborted) return reject(new DOMException('No longer needed', 'AbortError'))
+      signal?.addEventListener('abort', aborted, { once: true })
+      const done = () => signal?.removeEventListener('abort', aborted)
+      this.pending.set(id, {
+        resolve: (r) => (done(), resolve(r)),
+        reject: (e) => (done(), reject(e)),
+      })
       worker.postMessage({ ...request, id })
     })
   }
@@ -73,6 +105,7 @@ export class WorldClient {
     return r.summary
   }
 
+  /** A tile as a PNG; aborting `signal` stops it being drawn if it hasn't been yet. */
   async tile(
     key: string,
     frame: number,
@@ -81,8 +114,9 @@ export class WorldClient {
     z: number,
     x: number,
     y: number,
+    signal?: AbortSignal,
   ): Promise<ArrayBuffer> {
-    const r = await this.send({ type: 'tile', key, frame, kind, climate, z, x, y })
+    const r = await this.send({ type: 'tile', key, frame, kind, climate, z, x, y }, signal)
     if (r.type !== 'tile') throw new Error(`Unexpected reply: ${r.type}`)
     return r.data
   }

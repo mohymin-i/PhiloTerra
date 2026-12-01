@@ -14,7 +14,6 @@ import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery, type QueryResult } from '../../lib/useQuery'
 import { formatFlow, formatPrecipitation, formatTemperature } from '../../lib/units'
 import { useSettledValue } from '../../lib/useSettledValue'
-import { useThrottledValue } from '../../lib/useThrottledValue'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
 import { writeUrlState } from '../../state/url'
@@ -43,8 +42,10 @@ import { WorldTimeSlider } from './WorldTimeSlider'
 
 const TILE_URL = /^ptworld:\/\/([^/]+)\/(\d+)\/([a-z]+)\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/
 /**
- * While the history is worked out, the view moves to the newest frame at most
- * this often: each move redraws every tile in view, in the same worker.
+ * While the history is worked out, the view moves to the newest frame once
+ * the frame on show has drawn, and at most this often: each move redraws
+ * every tile in view (and works out that moment's climate for a climate
+ * map), while the history goes on in a worker of its own.
  */
 const FOLLOW_MS = 1500
 /** How long Play shows each frame (10 million years). */
@@ -131,19 +132,35 @@ function OpenWorld({ params }: { params: WorldParams }) {
   }, [key])
 
   // Frames of the history worked out so far, reported by the worker.
-  const [progress, setProgress] = useState<{ key: string; frames: number } | null>(null)
-  useEffect(() => client.onProgress((k, frames) => setProgress({ key: k, frames })), [client])
+  const [progress, setProgress] = useState<{ key: string; frames: number; error?: string }>()
+  useEffect(
+    () => client.onProgress((k, frames, error) => setProgress({ key: k, frames, error })),
+    [client],
+  )
   const total = summary?.totalFrames ?? 1
   const ready = summary ? Math.max(summary.frames, progress?.key === key ? progress.frames : 0) : 0
 
+  // The frame whose tiles have all loaded (see worldLayers.ts).
+  const [drawn, setDrawn] = useState<{ key: string; frame: number }>()
+  const onShow = drawn?.key === key ? drawn.frame : null
+
+  // The newest frame, followed while the history is worked out: the view
+  // moves on only once the frame on show has drawn, so each one does (a set
+  // of tiles still loading is dropped for the next).
+  const [followed, setFollowed] = useState<{ key: string; frame: number; at: number }>()
+  const following = followed?.key === key ? followed : { frame: 0, at: 0 }
+  useEffect(() => {
+    if (!key || following.frame >= ready - 1 || onShow !== following.frame) return
+    const wait = Math.max(0, following.at + FOLLOW_MS - Date.now())
+    const t = setTimeout(() => setFollowed({ key, frame: ready - 1, at: Date.now() }), wait)
+    return () => clearTimeout(t)
+  }, [key, ready, onShow, following.frame, following.at])
+
   // The frame shown: the one picked on the slider, or else the newest one.
   const [picked, setPicked] = useState<{ key: string; frame: number } | null>(null)
-  const followed = useThrottledValue(Math.max(0, ready - 1), FOLLOW_MS)
-  const frame = picked && picked.key === key ? picked.frame : Math.min(followed, ready - 1)
+  const frame = picked && picked.key === key ? picked.frame : Math.min(following.frame, ready - 1)
   const ma = summary ? (total - 1 - frame) * summary.frameMyr : 0
 
-  // The frame whose tiles have all loaded (see worldLayers.ts).
-  const [onShow, setOnShow] = useState<number | null>(null)
   const [playRequested, setPlaying] = useState(false)
   // Play stops by itself at the end of the history.
   const playing = playRequested && !(ready >= total && frame >= total - 1)
@@ -185,8 +202,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
         +m[5],
         +m[6],
         +m[7],
+        abort.signal,
       )
-      if (abort.signal.aborted) throw new DOMException('Tile no longer needed', 'AbortError')
       return { data }
     })
     return () => removeProtocol(PROTOCOL)
@@ -207,7 +224,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
       new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
       corner,
     )
-    const worldLayers = new WorldLayers(m, setOnShow, FIRST_OVERLAY)
+    const worldLayers = new WorldLayers(m, setDrawn, FIRST_OVERLAY)
     m.on('style.load', () => {
       m.setProjection({ type: 'globe' })
       addOverlays(m)
@@ -375,6 +392,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
               total={total}
               frameMyr={summary.frameMyr}
               playing={playing}
+              failed={progress?.key === key ? progress.error : undefined}
+              onRetry={built.retry}
               onChange={(f) => {
                 setPlaying(false)
                 setPicked({ key: summary.key, frame: f })

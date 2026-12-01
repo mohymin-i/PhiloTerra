@@ -1,48 +1,49 @@
 /**
- * Builds worlds, runs their history and draws their tiles off the main
- * thread, so the page stays responsive. The history runs a frame at a time
- * between other requests, reporting each frame as it is ready, so the
- * world's past shows at once and fills in. Only the current world is kept;
- * a request for an older one (by key) is refused.
+ * Draws a world's tiles and works out its climates and the panel's facts off
+ * the main thread, so the page stays responsive. Its history runs in a
+ * worker of its own (historyWorker.ts), which sends each frame here as it
+ * is ready; once a frame is here the page hears of it, so the world's past
+ * shows at once and fills in, and a tile is never asked of a frame not yet
+ * here. Only the current world is kept; a request for an older one (by key)
+ * is refused.
  */
-import { icosphere, type Grid } from './grid'
-import { FRAME_COUNT, FRAME_MYR, history, MAX_PLATES, type Frame } from './history'
-import type { WorkerRequest, WorkerResponse, WorldSummary } from './messages'
+import { GRID_LEVEL, icosphere, type Grid } from './grid'
+import { FRAME_COUNT, FRAME_MYR, type Frame } from './history'
+import type {
+  Connect,
+  HistoryMessage,
+  HistoryRequest,
+  WorkerRequest,
+  WorkerResponse,
+  WorldSummary,
+} from './messages'
 import { simplexNoise, type Noise3 } from './noise'
-import { withClimate, type WorldParams } from './params'
+import { derive, withClimate, type WorldParams } from './params'
 import { probe } from './probe'
 import { seededRandom } from './random'
-import { Gazetteer, plateRegions } from './regions'
+import { plateRegions, type FrameRegions } from './regions'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth, type RasterPlan } from './raster'
-import { buildWorld } from './tectonics'
-import {
-  CLIMATE_KINDS,
-  plateColorSlots,
-  renderTile,
-  TILE_SIZE,
-  type ClimateRaster,
-  type WorldRaster,
-} from './tiles'
+import { CLIMATE_KINDS, renderTile, TILE_SIZE, type ClimateRaster, type WorldRaster } from './tiles'
 import { riverLines, worldVectors } from './vectors'
 import { koppen, ZONE_CODES } from './biomes'
 import { computeClimate, type Climate } from './climate'
 import { hydrology, type Hydrology } from './hydrology'
 
-/** 40,962 cells, about 1° apart. */
-const GRID_LEVEL = 6
 /** Raster samples every ~0.35°, finer than the grid, so blending between them adds nothing visible. */
 const RASTER_WIDTH = 1024
 /** Rasters kept for recent frames (each ~4 MB), so scrubbing back and forth is quick. */
 const RASTER_CACHE = 4
 
 const scope = self as unknown as {
-  onmessage: ((e: MessageEvent<WorkerRequest>) => void) | null
+  onmessage: ((e: MessageEvent<WorkerRequest | Connect>) => void) | null
   postMessage(message: WorkerResponse, transfer?: Transferable[]): void
 }
 
 interface Current {
   key: string
   params: WorldParams
+  /** The build request, until the history's first frame comes to answer it. */
+  buildId: number | null
   /** Climates (and where their water goes) worked out, by frame and climate settings (most recent last). */
   climates: Map<string, { climate: Climate; water: Hydrology; raster: ClimateRaster }>
   radiusKm: number
@@ -50,7 +51,7 @@ interface Current {
   /** Plate colour slots per frame, each kept from the frame before where it can be. */
   slots: Uint8Array[]
   /** The named places of each frame, names carried on from the frame before. */
-  gazetteer: Gazetteer
+  regions: FrameRegions[]
   rasters: Map<number, WorldRaster>
   detail: Noise3
 }
@@ -58,50 +59,68 @@ interface Current {
 let grid: Grid | null = null
 let plan: RasterPlan | null = null
 let current: Current | null = null
+/** This worker's end of the channel to the history worker. */
+let historyPort: MessagePort | null = null
 
-function addFrame(c: Current, frame: Frame) {
-  const g = grid!
-  c.slots.push(
-    plateColorSlots(g.offsets, g.neighbors, frame.plate, frame.plates.length, c.slots.at(-1)),
-  )
-  c.gazetteer.add(frame)
-  c.frames.push(frame)
-}
-
-function build(key: string, params: WorldParams): WorldSummary {
+/** Starts a world: its history is asked for, and the build answered with its first frame. */
+function build(id: number, key: string, params: WorldParams) {
   if (typeof OffscreenCanvas === 'undefined') {
     throw new Error("This browser can't draw images off the main thread (OffscreenCanvas)")
   }
+  if (!historyPort) throw new Error("The world's history worker isn't connected")
   grid ??= icosphere(GRID_LEVEL)
   plan ??= rasterPlan(grid, RASTER_WIDTH, RASTER_WIDTH / 2)
-  const world = buildWorld(params, grid)
-  const frames = history(world)
-  const c: Current = {
+  if (current?.buildId != null) {
+    scope.postMessage({ id: current.buildId, type: 'error', message: 'A newer world replaced it' })
+  }
+  current = {
     key,
     params,
+    buildId: id,
     climates: new Map(),
-    radiusKm: world.radiusKm,
+    radiusKm: derive(params).radiusKm,
     frames: [],
     slots: [],
-    gazetteer: new Gazetteer(params.seed, grid, FRAME_MYR, MAX_PLATES),
+    regions: [],
     rasters: new Map(),
     detail: simplexNoise(seededRandom(`${params.seed}/detail`)),
   }
-  addFrame(c, frames.next().value as Frame)
-  current = c
-  void runHistory(c, frames)
-  return { key, frames: 1, totalFrames: FRAME_COUNT, frameMyr: FRAME_MYR }
+  historyPort.postMessage({ key, params } satisfies HistoryRequest)
 }
 
-/** Steps the history a frame at a time, yielding to other requests in between. */
-async function runHistory(c: Current, frames: Generator<Frame>) {
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    if (current !== c) return
-    const next = frames.next()
-    if (next.done) return
-    addFrame(c, next.value)
+/** A frame of the current world's history, or the news that it stopped. */
+function onHistory(message: HistoryMessage) {
+  const c = current
+  if (!c || c.key !== message.key) return
+  if (message.type === 'failed') {
+    if (c.buildId === null) {
+      scope.postMessage({
+        id: 0,
+        type: 'progress',
+        key: c.key,
+        frames: c.frames.length,
+        error: message.message,
+      })
+    } else {
+      scope.postMessage({ id: c.buildId, type: 'error', message: message.message })
+      current = null
+    }
+    return
+  }
+  c.frames.push(message.frame)
+  c.slots.push(message.slots)
+  c.regions.push(message.regions)
+  if (c.buildId === null) {
     scope.postMessage({ id: 0, type: 'progress', key: c.key, frames: c.frames.length })
+  } else {
+    const summary: WorldSummary = {
+      key: c.key,
+      frames: 1,
+      totalFrames: FRAME_COUNT,
+      frameMyr: FRAME_MYR,
+    }
+    scope.postMessage({ id: c.buildId, type: 'built', summary })
+    c.buildId = null
   }
 }
 
@@ -178,6 +197,52 @@ function climateOf(c: Current, frame: number, settings: string) {
   return entry
 }
 
+type TileRequest = Extract<WorkerRequest, { type: 'tile' }>
+
+/**
+ * Tiles waiting to be drawn, by request id, oldest first. They are drawn one
+ * at a time, and each yields while its PNG is encoded, so a cancel (a tile
+ * MapLibre no longer needs: the view moved on, or a frame was dropped for a
+ * newer one) gets in to drop the ones still waiting, and other requests
+ * don't wait behind a whole frame's tiles.
+ */
+const tiles = new Map<number, TileRequest>()
+let drawing = false
+
+async function drawTiles() {
+  if (drawing) return
+  drawing = true
+  try {
+    for (let next = tiles.entries().next(); !next.done; next = tiles.entries().next()) {
+      const [id, request] = next.value
+      tiles.delete(id)
+      try {
+        const c = currentWorld(request.key, request.frame)
+        let raster = rasterOf(c, request.frame)
+        if (CLIMATE_KINDS.includes(request.kind)) {
+          raster = { ...raster, climate: climateOf(c, request.frame, request.climate).raster }
+        }
+        const pixels = renderTile(raster, request.kind, request.z, request.x, request.y)
+        const data = await encodePng(pixels as Uint8ClampedArray<ArrayBuffer>)
+        scope.postMessage({ id, type: 'tile', data }, [data])
+      } catch (err) {
+        fail(id, err)
+      }
+    }
+  } finally {
+    drawing = false
+  }
+}
+
+function fail(id: number, err: unknown) {
+  console.warn('PhiloTerra: world worker request failed', err)
+  scope.postMessage({
+    id,
+    type: 'error',
+    message: err instanceof Error ? err.message : String(err),
+  })
+}
+
 async function encodePng(pixels: Uint8ClampedArray<ArrayBuffer>): Promise<ArrayBuffer> {
   const canvas = new OffscreenCanvas(TILE_SIZE, TILE_SIZE)
   const context = canvas.getContext('2d')
@@ -187,24 +252,25 @@ async function encodePng(pixels: Uint8ClampedArray<ArrayBuffer>): Promise<ArrayB
   return blob.arrayBuffer()
 }
 
-scope.onmessage = async (e) => {
+scope.onmessage = (e) => {
   const request = e.data
+  if (request.type === 'connect') {
+    historyPort = request.port
+    historyPort.onmessage = (m: MessageEvent<HistoryMessage>) => onHistory(m.data)
+    return
+  }
+  if (request.type === 'cancel') {
+    tiles.delete(request.id)
+    return
+  }
+  if (request.type === 'tile') {
+    tiles.set(request.id, request)
+    void drawTiles()
+    return
+  }
   try {
     if (request.type === 'build') {
-      scope.postMessage({
-        id: request.id,
-        type: 'built',
-        summary: build(request.key, request.params),
-      })
-    } else if (request.type === 'tile') {
-      const c = currentWorld(request.key, request.frame)
-      let raster = rasterOf(c, request.frame)
-      if (CLIMATE_KINDS.includes(request.kind)) {
-        raster = { ...raster, climate: climateOf(c, request.frame, request.climate).raster }
-      }
-      const pixels = renderTile(raster, request.kind, request.z, request.x, request.y)
-      const data = await encodePng(pixels as Uint8ClampedArray<ArrayBuffer>)
-      scope.postMessage({ id: request.id, type: 'tile', data }, [data])
+      build(request.id, request.key, request.params)
     } else if (request.type === 'climate') {
       const c = currentWorld(request.key, request.frame)
       const { climate } = climateOf(c, request.frame, request.climate)
@@ -228,7 +294,7 @@ scope.onmessage = async (e) => {
     } else if (request.type === 'vectors') {
       const c = currentWorld(request.key, request.frame)
       const frame = c.frames[request.frame]
-      const { land, water, range } = c.gazetteer.frames[request.frame]
+      const { land, water, range } = c.regions[request.frame]
       const regions = [...land, ...water, ...range, ...plateRegions(grid!, frame, c.params.seed)]
       scope.postMessage({
         id: request.id,
@@ -251,16 +317,11 @@ scope.onmessage = async (e) => {
           request.lon,
           climate,
           water,
-          c.gazetteer.frames[request.frame],
+          c.regions[request.frame],
         ),
       })
     }
   } catch (err) {
-    console.warn('PhiloTerra: world worker request failed', err)
-    scope.postMessage({
-      id: request.id,
-      type: 'error',
-      message: err instanceof Error ? err.message : String(err),
-    })
+    fail(request.id, err)
   }
 }

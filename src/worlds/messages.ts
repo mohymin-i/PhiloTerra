@@ -1,6 +1,11 @@
-/** Messages between the page and the world worker (src/worlds/worker.ts). */
+/**
+ * Messages between the page and the drawing worker (src/worlds/worker.ts),
+ * and between that and the history worker (historyWorker.ts).
+ */
+import type { Frame } from './history'
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
+import type { FrameRegions } from './regions'
 import type { TileKind } from './tiles'
 import type { Rivers, WorldVectors } from './vectors'
 
@@ -47,6 +52,8 @@ export type WorkerRequest =
   | { id: number; type: 'vectors'; key: string; frame: number }
   | { id: number; type: 'rivers'; key: string; frame: number; climate: string }
   | { id: number; type: 'climate'; key: string; frame: number; climate: string }
+  /** A tile no longer needed (by its request's id): dropped if not yet drawn, with no reply. */
+  | { id: number; type: 'cancel' }
 
 export type WorkerResponse =
   | { id: number; type: 'built'; summary: WorldSummary }
@@ -56,5 +63,25 @@ export type WorkerResponse =
   | { id: number; type: 'rivers'; rivers: Rivers }
   | { id: number; type: 'climate'; summary: ClimateSummary }
   | { id: number; type: 'error'; message: string }
-  /** Unrequested (id 0): another frame of a build's history is ready. */
-  | { id: 0; type: 'progress'; key: string; frames: number }
+  /**
+   * Unrequested (id 0): another frame of a build's history is ready, or the
+   * history stopped (`error`) after `frames` frames.
+   */
+  | { id: 0; type: 'progress'; key: string; frames: number; error?: string }
+
+/** The page's first message to each worker: its end of the channel between them. */
+export interface Connect {
+  type: 'connect'
+  port: MessagePort
+}
+
+/** From the drawing worker to the history worker: work out this world's history. */
+export interface HistoryRequest {
+  key: string
+  params: WorldParams
+}
+
+/** From the history worker: each frame as it is ready, or why the history stopped. */
+export type HistoryMessage =
+  | { type: 'frame'; key: string; frame: Frame; slots: Uint8Array; regions: FrameRegions }
+  | { type: 'failed'; key: string; frames: number; message: string }

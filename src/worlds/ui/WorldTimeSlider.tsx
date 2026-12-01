@@ -8,9 +8,11 @@ export function WorldTimeSlider({
   total,
   frameMyr,
   playing,
+  failed,
   onChange,
   onPlay,
   onPause,
+  onRetry,
 }: {
   frame: number
   /** Frames worked out so far; the slider stops at the last of them. */
@@ -18,6 +20,9 @@ export function WorldTimeSlider({
   total: number
   frameMyr: number
   playing: boolean
+  /** Why the history stopped short, if it did. */
+  failed?: string
+  onRetry?: () => void
   onChange: (frame: number) => void
   onPlay: () => void
   onPause: () => void
@@ -37,11 +42,20 @@ export function WorldTimeSlider({
         <span className="time-label" aria-live="polite">
           {formatWorldTime(ma)}
         </span>
-        {!done && (
-          <span className="muted small" role="status">
-            Working out the history: {(ready - 1) * frameMyr} of {(total - 1) * frameMyr} million
-            years…
+        {failed !== undefined ? (
+          <span className="small" role="alert">
+            The history stopped after {(ready - 1) * frameMyr} million years: {failed}.{' '}
+            <button className="link-button" onClick={onRetry}>
+              Try again
+            </button>
           </span>
+        ) : (
+          !done && (
+            <span className="muted small" role="status">
+              Working out the history: {(ready - 1) * frameMyr} of {(total - 1) * frameMyr} million
+              years…
+            </span>
+          )
         )}
       </div>
       <input

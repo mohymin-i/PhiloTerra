@@ -62,6 +62,9 @@ const BASE_FACES = [
 /** The 12 original vertices keep indices 0–11 through every subdivision. */
 const BASE_COUNT = 12
 
+/** The worlds' grid: 40,962 cells, about 1° apart. */
+export const GRID_LEVEL = 6
+
 /** Lists per cell, packed into offset + value arrays. */
 function pack(lists: number[][]): { offsets: Uint32Array; values: Uint32Array } {
   const offsets = new Uint32Array(lists.length + 1)
