@@ -11,17 +11,28 @@ import '../../map/maplibreWorker'
 import { Toggle } from '../../components/ui'
 import { shareUrl } from '../../explore/bookmarks'
 import { share } from '../../lib/share'
+import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery } from '../../lib/useQuery'
+import { useSettledValue } from '../../lib/useSettledValue'
 import { useThrottledValue } from '../../lib/useThrottledValue'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
 import { writeUrlState } from '../../state/url'
 import { WorldClient } from '../client'
-import type { WorldParams } from '../params'
+import { geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
 import { HowItWorks } from './HowItWorks'
+import {
+  addOverlays,
+  BOUNDARY_COLORS,
+  FIRST_OVERLAY,
+  setOverlayData,
+  showOverlays,
+  type Overlay,
+} from './overlays'
+import { WorldControls } from './WorldControls'
 import { WorldPanel } from './WorldPanel'
 import { PROTOCOL, WorldLayers, type Mode } from './worldLayers'
 import { WorldTimeSlider } from './WorldTimeSlider'
@@ -61,11 +72,13 @@ function fittingZoom(width: number, height: number): number {
 }
 
 function OpenWorld({ params }: { params: WorldParams }) {
-  const { close, openNew } = useWorldStore.getState()
+  const { close, openNew, open } = useWorldStore.getState()
   const [client] = useState(() => new WorldClient())
   useEffect(() => () => client.dispose(), [client])
 
-  const built = useQuery(`world:${encodeWorld(params)}`, () => client.build(params))
+  // Rebuilt only when the geology changes, once a slider has rested.
+  const settled = useSettledValue(params, 500)
+  const built = useQuery(`world:${geologyKey(settled)}`, () => client.build(settled))
   const summary = built.data
   const key = summary?.key ?? null
   const keyRef = useRef(key)
@@ -102,7 +115,13 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [spot, setSpot] = useState<{ key: string; lat: number; lon: number } | null>(null)
   const shown = spot && spot.key === key ? spot : null
   const [note, setNote] = useState('')
-  const [about, setAbout] = useState(false)
+  const [side, setSide] = useState<'planet' | 'about' | null>(null)
+  const toggleSide = (which: 'planet' | 'about') => setSide(side === which ? null : which)
+  const [overlays, setOverlays] = useState<Record<Overlay, boolean>>({
+    boundaries: true,
+    motion: false,
+    hotspots: true,
+  })
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
   const [layers, setLayers] = useState<WorldLayers | null>(null)
@@ -134,9 +153,10 @@ function OpenWorld({ params }: { params: WorldParams }) {
       new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
       corner,
     )
-    const worldLayers = new WorldLayers(m, setOnShow)
+    const worldLayers = new WorldLayers(m, setOnShow, FIRST_OVERLAY)
     m.on('style.load', () => {
       m.setProjection({ type: 'globe' })
+      addOverlays(m)
       setMap(m)
       setLayers(worldLayers)
     })
@@ -156,6 +176,18 @@ function OpenWorld({ params }: { params: WorldParams }) {
   useEffect(() => {
     if (layers && key) layers.show(key, mode, frame)
   }, [layers, key, mode, frame])
+
+  // Boundaries, motion arrows and hotspots for the frame on show (the last
+  // ones stay up while the next load).
+  const vectors = useLastDefined(
+    useQuery(key ? `vectors:${key}:${frame}` : null, () => client.vectors(key!, frame)).data,
+  )
+  useEffect(() => {
+    if (map && vectors) setOverlayData(map, vectors)
+  }, [map, vectors])
+  useEffect(() => {
+    if (map) showOverlays(map, overlays)
+  }, [map, overlays])
 
   useEffect(() => {
     if (!map || !shown) return
@@ -191,7 +223,10 @@ function OpenWorld({ params }: { params: WorldParams }) {
             { value: 'age', label: 'Seafloor age' },
           ]}
         />
-        <button aria-pressed={about} onClick={() => setAbout(!about)}>
+        <button aria-pressed={side === 'planet'} onClick={() => toggleSide('planet')}>
+          Planet
+        </button>
+        <button aria-pressed={side === 'about'} onClick={() => toggleSide('about')}>
           How this works
         </button>
         <button onClick={openNew}>New world</button>
@@ -223,7 +258,44 @@ function OpenWorld({ params }: { params: WorldParams }) {
         )}
         {summary && (
           <div className="world-bottom">
-            <p className="world-legend panel small">{LEGENDS[mode]}</p>
+            <div className="world-legend panel small">
+              <p>{LEGENDS[mode]}</p>
+              <div className="world-overlays" role="group" aria-label="Show on the map">
+                {(
+                  [
+                    ['boundaries', 'Plate boundaries'],
+                    ['motion', 'Plate motion'],
+                    ['hotspots', 'Hotspots'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <label key={id}>
+                    <input
+                      type="checkbox"
+                      checked={overlays[id]}
+                      onChange={(e) => setOverlays({ ...overlays, [id]: e.target.checked })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {overlays.boundaries && (
+                <ul className="world-key">
+                  <li>
+                    <span style={{ background: BOUNDARY_COLORS.convergent }} /> Plates meeting
+                  </li>
+                  <li>
+                    <span style={{ background: BOUNDARY_COLORS.divergent }} /> Pulling apart
+                  </li>
+                  <li>
+                    <span className="dashed" style={{ color: BOUNDARY_COLORS.transform }} /> Sliding
+                    past
+                  </li>
+                </ul>
+              )}
+              {overlays.motion && (
+                <p className="muted">Arrows: where the ground will be in 20 million years.</p>
+              )}
+            </div>
             <WorldTimeSlider
               frame={frame}
               ready={ready}
@@ -242,7 +314,10 @@ function OpenWorld({ params }: { params: WorldParams }) {
             />
           </div>
         )}
-        {about && <HowItWorks onClose={() => setAbout(false)} />}
+        {side === 'about' && <HowItWorks onClose={() => setSide(null)} />}
+        {side === 'planet' && (
+          <WorldControls params={params} onChange={open} onClose={() => setSide(null)} />
+        )}
         {shown && (
           <WorldPanel
             lat={shown.lat}

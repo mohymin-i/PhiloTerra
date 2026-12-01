@@ -15,6 +15,7 @@ import { seededRandom } from './random'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth, type RasterPlan } from './raster'
 import { buildWorld } from './tectonics'
 import { plateColorSlots, renderTile, TILE_SIZE, type WorldRaster } from './tiles'
+import { worldVectors } from './vectors'
 
 /** 40,962 cells, about 1° apart. */
 const GRID_LEVEL = 6
@@ -139,6 +140,13 @@ scope.onmessage = async (e) => {
       const pixels = renderTile(raster, request.kind, request.z, request.x, request.y)
       const data = await encodePng(pixels as Uint8ClampedArray<ArrayBuffer>)
       scope.postMessage({ id: request.id, type: 'tile', data }, [data])
+    } else if (request.type === 'vectors') {
+      const c = currentWorld(request.key, request.frame)
+      scope.postMessage({
+        id: request.id,
+        type: 'vectors',
+        vectors: worldVectors(grid!, c.frames[request.frame], c.radiusKm),
+      })
     } else {
       const c = currentWorld(request.key, request.frame)
       scope.postMessage({

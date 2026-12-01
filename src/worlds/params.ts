@@ -119,6 +119,15 @@ export const GREENHOUSE_K: Record<Atmosphere, number> = { thin: 5, earth: 33, th
 /** Earth's Bond albedo: the share of sunlight reflected back to space. */
 const ALBEDO = 0.3
 
+/**
+ * The settings a world's geology depends on (its name, size, water and
+ * plates). The star, orbit, day, tilt and air shape only its climate, so
+ * changing them doesn't rebuild its history.
+ */
+export function geologyKey(p: WorldParams): string {
+  return [p.seed, p.radiusEarths, p.waterPct, p.plates].join('_')
+}
+
 export const DEFAULT_PARAMS: Omit<WorldParams, 'seed'> = {
   star: 'G',
   distanceAu: 1,

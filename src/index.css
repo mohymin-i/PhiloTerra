@@ -1004,6 +1004,45 @@ button.primary {
   max-width: min(460px, 100%);
   margin: 0;
 }
+.world-legend p {
+  margin: 0 0 6px;
+}
+.world-overlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.world-overlays label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.world-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.world-key span {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+/* Transforms are dashed on the map too, so the key doesn't rely on colour alone. */
+.world-key span.dashed {
+  background: repeating-linear-gradient(to right, currentColor 0 5px, transparent 5px 8px);
+}
+@media (pointer: coarse) {
+  .world-overlays label {
+    min-height: 40px;
+  }
+}
 .world-time {
   align-self: stretch;
   max-width: 760px;
@@ -1055,6 +1094,37 @@ button.primary {
 }
 .world-about p {
   margin: 4px 0;
+}
+.world-control {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 10px;
+}
+.world-control > span:first-child {
+  font-size: 0.88rem;
+}
+.world-control input[type='range'] {
+  width: 100%;
+}
+.world-control input:not([type]) {
+  width: 100%;
+}
+/* The distance slider shades the star's habitable zone along its track. */
+.world-control input.with-zone {
+  --zone-fill: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.world-control input.with-zone::-webkit-slider-runnable-track {
+  background:
+    var(--zone),
+    linear-gradient(
+      to right,
+      var(--accent) calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--p, 0)),
+      var(--track) 0
+    );
+}
+.world-control input.with-zone::-moz-range-track {
+  background: var(--zone), var(--track);
 }
 .world-panel .coords {
   margin: 0;

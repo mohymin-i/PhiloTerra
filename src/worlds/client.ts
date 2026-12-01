@@ -7,6 +7,7 @@ import type { WorkerRequest, WorkerResponse, WorldSummary } from './messages'
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
+import type { WorldVectors } from './vectors'
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }
 type ProgressListener = (key: string, frames: number) => void
@@ -89,6 +90,12 @@ export class WorldClient {
     const r = await this.send({ type: 'probe', key, frame, lat, lon })
     if (r.type !== 'probe') throw new Error(`Unexpected reply: ${r.type}`)
     return r.probe
+  }
+
+  async vectors(key: string, frame: number): Promise<WorldVectors> {
+    const r = await this.send({ type: 'vectors', key, frame })
+    if (r.type !== 'vectors') throw new Error(`Unexpected reply: ${r.type}`)
+    return r.vectors
   }
 
   dispose() {

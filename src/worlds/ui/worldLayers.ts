@@ -64,16 +64,19 @@ export class WorldLayers {
   private map: MlMap
   /** Told each time a frame is fully on show. */
   private onShown: (frame: number) => void
+  /** The layer the tiles go under (the first overlay), if any. */
+  private below: string | undefined
 
-  constructor(map: MlMap, onShown: (frame: number) => void) {
+  constructor(map: MlMap, onShown: (frame: number) => void, below?: string) {
     this.map = map
     this.onShown = onShown
+    this.below = below
   }
 
   /** Starts drawing a frame in a mode; it replaces what's on show once it has loaded. */
   show(key: string, mode: Mode, frame: number): void {
     if (this.pending) this.remove(this.pending)
-    const set = this.add(key, mode, frame, this.active?.layers[0])
+    const set = this.add(key, mode, frame, this.active?.layers[0] ?? this.below)
     this.pending = set
     const onData = () => {
       if (set.sources.every((id) => this.map.isSourceLoaded(id))) this.promote(set)
