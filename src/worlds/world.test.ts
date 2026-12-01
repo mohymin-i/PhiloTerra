@@ -144,6 +144,26 @@ describe('tiles', () => {
     expect(detailOctaves(grid.spacing, 1e-9)).toBe(9)
   })
 
+  it('keep low plains dry and shallow shelves under water, however close you look', () => {
+    const flat = (m: number) => ({
+      ...raster,
+      elevation: new Float32Array(raster.width * raster.height).fill(m),
+    })
+    const random = seededRandom('plains')
+    for (const [m, sign] of [
+      [15, 1],
+      [-15, -1],
+    ]) {
+      const r = flat(m)
+      for (let i = 0; i < 2000; i++) {
+        const lat = 160 * random() - 80
+        const lon = 360 * random() - 180
+        const [x, y, z] = latLonToVector(lat, lon)
+        expect(Math.sign(surfaceHeight(r, lat, lon, x, y, z, 9))).toBe(sign)
+      }
+    }
+  })
+
   it('draw the heights the panel reports', () => {
     const pixels = renderTile(raster, 'dem', 0, 0, 0, 64)
     const row = 32

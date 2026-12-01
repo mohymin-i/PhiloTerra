@@ -120,7 +120,11 @@ export function surfaceHeight(
   const [wLat, wLon] = warpedPosition(r, lat, lon, x, y, z, octaves)
   const base = sampleSmooth(r.elevation, r.width, r.height, wLat, wLon)
   if (!octaves) return base
-  let amplitude = base > 0 ? 60 + 0.3 * base : 50
+  // Near sea level the relief shrinks with the height (low plains are
+  // nearly flat, like the Amazon's), so detail never sinks land more than
+  // ~12 m up below the sea, or raises shallow shelves out of it: the
+  // octaves together stay under 4 + 2/3 of the height.
+  let amplitude = Math.min(base > 0 ? 60 + 0.3 * base : 50, 2 + Math.abs(base) / 3)
   let f = 1 / r.spacing
   let detail = 0
   for (let o = 0; o < octaves; o++) {
