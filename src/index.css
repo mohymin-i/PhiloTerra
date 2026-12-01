@@ -1129,6 +1129,15 @@ button.primary {
 .world-control input.with-zone::-moz-range-track {
   background: var(--zone), var(--track);
 }
+.world-panel header h3 {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  margin: 0 0 2px;
+}
 .world-panel .coords {
   margin: 0;
   font-family: var(--mono);

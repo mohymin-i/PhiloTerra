@@ -1,19 +1,22 @@
 /**
  * Map overlays for a moment of a world's history, as GeoJSON: the plate
- * boundaries (by type), arrows for how the plates are moving, and the
- * hotspots, built in the worker for each frame; and the rivers, for each
- * frame and climate.
+ * boundaries (by type), arrows for how the plates are moving, the hotspots
+ * and the names of places, built in the worker for each frame; and the
+ * rivers, for each frame and climate.
  */
 import type { Feature, FeatureCollection, LineString, MultiLineString, Point } from 'geojson'
 import { icosphere, nearestCell, vectorToLatLon, type Grid } from './grid'
 import type { Frame } from './history'
 import type { Hydrology } from './hydrology'
+import type { Region, RegionKind } from './regions'
 import { BOUNDARY, plateVelocity } from './tectonics'
 
 export interface WorldVectors {
   boundaries: FeatureCollection<MultiLineString, { kind: BoundaryKind }>
   motion: FeatureCollection<LineString, { speed: number }>
   hotspots: FeatureCollection<Point>
+  /** A label for each named region, at its middle; `share` is of the planet's surface. */
+  labels: FeatureCollection<Point, { name: string; kind: RegionKind; share: number }>
 }
 
 export type BoundaryKind = 'convergent' | 'divergent' | 'transform'
@@ -160,7 +163,18 @@ function motionArrows(grid: Grid, frame: Frame, radiusKm: number): WorldVectors[
   return { type: 'FeatureCollection', features }
 }
 
-export function worldVectors(grid: Grid, frame: Frame, radiusKm: number): WorldVectors {
+/** The cell's place as a point. */
+const cellPoint = (grid: Grid, c: number): Point => ({
+  type: 'Point',
+  coordinates: toLonLat(grid.xyz[3 * c], grid.xyz[3 * c + 1], grid.xyz[3 * c + 2]),
+})
+
+export function worldVectors(
+  grid: Grid,
+  frame: Frame,
+  radiusKm: number,
+  regions: Region[] = [],
+): WorldVectors {
   return {
     boundaries: boundaryLines(grid, frame),
     motion: motionArrows(grid, frame, radiusKm),
@@ -169,10 +183,15 @@ export function worldVectors(grid: Grid, frame: Frame, radiusKm: number): WorldV
       features: frame.hotspots.map((h) => ({
         type: 'Feature',
         properties: {},
-        geometry: {
-          type: 'Point',
-          coordinates: toLonLat(grid.xyz[3 * h], grid.xyz[3 * h + 1], grid.xyz[3 * h + 2]),
-        },
+        geometry: cellPoint(grid, h),
+      })),
+    },
+    labels: {
+      type: 'FeatureCollection',
+      features: regions.map((r) => ({
+        type: 'Feature',
+        properties: { name: r.name, kind: r.kind, share: r.share },
+        geometry: cellPoint(grid, r.cell),
       })),
     },
   }

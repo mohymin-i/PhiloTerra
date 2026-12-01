@@ -223,6 +223,7 @@ describe('explaining a landform', () => {
     heading: 45,
     boundary: null,
     landform: { kind, otherPlate: 5, rateCmPerYear: 3.1, distanceKm: 220 },
+    place: {},
     volcanicM: 4000,
     through: { ma: [0], elevation: [1200] },
   })

@@ -6,12 +6,13 @@
  * a request for an older one (by key) is refused.
  */
 import { icosphere, type Grid } from './grid'
-import { FRAME_COUNT, FRAME_MYR, history, type Frame } from './history'
+import { FRAME_COUNT, FRAME_MYR, history, MAX_PLATES, type Frame } from './history'
 import type { WorkerRequest, WorkerResponse, WorldSummary } from './messages'
 import { simplexNoise, type Noise3 } from './noise'
 import { withClimate, type WorldParams } from './params'
 import { probe } from './probe'
 import { seededRandom } from './random'
+import { Gazetteer, plateRegions } from './regions'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth, type RasterPlan } from './raster'
 import { buildWorld } from './tectonics'
 import {
@@ -48,6 +49,8 @@ interface Current {
   frames: Frame[]
   /** Plate colour slots per frame, each kept from the frame before where it can be. */
   slots: Uint8Array[]
+  /** The named places of each frame, names carried on from the frame before. */
+  gazetteer: Gazetteer
   rasters: Map<number, WorldRaster>
   detail: Noise3
 }
@@ -61,6 +64,7 @@ function addFrame(c: Current, frame: Frame) {
   c.slots.push(
     plateColorSlots(g.offsets, g.neighbors, frame.plate, frame.plates.length, c.slots.at(-1)),
   )
+  c.gazetteer.add(frame)
   c.frames.push(frame)
 }
 
@@ -79,6 +83,7 @@ function build(key: string, params: WorldParams): WorldSummary {
     radiusKm: world.radiusKm,
     frames: [],
     slots: [],
+    gazetteer: new Gazetteer(params.seed, grid, FRAME_MYR, MAX_PLATES),
     rasters: new Map(),
     detail: simplexNoise(seededRandom(`${params.seed}/detail`)),
   }
@@ -222,10 +227,13 @@ scope.onmessage = async (e) => {
       })
     } else if (request.type === 'vectors') {
       const c = currentWorld(request.key, request.frame)
+      const frame = c.frames[request.frame]
+      const { land, water, range } = c.gazetteer.frames[request.frame]
+      const regions = [...land, ...water, ...range, ...plateRegions(grid!, frame, c.params.seed)]
       scope.postMessage({
         id: request.id,
         type: 'vectors',
-        vectors: worldVectors(grid!, c.frames[request.frame], c.radiusKm),
+        vectors: worldVectors(grid!, frame, c.radiusKm, regions),
       })
     } else {
       const c = currentWorld(request.key, request.frame)
@@ -243,6 +251,7 @@ scope.onmessage = async (e) => {
           request.lon,
           climate,
           water,
+          c.gazetteer.frames[request.frame],
         ),
       })
     }

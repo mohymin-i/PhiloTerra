@@ -224,7 +224,7 @@ export function landformAt(
 }
 
 /** Continental crust with a mountain range's root, standing above the sea. */
-function mountainous(frame: Frame, cell: number, height: number): boolean {
+export function mountainous(frame: Frame, cell: number, height: number): boolean {
   return frame.thicknessKm[cell] >= CONTINENTAL_KM + ROOT_KM && height > 0
 }
 

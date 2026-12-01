@@ -214,6 +214,17 @@ function Facts({ p, ma, seed }: { p: Probe; ma: number; seed: string }) {
   )
 }
 
+/**
+ * Where the spot is, by the names on the map: its range and landmass, its
+ * ocean or sea, or the sea around an island too small to name.
+ */
+function placeName(p: Probe): string | null {
+  const { land, range, water } = p.place
+  if (land) return range ? `${range.name}, ${land.name}` : land.name
+  if (!water) return null
+  return p.elevation > 0 ? `An island in the ${water.name}` : water.name
+}
+
 /** What's at the tapped spot: its height, crust and plate, what kind of place it is, and its climate. */
 export function WorldPanel({
   lat,
@@ -235,9 +246,12 @@ export function WorldPanel({
   return (
     <aside className="world-panel panel" aria-label="Selected spot">
       <header>
-        <p className="muted small coords">
-          {formatLatitude(lat, 2)}, {formatLongitude(lon, 2)}
-        </p>
+        <div>
+          {query.data && placeName(query.data) && <h3>{placeName(query.data)}</h3>}
+          <p className="muted small coords">
+            {formatLatitude(lat, 2)}, {formatLongitude(lon, 2)}
+          </p>
+        </div>
         <button aria-label="Close" onClick={onClose}>
           ×
         </button>

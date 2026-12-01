@@ -73,7 +73,7 @@ export interface Frame {
 }
 
 /** Most plates the simulation keeps track of (cell plate ids are bytes). */
-const MAX_PLATES = 30
+export const MAX_PLATES = 30
 /**
  * Thickest crust gets, km: Tibet's and the Andes' reach ~70–75 km
  * (Christensen & Mooney 1995). Thicker roots turn dense (eclogite) and

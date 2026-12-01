@@ -20,40 +20,18 @@ import { icosphere } from './grid'
 import type { Frame } from './history'
 import { evaporatedShare, hydrology } from './hydrology'
 import { DEFAULT_PARAMS } from './params'
-
-interface NodeFs {
-  readFileSync(path: URL): Uint8Array
-  readdirSync(path: URL): string[]
-}
-// Tests run under Node; the app's types leave Node's out.
-const fs = (
-  globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }
-).process.getBuiltinModule('node:fs')
-const data = (path: string) => new URL(`../../public/data/${path}`, import.meta.url)
+import { data, earthHeights, fs } from './testData'
 
 // The worlds' own grid (~110 km between cells), which the rivers need.
 const grid = icosphere(6)
 const deg = (rad: number) => (rad * 180) / Math.PI
 
-// Earth's heights on the grid: ETOPO every 0.25° (Int16, row 0 at 90° N,
-// column 0 at 180° W), averaged over about a cell's width.
-const etopo = new Int16Array(new Uint8Array(fs.readFileSync(data('earth/elevation.bin'))).buffer)
+const elevation = earthHeights(grid)
 const lat = new Float64Array(grid.count)
 const lon = new Float64Array(grid.count)
-const elevation = new Int16Array(grid.count)
 for (let c = 0; c < grid.count; c++) {
   lat[c] = deg(Math.asin(grid.xyz[3 * c + 2]))
   lon[c] = deg(Math.atan2(grid.xyz[3 * c + 1], grid.xyz[3 * c]))
-  const row = Math.round((90 - lat[c]) * 4)
-  const col = Math.round((lon[c] + 180) * 4)
-  let sum = 0
-  for (let dr = -2; dr <= 2; dr++) {
-    for (let dc = -2; dc <= 2; dc++) {
-      const r = Math.min(720, Math.max(0, row + dr))
-      sum += etopo[r * 1441 + ((((col + dc) % 1440) + 1440) % 1440)]
-    }
-  }
-  elevation[c] = Math.round(sum / 25)
 }
 const climate = computeClimate({ elevation } as Frame, grid, { seed: 'Earth', ...DEFAULT_PARAMS })
 

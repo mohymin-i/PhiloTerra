@@ -4,16 +4,7 @@ import { EARTH_RUNOFF_MM, SHELF_DEPTH, erode, runoffAt } from './erosion'
 import { icosphere } from './grid'
 import { drainage, evaporatedShare } from './hydrology'
 import { CRUST, ISOSTATIC_FACTOR } from './tectonics'
-
-interface NodeFs {
-  readFileSync(path: URL): Uint8Array
-  readdirSync(path: URL): string[]
-}
-// Tests run under Node; the app's types leave Node's out.
-const fs = (
-  globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }
-).process.getBuiltinModule('node:fs')
-const data = (path: string) => new URL(`../../public/data/${path}`, import.meta.url)
+import { data, fs } from './testData'
 
 describe("Earth's runoff by latitude", () => {
   it('comes from TerraClimate’s normals, and adds up to what Earth’s rivers carry', () => {

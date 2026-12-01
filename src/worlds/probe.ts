@@ -6,6 +6,7 @@ import { koppen, type Zone } from './biomes'
 import type { Climate } from './climate'
 import type { Hydrology } from './hydrology'
 import { landformAt, type Landform } from './landforms'
+import { regionNear, type FrameRegions, type Region } from './regions'
 import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
@@ -30,10 +31,22 @@ export interface Probe {
   landform: Landform
   /** Volcanoes built on the crust here, m. */
   volcanicM: number
+  /** The named places it lies in, as on the map. */
+  place: SpotPlace
   /** This spot's height in each frame so far (metres), and when (million years ago). */
   through: { ma: number[]; elevation: number[] }
   /** Its climate at the moment shown, if one was worked out. */
   climate?: SpotClimate
+}
+
+/**
+ * On land, its landmass and range (or, on an island too small to name,
+ * the sea around it); at sea, its ocean or sea.
+ */
+export interface SpotPlace {
+  land?: Region
+  range?: Region
+  water?: Region
 }
 
 export interface SpotClimate {
@@ -75,6 +88,7 @@ export function probe(
   lon: number,
   climate?: Climate,
   water?: Hydrology,
+  regions?: FrameRegions,
 ): Probe {
   const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
@@ -112,12 +126,22 @@ export function probe(
     boundary: BOUNDARY_NAMES[boundary] ?? null,
     landform: landformAt(frame, grid, cell, radiusKm, elevation),
     volcanicM: frame.volcanic[cell] * 100,
+    place: regions ? spotPlace(regions, grid, cell, elevation) : {},
     through: {
       ma: frames.map((f) => f.ma),
       elevation: frames.map((f) => f.elevation[cell]),
     },
     climate: climate && spotClimate(climate, cell, grid.count, frame.elevation, water),
   }
+}
+
+/** Its places, going by the spot's own height, which can differ from its cell's by a coast. */
+function spotPlace(regions: FrameRegions, grid: Grid, cell: number, height: number): SpotPlace {
+  if (height <= 0) return { water: regionNear(regions, grid, 'water', cell) }
+  const land = regionNear(regions, grid, 'land', cell)
+  if (!land) return { water: regionNear(regions, grid, 'water', cell) }
+  const range = regions.member.range[cell]
+  return { land, range: range ? regions.range[range - 1] : undefined }
 }
 
 function spotClimate(

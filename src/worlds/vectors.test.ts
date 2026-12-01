@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { distanceKm } from '../lib/geo'
 import { icosphere } from './grid'
-import { history } from './history'
+import { history, MAX_PLATES } from './history'
 import { DEFAULT_PARAMS } from './params'
+import { Gazetteer, plateRegions } from './regions'
 import { buildWorld } from './tectonics'
 import { computeClimate } from './climate'
 import { hydrology } from './hydrology'
@@ -44,6 +45,24 @@ describe('world overlays', () => {
       }
     }
     expect(vectors.hotspots.features).toHaveLength(8)
+  })
+
+  it('label each named place and plate where its middle is', () => {
+    const gazetteer = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    for (const f of frames) gazetteer.add(f)
+    const { land, water, range } = gazetteer.frames.at(-1)!
+    const regions = [...land, ...water, ...range, ...plateRegions(grid, last, 'Veloria')]
+    const { labels } = worldVectors(grid, last, world.radiusKm, regions)
+    expect(labels.features.map((f) => f.properties.name)).toEqual(regions.map((r) => r.name))
+    const kinds = new Set(labels.features.map((f) => f.properties.kind))
+    for (const kind of ['continent', 'island', 'ocean', 'sea', 'range', 'plate'] as const) {
+      expect(kinds).toContain(kind)
+    }
+    for (const f of labels.features) {
+      const [lon, lat] = f.geometry.coordinates
+      expect(Math.abs(lon)).toBeLessThanOrEqual(180)
+      expect(Math.abs(lat)).toBeLessThanOrEqual(90)
+    }
   })
 })
 

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { icosphere, latLonToVector } from './grid'
 import { simplexNoise } from './noise'
 import { DEFAULT_PARAMS, type WorldParams } from './params'
-import { frameOf, startHistory } from './history'
+import { frameOf, MAX_PLATES, startHistory } from './history'
 import { probe } from './probe'
 import { seededRandom } from './random'
+import { Gazetteer } from './regions'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth } from './raster'
 import {
   BOUNDARY,
@@ -226,5 +227,38 @@ describe('probing a spot', () => {
       expect(p.through.ma).toEqual([500])
       expect(p.through.elevation).toHaveLength(1)
     }
+  })
+
+  it('names where it is as the map does, by its own side of a coast', () => {
+    const raster = rasterOf(world)
+    const frame = frameOf(startHistory(world), 500)
+    const regions = new Gazetteer(params.seed, grid, 10, MAX_PLATES).add(frame)
+    const random = seededRandom('spots')
+    let named = 0
+    const spots = 300
+    for (let i = 0; i < spots; i++) {
+      const lat = 180 * (Math.asin(2 * random() - 1) / Math.PI)
+      const lon = 360 * random() - 180
+      const p = probe(
+        [frame],
+        0,
+        grid,
+        world.radiusKm,
+        raster,
+        lat,
+        lon,
+        undefined,
+        undefined,
+        regions,
+      )
+      const { land, range, water } = p.place
+      if (p.elevation <= 0) expect(land ?? range).toBeUndefined()
+      if (land) expect(['continent', 'island']).toContain(land.kind)
+      if (range) expect(land).toBeDefined()
+      if (water) expect(['ocean', 'sea']).toContain(water.kind)
+      if (land || water) named++
+    }
+    // All but small islands and the smallest seas are named.
+    expect(named / spots).toBeGreaterThan(0.9)
   })
 })

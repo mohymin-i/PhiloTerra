@@ -55,6 +55,8 @@ const PLAY_MS = 700
 const SPACE = '#05070d'
 const STYLE: StyleSpecification = {
   version: 8,
+  // OpenFreeMap's fonts, as the Earth map uses, for the names of places.
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {},
   layers: [{ id: 'world-sea', type: 'background', paint: { 'background-color': '#1f5d94' } }],
 }
@@ -164,6 +166,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
     boundaries: true,
     motion: false,
     hotspots: true,
+    names: true,
   })
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
@@ -252,8 +255,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
     if (map && rivers) setRiverData(map, rivers)
   }, [map, rivers])
   useEffect(() => {
-    if (map) showOverlays(map, overlays)
-  }, [map, overlays])
+    if (map) showOverlays(map, overlays, mode === 'plates')
+  }, [map, overlays, mode])
 
   useEffect(() => {
     if (!map || !shown) return
@@ -334,6 +337,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
                     ['boundaries', 'Plate boundaries'],
                     ['motion', 'Plate motion'],
                     ['hotspots', 'Hotspots'],
+                    ['names', 'Names'],
                   ] as const
                 ).map(([id, label]) => (
                   <label key={id}>
