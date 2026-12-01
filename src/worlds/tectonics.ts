@@ -37,6 +37,8 @@ export interface World {
   boundary: Uint8Array
   /** How fast the plates meet (+) or part (−) at a boundary cell, km per million years. */
   convergence: Float32Array
+  /** Height volcanoes have built on top of the crust, m (hotspots, island arcs). */
+  volcanic: Float32Array
   /** Metres above (+) or below (−) sea level. */
   elevation: Float32Array
 }
@@ -163,7 +165,7 @@ function growPlates(grid: Grid, count: number, seed: string): Uint8Array {
 }
 
 /** The value below which a share `q` (0–1) of `values` lies. */
-function quantile(values: Float32Array, q: number): number {
+export function quantile(values: Float32Array, q: number): number {
   const sorted = Float32Array.from(values).sort()
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)))]
 }
@@ -173,7 +175,7 @@ function quantile(values: Float32Array, q: number): number {
  * to each other: towards (convergent), apart (divergent) or past
  * (transform), and returns the rate they meet at.
  */
-function classifyBoundaries(
+export function classifyBoundaries(
   grid: Grid,
   plates: Plate[],
   plate: Uint8Array,
@@ -363,29 +365,11 @@ export function buildWorld(params: WorldParams, grid: Grid): World {
     thicknessKm[i] += 25 * Math.min(1, rateNear[i] / 50) * (1 - d / 4)
   }
 
-  // Heights, then sea level set so `waterPct` of the surface is under water.
-  const elevation = new Float32Array(count)
-  for (let i = 0; i < count; i++) {
-    elevation[i] =
-      crust[i] === CRUST.continental ? isostaticHeight(thicknessKm[i]) : -oceanDepth(ageMyr[i])
-    // Ocean floor diving under another plate leaves a trench.
-    if (crust[i] === CRUST.oceanic && boundary[i] === BOUNDARY.convergent) {
-      elevation[i] -= 2500 * Math.min(1, convergence[i] / 40)
-    }
-  }
-  let lowest = Infinity
-  let highest = -Infinity
-  for (const e of elevation) {
-    lowest = Math.min(lowest, e)
-    highest = Math.max(highest, e)
-  }
-  const seaLevel =
-    params.waterPct <= 0
-      ? lowest - 1
-      : params.waterPct >= 100
-        ? highest + 1
-        : quantile(elevation, params.waterPct / 100)
-  for (let i = 0; i < count; i++) elevation[i] -= seaLevel
+  const volcanic = new Float32Array(count)
+  const elevation = surfaceHeights(
+    { crust, thicknessKm, ageMyr, boundary, convergence, volcanic },
+    params.waterPct,
+  )
 
   return {
     params,
@@ -398,6 +382,43 @@ export function buildWorld(params: WorldParams, grid: Grid): World {
     ageMyr,
     boundary,
     convergence,
+    volcanic,
     elevation,
   }
+}
+
+/** What sets a surface's heights. */
+export type Crust = Pick<
+  World,
+  'crust' | 'thicknessKm' | 'ageMyr' | 'boundary' | 'convergence' | 'volcanic'
+>
+
+/**
+ * Heights from the crust (isostasy on land, age under the sea, trenches
+ * where ocean floor sinks, plus volcanoes built on top), then sea level set
+ * so `waterPct` of the surface is under water.
+ */
+export function surfaceHeights(c: Crust, waterPct: number): Float32Array {
+  const count = c.crust.length
+  const elevation = new Float32Array(count)
+  for (let i = 0; i < count; i++) {
+    elevation[i] =
+      (c.crust[i] === CRUST.continental
+        ? isostaticHeight(c.thicknessKm[i])
+        : -oceanDepth(c.ageMyr[i])) + c.volcanic[i]
+    // Ocean floor diving under another plate leaves a trench.
+    if (c.crust[i] === CRUST.oceanic && c.boundary[i] === BOUNDARY.convergent) {
+      elevation[i] -= 2500 * Math.min(1, c.convergence[i] / 40)
+    }
+  }
+  let lowest = Infinity
+  let highest = -Infinity
+  for (const e of elevation) {
+    lowest = Math.min(lowest, e)
+    highest = Math.max(highest, e)
+  }
+  const seaLevel =
+    waterPct <= 0 ? lowest - 1 : waterPct >= 100 ? highest + 1 : quantile(elevation, waterPct / 100)
+  for (let i = 0; i < count; i++) elevation[i] -= seaLevel
+  return elevation
 }
