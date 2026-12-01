@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { erode } from './erosion'
 import { icosphere } from './grid'
 import { FRAME_COUNT, HISTORY_MYR, history, startHistory, step, type Frame } from './history'
 import { DEFAULT_PARAMS, type WorldParams } from './params'
@@ -82,6 +83,28 @@ describe('a world history', () => {
     expect(Math.max(...speeds)).toBeGreaterThan(30)
     expect(speeds.length).toBeGreaterThanOrEqual(params.plates / 2)
     expect(speeds.length).toBeLessThanOrEqual(params.plates * 1.5)
+  })
+
+  it('gives the land Earth’s spread of heights, as rivers wear down what plates push up', () => {
+    // Earth without its ice sheets at about this grid's scale (ETOPO,
+    // averaged over ~1°): mean 646 m, 19.5% of land above 1 km, 5.2% above 2 km.
+    const land = Array.from(last.elevation).filter((e) => e > 0)
+    const above = (h: number) => land.filter((e) => e > h).length / land.length
+    const mean = land.reduce((sum, e) => sum + e, 0) / land.length
+    expect(mean).toBeGreaterThan(646 / 1.5)
+    expect(mean).toBeLessThan(646 * 1.5)
+    expect(above(1000)).toBeGreaterThan(0.195 / 1.5)
+    expect(above(1000)).toBeLessThan(0.195 * 1.5)
+    expect(above(2000)).toBeGreaterThan(0.052 / 2)
+    expect(above(2000)).toBeLessThan(0.052 * 2)
+  })
+
+  it('sends sediment to the sea about as fast as Earth’s rivers did before people', () => {
+    // ~14 Gt a year (Syvitski et al. 2005), of rock at ~2.7 t/m³.
+    const { toSeaRate } = erode(grid, last.elevation, last.crust, world.radiusKm, 5)
+    const gigatonnes = (toSeaRate * 2.7e3) / 1e12
+    expect(gigatonnes).toBeGreaterThan(14 / 2)
+    expect(gigatonnes).toBeLessThan(14 * 2)
   })
 
   it('builds hotspot volcanoes', () => {

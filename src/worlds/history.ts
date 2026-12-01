@@ -21,8 +21,11 @@
  * grid's rounding) take is given back as crust accreted onto continental
  * edges, island arcs and sinking margins first, the way continents grow.
  *
- * Mountains wear down slowly here; proper erosion (rivers) comes later.
+ * Rivers wear the land down and carry it into basins and onto the shelves
+ * (erosion.ts), so ranges stand high while they are pushed up and wear
+ * away once they're not.
  */
+import { erode } from './erosion'
 import { nearestCell, type Grid } from './grid'
 import { fbm, simplexNoise } from './noise'
 import { derive } from './params'
@@ -32,7 +35,6 @@ import {
   CONTINENTAL_KM,
   CRUST,
   OCEANIC_KM,
-  ISOSTATIC_FACTOR,
   Heap,
   classifyBoundaries,
   surfaceHeights,
@@ -103,14 +105,6 @@ const SWELL_KM = 500
  * tens of millions of years as they ride away (the Emperor chain).
  */
 const VOLCANO_DECAY_MYR = 150
-/**
- * Mountains wear down with this e-folding time, million years. Erosion
- * scales with relief (Ahnert 1970: ~0.15 m per Myr per metre of relief), and
- * isostasy lifts back all but ~14% of what is removed, so thickened crust
- * thins as e^(−t/τ) with τ = 1 / (0.1535 × 0.14) ≈ 46 Myr. (Rivers and
- * proper erosion come later.)
- */
-const MOUNTAIN_DECAY_MYR = 1 / (0.1535 * ISOSTATIC_FACTOR)
 /**
  * Colliding cells × million years after which two plates fuse into one:
  * tuned, after India, which slowed from ~15 to ~5 cm a year as it hit Asia
@@ -561,17 +555,12 @@ export function step(sim: Sim, dt = STEP_MYR): void {
     }
   }
 
-  // Volcanoes sink and wear away, mountains wear down, on every plate.
+  // Volcanoes sink and wear away on every plate.
   const volcanoFade = Math.exp(-dt / VOLCANO_DECAY_MYR)
-  const mountainFade = Math.exp(-dt / MOUNTAIN_DECAY_MYR)
   for (const p of plates) {
     if (!p.alive) continue
     for (let r = 0; r < count; r++) {
-      if (!p.owned[r]) continue
-      p.volcanic[r] = Math.min(sim.volcanoCap, p.volcanic[r] * volcanoFade)
-      if (p.crust[r] === CRUST.continental && p.thickness[r] > CONTINENTAL_KM) {
-        p.thickness[r] = CONTINENTAL_KM + (p.thickness[r] - CONTINENTAL_KM) * mountainFade
-      }
+      if (p.owned[r]) p.volcanic[r] = Math.min(sim.volcanoCap, p.volcanic[r] * volcanoFade)
     }
   }
 
@@ -580,6 +569,7 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   sim.time = now
   readWorld(sim)
   spreadMountains(sim)
+  wearDown(sim, dt)
   accrete(sim)
   retireVanishedPlates(sim)
   fusePlates(sim, dt)
@@ -648,6 +638,18 @@ function spreadMountains(sim: Sim) {
   for (let c = 0; c < count; c++) {
     if (!change[c]) continue
     sim.thicknessKm[c] += change[c]
+    sim.plates[sim.plate[c]].thickness[sim.ref[c]] = sim.thicknessKm[c]
+  }
+}
+
+/** Rivers wear the continents down and lay what they carry in basins and on the shelves. */
+function wearDown(sim: Sim, dt: number) {
+  const elevation = surfaceHeights(sim, sim.waterPct, sim.swell)
+  const { eroded, deposited } = erode(sim.grid, elevation, sim.crust, sim.radiusKm, dt)
+  for (let c = 0; c < sim.crust.length; c++) {
+    const change = (deposited[c] - eroded[c]) / 1000
+    if (!change) continue
+    sim.thicknessKm[c] += change
     sim.plates[sim.plate[c]].thickness[sim.ref[c]] = sim.thicknessKm[c]
   }
 }

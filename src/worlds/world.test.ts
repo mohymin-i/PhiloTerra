@@ -13,6 +13,7 @@ import {
   buildWorld,
   isostaticHeight,
   oceanDepth,
+  quantile,
   type World,
 } from './tectonics'
 import {
@@ -102,6 +103,18 @@ describe('building a world', () => {
 })
 
 describe('isostasy and ocean depth', () => {
+  it('sets sea level where sorting the heights would', () => {
+    const random = seededRandom('levels')
+    for (const n of [1, 2, 7, 1000]) {
+      // Whole numbers, so many heights tie.
+      const heights = Float32Array.from({ length: n }, () => Math.round(50 * random()))
+      const sorted = Float32Array.from(heights).sort()
+      for (const q of [0, 0.29, 0.5, 0.71, 0.999, 1]) {
+        expect(quantile(heights, q)).toBe(sorted[Math.min(n - 1, Math.floor(q * n))])
+      }
+    }
+  })
+
   it("floats thicker crust higher: Tibet's ~70 km crust stands ~5 km high", () => {
     expect(isostaticHeight(70)).toBeGreaterThan(4500)
     expect(isostaticHeight(70)).toBeLessThan(5500)

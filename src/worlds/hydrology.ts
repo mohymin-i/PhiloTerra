@@ -30,8 +30,62 @@ const BUDYKO_OMEGA = 2.6
 /** How much higher than the flood's last step a cell is raised, m, so filled hollows still slope to their outlet. */
 const FLOOD_STEP = 1e-4
 /** Filled this far above the ground, m, a cell lies in a hollow (more than the flood's slope adds). */
-const HOLLOW_DEPTH = 0.5
+export const HOLLOW_DEPTH = 0.5
 const YEAR_SECONDS = 365.25 * 86400
+
+/** Which way the land drains, from a priority flood from the sea. */
+export interface Drainage {
+  /** Each land cell's level with hollows filled to their outlets, m. */
+  filled: Float64Array
+  /** The cell each land cell drains into (−1 at sea, and at a dry world's lowest point). */
+  via: Int32Array
+  /** Land cells in the order the flood reached them, each after the cell it drains into. */
+  order: number[]
+  /** A world with no sea drains to its lowest cell (−1 when there is sea). */
+  lowest: number
+}
+
+/**
+ * The flood (Barnes, Lehman & Mulla 2014): from the coasts inland, lowest
+ * ground first, so each cell drains towards the neighbour the flood reached
+ * it from and every hollow fills to its lowest outlet. A world with no sea
+ * drains to its lowest point.
+ */
+export function drainage(grid: Grid, elevation: ArrayLike<number>): Drainage {
+  const { count, offsets, neighbors } = grid
+  const filled = new Float64Array(count)
+  const via = new Int32Array(count).fill(-1)
+  const reached = new Uint8Array(count)
+  const order: number[] = []
+  const heap = new Heap()
+  let lowest = -1
+  for (let c = 0; c < count; c++) {
+    if (elevation[c] <= 0) {
+      reached[c] = 1
+      heap.push(0, c)
+    } else if (lowest < 0 || elevation[c] < elevation[lowest]) lowest = c
+  }
+  if (heap.size) lowest = -1
+  else if (lowest >= 0) {
+    reached[lowest] = 1
+    filled[lowest] = elevation[lowest]
+    order.push(lowest)
+    heap.push(filled[lowest], lowest)
+  }
+  while (heap.size) {
+    const [level, c] = heap.pop()
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      if (reached[n]) continue
+      reached[n] = 1
+      filled[n] = Math.max(elevation[n], level + FLOOD_STEP)
+      via[n] = c
+      order.push(n)
+      heap.push(filled[n], n)
+    }
+  }
+  return { filled, via, order, lowest }
+}
 
 /** The share of its rain a place evaporates again, from its potential evaporation and rain (any one unit). */
 export function evaporatedShare(potential: number, rain: number): number {
@@ -79,39 +133,7 @@ export function hydrology(
     totalRunoff += runoff[c] * toFlow
   }
 
-  // The flood, from the coasts inland (lowest first). A world with no sea
-  // drains to its lowest point.
-  const filled = new Float64Array(count)
-  const via = new Int32Array(count).fill(-1)
-  const reached = new Uint8Array(count)
-  const order: number[] = []
-  const heap = new Heap()
-  let lowest = -1
-  for (let c = 0; c < count; c++) {
-    if (elevation[c] <= 0) {
-      reached[c] = 1
-      heap.push(0, c)
-    } else if (lowest < 0 || elevation[c] < elevation[lowest]) lowest = c
-  }
-  if (heap.size) lowest = -1
-  else if (lowest >= 0) {
-    reached[lowest] = 1
-    filled[lowest] = elevation[lowest]
-    order.push(lowest)
-    heap.push(filled[lowest], lowest)
-  }
-  while (heap.size) {
-    const [level, c] = heap.pop()
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      if (reached[n]) continue
-      reached[n] = 1
-      filled[n] = Math.max(elevation[n], level + FLOOD_STEP)
-      via[n] = c
-      order.push(n)
-      heap.push(filled[n], n)
-    }
-  }
+  const { filled, via, order, lowest } = drainage(grid, elevation)
 
   // Hollows: cells the flood filled above the ground, each joined to the
   // cell where it entered (the hollow's outlet, its lowest point on the rim

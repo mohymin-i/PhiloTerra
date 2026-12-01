@@ -192,8 +192,30 @@ function growPlates(grid: Grid, count: number, seed: string): Uint8Array {
 
 /** The value below which a share `q` (0–1) of `values` lies. */
 export function quantile(values: Float32Array, q: number): number {
-  const sorted = Float32Array.from(values).sort()
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)))]
+  // The value a sort would put at that rank, found by selection (Hoare's
+  // quickselect), without sorting the rest.
+  const a = Float32Array.from(values)
+  const k = Math.min(a.length - 1, Math.max(0, Math.floor(q * a.length)))
+  let lo = 0
+  let hi = a.length - 1
+  while (lo < hi) {
+    const pivot = a[(lo + hi) >> 1]
+    let i = lo
+    let j = hi
+    while (i <= j) {
+      while (a[i] < pivot) i++
+      while (a[j] > pivot) j--
+      if (i <= j) {
+        const t = a[i]
+        a[i++] = a[j]
+        a[j--] = t
+      }
+    }
+    if (k <= j) hi = j
+    else if (k >= i) lo = i
+    else break
+  }
+  return a[k]
 }
 
 /**

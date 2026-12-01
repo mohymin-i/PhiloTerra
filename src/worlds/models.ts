@@ -40,10 +40,9 @@ export const MODELS: Model[] = [
   },
   {
     title: 'Mountains, arcs and hotspots',
-    text: 'Colliding continents stack their crust into mountains, up to about 75 km thick. Above a sinking slab, magma builds a volcanic arc (30–95 km³ per km of arc every million years). Mountains wear down as fast as their relief allows. Hotspots sit still in the mantle under a swell about 1 km high and build volcanoes on whatever plate passes over, leaving chains of islands; volcanoes grow taller where gravity is weaker (Olympus Mons on Mars against Mauna Loa).',
+    text: 'Colliding continents stack their crust into mountains, up to about 75 km thick. Above a sinking slab, magma builds a volcanic arc (30–95 km³ per km of arc every million years). Hotspots sit still in the mantle under a swell about 1 km high and build volcanoes on whatever plate passes over, leaving chains of islands; volcanoes grow taller where gravity is weaker (Olympus Mons on Mars against Mauna Loa).',
     sources: [
       'Reymer & Schubert 1984, Tectonics; Dimalanta et al. 2002, Tectonophysics',
-      'Ahnert 1970, Am. J. Sci. (erosion and relief)',
       'Crough 1983, Annu. Rev. Earth Planet. Sci.; Sleep 1990, J. Geophys. Res.',
       'Courtillot et al. 2003, Earth Planet. Sci. Lett. (deep-mantle plumes)',
     ],
@@ -83,8 +82,19 @@ export const MODELS: Model[] = [
     ],
   },
   {
+    title: 'Erosion',
+    text: 'All through the history, rivers wear the land down. They cut faster the more water they carry and much faster the steeper they run, so a range’s steep edges wear away hundreds of times faster than flat lowlands, while a high plateau between them lasts, like Tibet. As rock is worn away the crust beneath rises back, so the land sinks by only about a seventh of what is removed. What rivers carry fills closed basins and builds out the continental shelves; the rest goes to the deep sea. How readily rock erodes is set so the land ends up as high as Earth’s (about a fifth of it above 1 km, a twentieth above 2 km); rivers then carry about 12 billion tonnes of rock to the sea a year, close to Earth’s before people (about 14).',
+    sources: [
+      'Whipple & Tucker 1999, J. Geophys. Res. (the stream-power law)',
+      'Harel, Mudd & Attal 2016, Geomorphology; Portenga & Bierman 2011, GSA Today',
+      'Braun & Willett 2013, Geomorphology (solving it)',
+      'Hargreaves & Samani 1985, Appl. Eng. Agric.; Dai & Trenberth 2002, J. Hydrometeorol.',
+      'Syvitski et al. 2005, Science (Earth’s sediment, for the check)',
+    ],
+  },
+  {
     title: 'What is simplified',
-    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, and its rain belts are the same all the way round the planet, so there are no monsoons (India gets about a third of its real rain) and no subtropical highs over the continents: interiors and plateaus at 30–50° come out about twice as wet as Earth’s and deserts too few. High ground is a few degrees too cold, and zones are sorted without knowing which season the rain falls in. Past the runaway greenhouse limit it no longer applies. Water flows from cell to cell, so flat lowlands can hold lakes where Earth has swamps and floodplains, and the rivers don’t yet wear the land down: erosion comes in a later update.',
+    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, and its rain belts are the same all the way round the planet, so there are no monsoons (India gets about a third of its real rain) and no subtropical highs over the continents: interiors and plateaus at 30–50° come out about twice as wet as Earth’s and deserts too few. High ground is a few degrees too cold, and zones are sorted without knowing which season the rain falls in. Past the runaway greenhouse limit it no longer applies. Water flows from cell to cell. Through the history, rivers carry Earth’s runoff by latitude rather than the planet’s own rain, so rain shadows and the star don’t change how fast land wears down, and how readily rock erodes is set to give Earth’s spread of heights. Sediment fills closed basins within a few million years, so lakes are rarer than on Earth, whose ice sheets and sinking rifts leave many, and most of what reaches the sea leaves the continents, where on Earth much of it builds their margins.',
     sources: [
       'Armstrong 1981, Phil. Trans. R. Soc. Lond. A',
       'Bird 2003, Geochem. Geophys. Geosyst.',
