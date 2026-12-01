@@ -21,6 +21,7 @@ import type { WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
+import { HowItWorks } from './HowItWorks'
 import { WorldPanel } from './WorldPanel'
 import { PROTOCOL, WorldLayers, type Mode } from './worldLayers'
 import { WorldTimeSlider } from './WorldTimeSlider'
@@ -101,6 +102,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [spot, setSpot] = useState<{ key: string; lat: number; lon: number } | null>(null)
   const shown = spot && spot.key === key ? spot : null
   const [note, setNote] = useState('')
+  const [about, setAbout] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
   const [layers, setLayers] = useState<WorldLayers | null>(null)
@@ -189,6 +191,9 @@ function OpenWorld({ params }: { params: WorldParams }) {
             { value: 'age', label: 'Seafloor age' },
           ]}
         />
+        <button aria-pressed={about} onClick={() => setAbout(!about)}>
+          How this works
+        </button>
         <button onClick={openNew}>New world</button>
         <button onClick={shareWorld}>Share</button>
         <button className="world-close" onClick={close}>
@@ -237,6 +242,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
             />
           </div>
         )}
+        {about && <HowItWorks onClose={() => setAbout(false)} />}
         {shown && (
           <WorldPanel
             lat={shown.lat}
