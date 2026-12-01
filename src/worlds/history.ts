@@ -33,6 +33,7 @@ import {
   CRUST,
   OCEANIC_KM,
   ISOSTATIC_FACTOR,
+  Heap,
   classifyBoundaries,
   surfaceHeights,
   type Plate,
@@ -63,6 +64,8 @@ export interface Frame {
   ageMyr: Uint16Array
   /** Metres above (+) or below (−) sea level. */
   elevation: Int16Array
+  /** Cells over the hotspots (fixed in the mantle, so the same in every frame). */
+  hotspots: number[]
 }
 
 /** Most plates the simulation keeps track of (cell plate ids are bytes). */
@@ -531,6 +534,24 @@ export function step(sim: Sim, dt = STEP_MYR): void {
     }
   }
 
+  // A lone cell of one plate inside another is a rounding artefact (real
+  // plates have no one-cell enclaves): it joins the plate all around it,
+  // if that plate has crust there.
+  for (let c = 0; c < count; c++) {
+    const around = plate[neighbors[offsets[c]]]
+    if (around === plate[c]) continue
+    let enclosed = true
+    for (let k = offsets[c] + 1; enclosed && k < offsets[c + 1]; k++) {
+      enclosed = plate[neighbors[k]] === around
+    }
+    if (!enclosed || !plates[around].alive) continue
+    const r = frameCell(grid, plates[around].frame, c, ref[neighbors[offsets[c]]])
+    if (ownOrFill(grid, plates[around], r)) {
+      plate[c] = around
+      ref[c] = r
+    }
+  }
+
   // Hotspots build volcanoes on whatever passes over them.
   for (const h of sim.hotspots) {
     plates[plate[h]].volcanic[ref[h]] += sim.hotspotRate * dt
@@ -949,19 +970,47 @@ function rift(sim: Sim) {
     born: old.born.slice(),
     volcanic: old.volcanic.slice(),
   }
-  // Split the plate's cells (in its own frame) by which side of the rift
-  // they are on in the world.
+  // Split the plate's cells (in its own frame) into two halves grown from
+  // seeds on either side of it over noisy ground, so the rift wanders as
+  // real ones do (along old weaknesses) rather than running dead straight.
   const f = old.frame
-  for (let r = 0; r < old.owned.length; r++) {
-    if (!old.owned[r]) continue
+  const worldDot = (r: number, v: number[]) => {
     const rx = xyz[3 * r]
     const ry = xyz[3 * r + 1]
     const rz = xyz[3 * r + 2]
-    const x = f[0] * rx + f[1] * ry + f[2] * rz
-    const y = f[3] * rx + f[4] * ry + f[5] * rz
-    const z = f[6] * rx + f[7] * ry + f[8] * rz
-    const side = normal[0] * x + normal[1] * y + normal[2] * z
-    if (side + 0.12 * fbm(sim.riftNoise, 3 * x, 3 * y, 3 * z, 3) > 0) {
+    return (
+      v[0] * (f[0] * rx + f[1] * ry + f[2] * rz) +
+      v[1] * (f[3] * rx + f[4] * ry + f[5] * rz) +
+      v[2] * (f[6] * rx + f[7] * ry + f[8] * rz)
+    )
+  }
+  let seedA = -1
+  let seedB = -1
+  for (let r = 0; r < old.owned.length; r++) {
+    if (!old.owned[r]) continue
+    if (seedA < 0 || worldDot(r, normal) > worldDot(seedA, normal)) seedA = r
+    if (seedB < 0 || worldDot(r, normal) < worldDot(seedB, normal)) seedB = r
+  }
+  const side = new Int8Array(old.owned.length)
+  const heap = new Heap()
+  heap.push(0, seedA * 2)
+  heap.push(0, seedB * 2 + 1)
+  const { offsets, neighbors } = sim.grid
+  while (heap.size) {
+    const [cost, packed] = heap.pop()
+    const r = packed >> 1
+    if (side[r]) continue
+    side[r] = packed & 1 ? -1 : 1
+    for (let k = offsets[r]; k < offsets[r + 1]; k++) {
+      const n = neighbors[k]
+      if (!old.owned[n] || side[n]) continue
+      const rough =
+        1 + 0.9 * fbm(sim.riftNoise, 3 * xyz[3 * n], 3 * xyz[3 * n + 1], 3 * xyz[3 * n + 2], 3)
+      heap.push(cost + Math.max(0.1, rough), n * 2 + (packed & 1))
+    }
+  }
+  for (let r = 0; r < old.owned.length; r++) {
+    if (old.owned[r] && side[r] > 0) {
       half.owned[r] = 1
       old.owned[r] = 0
     }
@@ -995,6 +1044,7 @@ export function frameOf(sim: Sim, ma: number): Frame {
     thicknessKm: new Uint8Array(count),
     ageMyr: new Uint16Array(count),
     elevation: new Int16Array(count),
+    hotspots: sim.hotspots,
   }
   for (let c = 0; c < count; c++) {
     frame.thicknessKm[c] = Math.round(sim.thicknessKm[c])

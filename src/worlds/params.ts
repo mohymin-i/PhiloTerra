@@ -61,26 +61,27 @@ export interface StarInfo {
 
 /**
  * Typical main-sequence (dwarf) stars of each type: an M2, K2, G2, F5 and A2
- * dwarf, with values rounded from Pecaut & Mamajek's dwarf sequence (2013,
- * ApJS 208, 9). Lifetime on the main sequence scales as mass ÷ luminosity,
- * from the Sun's 10 billion years.
+ * dwarf, from Mamajek's dwarf sequence table (the basis of Pecaut &
+ * Mamajek 2013, ApJS 208, 9): temperature, luminosity (10^logL), radius
+ * and mass. Lifetime on the main sequence scales as mass ÷ luminosity, from
+ * the Sun's 10 billion years.
  */
 export const STARS: Record<StarType, StarInfo> = {
   M: {
     name: 'Red dwarf (M2)',
-    luminosity: 0.023,
+    luminosity: 0.029,
     mass: 0.44,
-    radius: 0.45,
-    temperatureK: 3550,
-    lifetimeGyr: (10 * 0.44) / 0.023,
+    radius: 0.446,
+    temperatureK: 3560,
+    lifetimeGyr: (10 * 0.44) / 0.029,
   },
   K: {
     name: 'Orange dwarf (K2)',
-    luminosity: 0.3,
-    mass: 0.78,
-    radius: 0.76,
-    temperatureK: 5000,
-    lifetimeGyr: (10 * 0.78) / 0.3,
+    luminosity: 0.37,
+    mass: 0.82,
+    radius: 0.783,
+    temperatureK: 5100,
+    lifetimeGyr: (10 * 0.82) / 0.37,
   },
   G: {
     name: 'Yellow dwarf, like the Sun (G2)',
@@ -92,19 +93,19 @@ export const STARS: Record<StarType, StarInfo> = {
   },
   F: {
     name: 'Yellow-white star (F5)',
-    luminosity: 2.6,
-    mass: 1.3,
-    radius: 1.36,
+    luminosity: 3.63,
+    mass: 1.33,
+    radius: 1.473,
     temperatureK: 6550,
-    lifetimeGyr: (10 * 1.3) / 2.6,
+    lifetimeGyr: (10 * 1.33) / 3.63,
   },
   A: {
     name: 'White star (A2)',
-    luminosity: 20,
-    mass: 2,
-    radius: 1.75,
+    luminosity: 24,
+    mass: 1.98,
+    radius: 2.117,
     temperatureK: 8800,
-    lifetimeGyr: (10 * 2) / 20,
+    lifetimeGyr: (10 * 1.98) / 24,
   },
 }
 

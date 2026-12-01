@@ -102,7 +102,7 @@ export function plateVelocity(
 }
 
 /** A binary min-heap of (cost, value) pairs, for growing regions outwards. */
-class Heap {
+export class Heap {
   private costs: number[] = []
   private values: number[] = []
   get size() {
