@@ -102,15 +102,22 @@ describe('building a world', () => {
 })
 
 describe('isostasy and ocean depth', () => {
-  it('floats thicker crust higher', () => {
-    expect(isostaticHeight(70) - isostaticHeight(35)).toBeCloseTo(35 * 1000 * (1 - 2.75 / 3.3), 6)
+  it("floats thicker crust higher: Tibet's ~70 km crust stands ~5 km high", () => {
+    expect(isostaticHeight(70)).toBeGreaterThan(4500)
+    expect(isostaticHeight(70)).toBeLessThan(5500)
+    expect(isostaticHeight(39)).toBeCloseTo(800, 6)
   })
 
-  it('sinks ocean floor as it ages, then levels off', () => {
+  it('sinks ocean floor as it ages (GDH1), joining smoothly and levelling off', () => {
     expect(oceanDepth(0)).toBe(2600)
-    expect(oceanDepth(25)).toBeCloseTo(2600 + 345 * 5, 6)
-    expect(oceanDepth(100)).toBeLessThan(oceanDepth(110))
-    expect(oceanDepth(180)).toBe(6400)
+    expect(oceanDepth(16)).toBeCloseTo(2600 + 365 * 4, 6)
+    // The two parts of the curve meet at 20 Myr.
+    expect(Math.abs(oceanDepth(19.999) - oceanDepth(20))).toBeLessThan(2)
+    // Old Pacific floor lies about 5.5 km deep.
+    expect(oceanDepth(100)).toBeGreaterThan(5400)
+    expect(oceanDepth(100)).toBeLessThan(5600)
+    expect(oceanDepth(100)).toBeLessThan(oceanDepth(150))
+    expect(oceanDepth(400)).toBeLessThan(5652)
   })
 })
 

@@ -1,8 +1,11 @@
 /**
  * A world's history: 500 million years of plate tectonics, in 5-million-year
- * steps, kept as a compact frame every 10 million years. Each step moves
- * every plate's crust along its rotation and settles what happens where
- * plates meet or part:
+ * steps, kept as a compact frame every 10 million years. As in plate
+ * reconstructions (GPlates), each plate carries its crust in its own frame
+ * and turns about its Euler pole; every step reads each plate's crust
+ * through its total rotation so far (so slow plates still move, with no
+ * rounding piling up step after step) and settles what happens where plates
+ * meet or part:
  *
  * - where plates part, nothing arrives, and new ocean floor fills the gap;
  * - where crust from two plates arrives, the more buoyant stays on top
@@ -29,6 +32,7 @@ import {
   CONTINENTAL_KM,
   CRUST,
   OCEANIC_KM,
+  ISOSTATIC_FACTOR,
   classifyBoundaries,
   surfaceHeights,
   type Plate,
@@ -63,32 +67,97 @@ export interface Frame {
 
 /** Most plates the simulation keeps track of (cell plate ids are bytes). */
 const MAX_PLATES = 30
-/** Thickest crust mountains build to, km (the Himalaya and Tibet are about 70). */
-const MAX_THICKNESS_KM = 75
-/** Crust a sinking slab adds to the volcanic arc above it, km per million years. */
-const ARC_KM_PER_MYR = 0.08
-/** Volcanic height an island arc or a hotspot builds, m per million years. */
-const ARC_M_PER_MYR = 60
-const HOTSPOT_M_PER_MYR = 320
-/** Volcanoes cool, sink and wear away with this time scale, million years. */
-const VOLCANO_DECAY_MYR = 40
-/** Mountains wear down towards normal thickness with this time scale, million years. */
-const MOUNTAIN_DECAY_MYR = 150
 /**
- * Colliding cells × million years after which two plates fuse into one.
- * Soon after a collision starts, so continents weld together instead of
- * grinding each other away.
+ * Thickest crust gets, km: Tibet's and the Andes' reach ~70–75 km
+ * (Christensen & Mooney 1995). Thicker roots turn dense (eclogite) and
+ * founder into the mantle.
+ */
+const MAX_THICKNESS_KM = 75
+/**
+ * Crust a sinking slab adds to the arc above it, km per million years: arcs
+ * gain about 30–95 km³ of magma per km of arc per Myr (Reymer & Schubert
+ * 1984; Dimalanta et al. 2002), here spread over a ~100 km-wide cell.
+ */
+const ARC_KM_PER_MYR = 0.3
+/** Height that crust lifts an island arc by, m per Myr (isostasy, arc crust ~2.9 g/cm³). */
+const ARC_M_PER_MYR = ARC_KM_PER_MYR * 1000 * (1 - 2.9 / 3.3)
+/**
+ * Magma a typical hotspot erupts, km³ a year: Hawaii, the strongest, about
+ * 0.2 (Robinson & Eakins 2006); most give a fraction of that (Sleep 1990).
+ */
+const HOTSPOT_KM3_PER_YEAR = 0.05
+/** The share of a hotspot's output its neighbours get, against 1 for its own cell. */
+const HOTSPOT_SPREAD = 0.4
+/**
+ * The broad swell a hotspot's plume pushes up, fixed over the plume: about
+ * 1 km high and 1,000 km across, like Hawaii's (Crough 1983).
+ */
+const SWELL_M = 1000
+const SWELL_KM = 500
+/**
+ * Volcanoes built on a plate (hotspot chains, island arcs) sink and wear
+ * down slowly, million years: seamounts keep most of their height for
+ * tens of millions of years as they ride away (the Emperor chain).
+ */
+const VOLCANO_DECAY_MYR = 150
+/**
+ * Mountains wear down with this e-folding time, million years. Erosion
+ * scales with relief (Ahnert 1970: ~0.15 m per Myr per metre of relief), and
+ * isostasy lifts back all but ~14% of what is removed, so thickened crust
+ * thins as e^(−t/τ) with τ = 1 / (0.1535 × 0.14) ≈ 46 Myr. (Rivers and
+ * proper erosion come later.)
+ */
+const MOUNTAIN_DECAY_MYR = 1 / (0.1535 * ISOSTATIC_FACTOR)
+/**
+ * Colliding cells × million years after which two plates fuse into one:
+ * tuned, after India, which slowed from ~15 to ~5 cm a year as it hit Asia
+ * (Patriat & Achache 1984) and is now welded to it.
  */
 const SUTURE_AFTER = 300
-/** How much each colliding cell slows two plates' approach, per step (friction). */
-const FRICTION_PER_CELL = 0.03
-/** A rifting plate's halves drift apart at this speed each, km per million years. */
-const RIFT_SPEED = 25
+/**
+ * The average plate speed, km per Myr: Earth's plates move ~4 cm a year on
+ * average (DeMets, Gordon & Argus 2010, MORVEL). Driving forces set which
+ * plates move fast and where; this sets the overall pace.
+ */
+const MEAN_SPEED = 40
+/** Plates take on a new motion over this time, million years. */
+const DRIVE_RESPONSE_MYR = 20
+/**
+ * Fastest a plate's surface moves, km per Myr: ~12 cm a year. Fast plates
+ * today move 8–10 (Cocos, Pacific); India peaked near 18 before hitting Asia.
+ */
+const MAX_SPEED = 120
+/** A rift's halves part at this speed each, km per Myr: ~3 cm a year in all, like the Atlantic. */
+const RIFT_SPEED = 15
+/**
+ * Ocean floor this old (Myr) along a plate's own continent is dense enough
+ * to founder: the margin breaks and a new subduction zone starts (the
+ * Wilson cycle; Stern 2004). Earth has almost no floor older than ~200 Myr.
+ */
+const FOUNDER_AGE = 180
+/** Old-floor margin cells a plate needs before it breaks, and how fast the floor starts to sink. */
+const FOUNDER_CELLS = 30
+const FOUNDER_SPEED = 20
+/**
+ * New subduction zones start rarely, a few per 100 Myr on Earth: at most one
+ * per this many Myr (random within), and not once plates are 1.5× as many
+ * as at the start.
+ */
+const FOUNDER_EVERY: [number, number] = [20, 50]
 
 interface SimPlate {
-  /** Angular velocity: rotation axis × rate, radians per million years. */
+  /** Angular velocity: Euler pole × rate, radians per million years (in the mantle's frame). */
   w: [number, number, number]
+  /** Rotation from the plate's own frame to the world, row-major 3 × 3. */
+  frame: Float64Array
   alive: boolean
+  /** The plate's crust in its own frame, by grid cell. */
+  owned: Uint8Array
+  crust: Uint8Array
+  thickness: Float32Array
+  /** When the crust formed, million years from the start (age = now − born). */
+  born: Float32Array
+  volcanic: Float32Array
 }
 
 /** The simulation's working state, in full precision. */
@@ -98,8 +167,14 @@ export interface Sim {
   waterPct: number
   /** Tallest a volcano can grow, m: taller on smaller planets with weaker gravity. */
   volcanoCap: number
+  /** Height a hotspot adds to the cell over it, m per million years. */
+  hotspotRate: number
+  /** The hotspots' swells, m per cell (fixed over the plumes, so not carried by plates). */
+  swell: Float32Array
   plates: SimPlate[]
+  /** The world now, per grid cell: which plate shows here, and which of its cells. */
   plate: Uint8Array
+  ref: Int32Array
   crust: Uint8Array
   thicknessKm: Float32Array
   ageMyr: Float32Array
@@ -118,6 +193,75 @@ export interface Sim {
   targetPlates: number
   /** Continental cells at the start, which accretion keeps the continents near. */
   targetContinental: number
+  /** When a passive margin may next break into a subduction zone, Myr from the start. */
+  nextFounder: number
+  /** One shell that never moves (a small planet): no rifts, no new trenches. */
+  stagnant: boolean
+}
+
+type Mat3 = Float64Array
+
+const IDENTITY = Float64Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1)
+
+/** Rotation by `angle` about the axis of `w` (Rodrigues), as a matrix. */
+function axisAngle(w: number[], angle: number): Mat3 {
+  const omega = Math.hypot(w[0], w[1], w[2])
+  if (!omega || !angle) return IDENTITY.slice()
+  const x = w[0] / omega
+  const y = w[1] / omega
+  const z = w[2] / omega
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const t = 1 - c
+  return Float64Array.of(
+    t * x * x + c,
+    t * x * y - s * z,
+    t * x * z + s * y,
+    t * x * y + s * z,
+    t * y * y + c,
+    t * y * z - s * x,
+    t * x * z - s * y,
+    t * y * z + s * x,
+    t * z * z + c,
+  )
+}
+
+function multiply(a: Mat3, b: Mat3): Mat3 {
+  const m = new Float64Array(9)
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      m[3 * i + j] = a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j]
+    }
+  }
+  return m
+}
+
+/** The grid cell of a plate's own frame that is at world cell `c` (Mᵀ x), from a hint. */
+function frameCell(grid: Grid, m: Mat3, c: number, hint: number): number {
+  const x = grid.xyz[3 * c]
+  const y = grid.xyz[3 * c + 1]
+  const z = grid.xyz[3 * c + 2]
+  return nearestCell(
+    grid,
+    m[0] * x + m[3] * y + m[6] * z,
+    m[1] * x + m[4] * y + m[7] * z,
+    m[2] * x + m[5] * y + m[8] * z,
+    hint,
+  )
+}
+
+/** Where a plate-frame cell is in the world now (M x), as the nearest grid cell. */
+function worldCell(grid: Grid, m: Mat3, r: number, hint: number): number {
+  const x = grid.xyz[3 * r]
+  const y = grid.xyz[3 * r + 1]
+  const z = grid.xyz[3 * r + 2]
+  return nearestCell(
+    grid,
+    m[0] * x + m[1] * y + m[2] * z,
+    m[3] * x + m[4] * y + m[5] * z,
+    m[6] * x + m[7] * y + m[8] * z,
+    hint,
+  )
 }
 
 const cross = (a: number[], b: number[]): [number, number, number] => [
@@ -141,21 +285,36 @@ export function startHistory(world: World): Sim {
   const { grid, params } = world
   const random = seededRandom(`${params.seed}/history`)
   const derived = derive(params)
-  // Hotspots: about one per 4% of the surface on Earth (Hawaii, Iceland, Réunion …).
+  // Hotspots: eight, about as many deep-mantle plumes as Courtillot et al. (2003)
+  // find among Earth's ~49 hotspots (Hawaii, Iceland, Réunion …).
   const hotspots = Array.from({ length: 8 }, () => {
     const [x, y, z] = randomUnitVector(random)
     return nearestCell(grid, x, y, z)
   })
+  const born = world.ageMyr.map((a) => -a)
+  const plates: SimPlate[] = world.plates.map((p, i) => ({
+    w: [p.pole[0] * p.omega, p.pole[1] * p.omega, p.pole[2] * p.omega],
+    frame: IDENTITY.slice(),
+    alive: true,
+    owned: world.plate.map((q) => (q === i ? 1 : 0)),
+    crust: world.crust.slice(),
+    thickness: world.thicknessKm.slice(),
+    born: born.slice(),
+    volcanic: world.volcanic.slice(),
+  }))
   return {
     grid,
     radiusKm: world.radiusKm,
     waterPct: params.waterPct,
+    // The tallest volcanoes stand ~9 km above the sea floor on Earth (Mauna
+    // Loa) and ~22 km on Mars (Olympus Mons, 38% of the gravity): height goes
+    // about as 1/g. As a cell's average, ~6 km on Earth.
     volcanoCap: 6000 * Math.min(3, 9.81 / derived.gravity),
-    plates: world.plates.map((p) => ({
-      w: [p.pole[0] * p.omega, p.pole[1] * p.omega, p.pole[2] * p.omega],
-      alive: true,
-    })),
+    hotspotRate: hotspotRate(grid, world.radiusKm),
+    swell: swellField(grid, world.radiusKm, hotspots),
+    plates,
     plate: world.plate.slice(),
+    ref: Int32Array.from({ length: grid.count }, (_, i) => i),
     crust: world.crust.slice(),
     thicknessKm: world.thicknessKm.slice(),
     ageMyr: world.ageMyr.slice(),
@@ -171,184 +330,313 @@ export function startHistory(world: World): Sim {
     nextRift: derived.tectonics === 'plates' ? randomBetween(random, 60, 140) : Infinity,
     targetPlates: world.plates.length,
     targetContinental: world.crust.reduce((sum, c) => sum + c, 0),
+    nextFounder: 0,
+    stagnant: derived.tectonics === 'stagnant-lid',
   }
 }
 
-/** Rotation of a point about an axis (Rodrigues), as a function of the point. */
-function rotation(w: number[], angle: number) {
-  const omega = length(w)
-  if (!omega || !angle) return (x: number, y: number, z: number) => [x, y, z]
-  const [ax, ay, az] = [w[0] / omega, w[1] / omega, w[2] / omega]
-  const c = Math.cos(angle)
-  const s = Math.sin(angle)
-  return (x: number, y: number, z: number) => {
-    const d = (ax * x + ay * y + az * z) * (1 - c)
-    return [
-      x * c + (ay * z - az * y) * s + ax * d,
-      y * c + (az * x - ax * z) * s + ay * d,
-      z * c + (ax * y - ay * x) * s + az * d,
-    ]
+/**
+ * A typical hotspot's output (km³ a year) as height over its cell and, at
+ * HOTSPOT_SPREAD, its six neighbours, m per million years: ~1.2 km per Myr
+ * on an Earth-sized planet's 110 km cells.
+ */
+function hotspotRate(grid: Grid, radiusKm: number): number {
+  const cellKm2 = (4 * Math.PI * radiusKm ** 2) / grid.count
+  const km3PerMyr = HOTSPOT_KM3_PER_YEAR * 1e6
+  return (km3PerMyr / (cellKm2 * (1 + 6 * HOTSPOT_SPREAD))) * 1000
+}
+
+/** The hotspots' swells: SWELL_M high over each plume, falling off over SWELL_KM. */
+function swellField(grid: Grid, radiusKm: number, hotspots: number[]): Float32Array {
+  const { xyz, count } = grid
+  const swell = new Float32Array(count)
+  for (const h of hotspots) {
+    for (let c = 0; c < count; c++) {
+      const dot =
+        xyz[3 * c] * xyz[3 * h] + xyz[3 * c + 1] * xyz[3 * h + 1] + xyz[3 * c + 2] * xyz[3 * h + 2]
+      const km = Math.acos(Math.min(1, dot)) * radiusKm
+      if (km < 4 * SWELL_KM) swell[c] += SWELL_M * Math.exp(-((km / SWELL_KM) ** 2))
+    }
+  }
+  return swell
+}
+
+/**
+ * Mapping one grid onto a rotated copy of itself skips about a quarter of
+ * the cells, so a plate's own frame gets holes where it gained crust cell by
+ * cell (new crust claims its whole footprint, see `claimFootprint`, so
+ * few are left). A cell with the plate's crust nearly all around it (5 of
+ * its 6 neighbours) is such a hole, not a gap between plates: it takes the
+ * crust most of them have. Returns whether `r` is (now) the plate's.
+ */
+function ownOrFill(grid: Grid, plate: SimPlate, r: number): boolean {
+  if (plate.owned[r]) return true
+  let owned = 0
+  let continental = 0
+  for (let k = grid.offsets[r]; k < grid.offsets[r + 1]; k++) {
+    const n = grid.neighbors[k]
+    if (plate.owned[n]) {
+      owned++
+      continental += plate.crust[n]
+    }
+  }
+  if (owned < 5) return false
+  // Take the crust most of its neighbours have.
+  const type = continental * 2 > owned ? CRUST.continental : CRUST.oceanic
+  let donor = -1
+  for (let k = grid.offsets[r]; k < grid.offsets[r + 1] && donor < 0; k++) {
+    const n = grid.neighbors[k]
+    if (plate.owned[n] && plate.crust[n] === type) donor = n
+  }
+  plate.owned[r] = 1
+  plate.crust[r] = plate.crust[donor]
+  plate.thickness[r] = plate.thickness[donor]
+  plate.born[r] = plate.born[donor]
+  plate.volcanic[r] = plate.volcanic[donor]
+  return true
+}
+
+/**
+ * New crust made for world cell `c` at plate-frame cell `r` also goes to
+ * r's unclaimed neighbours that sit at the same world cell, which a
+ * one-to-one lookup would otherwise skip and leave as holes.
+ */
+function claimFootprint(grid: Grid, plate: SimPlate, r: number, c: number) {
+  for (let k = grid.offsets[r]; k < grid.offsets[r + 1]; k++) {
+    const n = grid.neighbors[k]
+    if (plate.owned[n] || worldCell(grid, plate.frame, n, c) !== c) continue
+    plate.owned[n] = 1
+    plate.crust[n] = plate.crust[r]
+    plate.thickness[n] = plate.thickness[r]
+    plate.born[n] = plate.born[r]
+    plate.volcanic[n] = plate.volcanic[r]
   }
 }
 
 /** How well crust floats: continents above any ocean floor, young floor above old. */
-const buoyancy = (sim: Sim, cell: number) =>
-  sim.crust[cell] === CRUST.continental ? 1000 + sim.thicknessKm[cell] : 500 - sim.ageMyr[cell]
+function buoyancy(p: SimPlate, r: number, now: number): number {
+  return p.crust[r] === CRUST.continental ? 1000 + p.thickness[r] : 500 - (now - p.born[r])
+}
 
 /** Moves the plates on by `dt` million years. */
 export function step(sim: Sim, dt = STEP_MYR): void {
-  const { grid } = sim
-  const { xyz, offsets, neighbors, count } = grid
-  const back = sim.plates.map((p) => rotation(p.w, -length(p.w) * dt))
-  const ahead = sim.plates.map((p) => rotation(p.w, length(p.w) * dt))
+  const { grid, plates } = sim
+  const { offsets, neighbors, count } = grid
+  const now = sim.time + dt
 
-  // Which plates' crust can reach each cell this step: push every cell along
-  // its plate's motion (a plate moves up to ~4 cells a step, so its
-  // neighbours alone would miss where its leading edge gets to).
+  // Turn each plate about its Euler pole.
+  const turn = plates.map((p) => axisAngle(p.w, length(p.w) * dt))
+  plates.forEach((p, i) => {
+    if (p.alive) p.frame = multiply(turn[i], p.frame)
+  })
+
+  // Which plates' crust can reach each cell: push every cell along its
+  // plate's turn (a fast plate's leading edge moves several cells a step).
   const reach = new Uint32Array(count)
+  // And where in that plate's frame the crust pushed there came from, as a
+  // starting point for looking it up (one plate per cell is enough).
+  const reachPlate = new Uint8Array(count).fill(255)
+  const reachRef = new Int32Array(count)
   for (let s = 0; s < count; s++) {
     const p = sim.plate[s]
-    const [x, y, z] = ahead[p](xyz[3 * s], xyz[3 * s + 1], xyz[3 * s + 2])
-    reach[nearestCell(grid, x, y, z, s)] |= 1 << p
+    const d = worldCell(grid, turn[p], s, s)
+    reach[d] |= 1 << p
+    reachPlate[d] = p
+    reachRef[d] = sim.ref[s]
   }
 
   const plate = new Uint8Array(count)
-  const crust = new Uint8Array(count)
-  const thicknessKm = new Float32Array(count)
-  const ageMyr = new Float32Array(count)
-  const volcanic = new Float32Array(count)
-  const candidates: number[] = []
-  /** Cells where continents collide this step, per plate pair. */
-  const colliding = new Map<number, number>()
+  const ref = new Int32Array(count)
+  const claimPlate: number[] = []
+  const claimCell: number[] = []
 
   for (let c = 0; c < count; c++) {
-    const x = xyz[3 * c]
-    const y = xyz[3 * c + 1]
-    const z = xyz[3 * c + 2]
-    // Plates that could carry crust here: this cell's, and any whose crust
-    // was pushed here or next door.
     let mask = reach[c] | (1 << sim.plate[c])
     for (let k = offsets[c]; k < offsets[c + 1]; k++) mask |= reach[neighbors[k]]
-    candidates.length = 0
-    for (let p = 0; mask; p++, mask >>>= 1) if (mask & 1) candidates.push(p)
-    let winner = -1
-    let winnerPlate = -1
-    let best = -Infinity
-    let sank = false
-    let collidedWith = -1
-    let collidedThickness = 0
-    for (const p of candidates) {
-      if (!sim.plates[p].alive) continue
-      // Where this plate's crust here was one step ago.
-      const [qx, qy, qz] = back[p](x, y, z)
-      const source = nearestCell(grid, qx, qy, qz, c)
-      if (sim.plate[source] !== p) continue
-      const score = buoyancy(sim, source)
-      let loser = source
-      if (score > best) {
-        loser = winner
-        best = score
-        winner = source
-        winnerPlate = p
+    claimPlate.length = 0
+    claimCell.length = 0
+    for (let p = 0; mask; p++, mask >>>= 1) {
+      if (!(mask & 1) || !plates[p].alive) continue
+      // Start the lookup from where this cell or a neighbour last found this plate.
+      let hint = sim.plate[c] === p ? sim.ref[c] : reachPlate[c] === p ? reachRef[c] : -1
+      for (let k = offsets[c]; hint < 0 && k < offsets[c + 1]; k++) {
+        const n = neighbors[k]
+        if (sim.plate[n] === p) hint = sim.ref[n]
+        else if (reachPlate[n] === p) hint = reachRef[n]
       }
-      if (loser < 0) continue
-      if (sim.crust[loser] === CRUST.oceanic) sank = true
-      else {
-        collidedWith = sim.plate[loser]
-        collidedThickness = sim.thicknessKm[loser]
+      const r = frameCell(grid, plates[p].frame, c, hint)
+      if (ownOrFill(grid, plates[p], r)) {
+        claimPlate.push(p)
+        claimCell.push(r)
       }
     }
 
-    if (winner < 0) {
+    if (!claimPlate.length) {
       // The plates have parted here: new ocean floor wells up, on the plate
-      // that was here (fused plates hand all their cells on, so it is alive).
-      plate[c] = sim.plate[c]
-      crust[c] = CRUST.oceanic
-      thicknessKm[c] = OCEANIC_KM
+      // that was here (or, if it has gone, one next door).
+      let p = sim.plate[c]
+      if (!plates[p].alive) p = plates.findIndex((q) => q.alive)
+      const owner = plates[p]
+      const r = frameCell(grid, owner.frame, c, sim.plate[c] === p ? sim.ref[c] : -1)
+      owner.owned[r] = 1
+      owner.crust[r] = CRUST.oceanic
+      owner.thickness[r] = OCEANIC_KM
+      owner.born[r] = now
+      owner.volcanic[r] = 0
+      claimFootprint(grid, owner, r, c)
+      plate[c] = p
+      ref[c] = r
       continue
     }
-    plate[c] = winnerPlate
-    crust[c] = sim.crust[winner]
-    thicknessKm[c] = sim.thicknessKm[winner]
-    ageMyr[c] = sim.ageMyr[winner] + dt
-    volcanic[c] = sim.volcanic[winner]
+
+    // The most buoyant crust stays on top.
+    let best = 0
+    for (let i = 1; i < claimPlate.length; i++) {
+      if (
+        buoyancy(plates[claimPlate[i]], claimCell[i], now) >
+        buoyancy(plates[claimPlate[best]], claimCell[best], now)
+      ) {
+        best = i
+      }
+    }
+    const p = claimPlate[best]
+    const r = claimCell[best]
+    const top = plates[p]
+    plate[c] = p
+    ref[c] = r
+    // Only where plates were converging does the crust underneath go down;
+    // elsewhere two plates overlap only by rounding, and both keep their crust.
+    const converging = sim.boundary[c] === BOUNDARY.convergent
+    let sank = false
+    for (let i = 0; i < claimPlate.length; i++) {
+      if (i === best || !converging) continue
+      const q = claimPlate[i]
+      const under = plates[q]
+      const rq = claimCell[i]
+      if (under.crust[rq] === CRUST.oceanic) {
+        sank = true
+      } else if (top.crust[r] === CRUST.continental) {
+        // Continents collide: neither sinks, so the crust stacks up into
+        // mountains (whatever passes the ceiling founders into the mantle).
+        top.thickness[r] = Math.min(MAX_THICKNESS_KM, top.thickness[r] + under.thickness[rq])
+        const key = Math.min(p, q) * 64 + Math.max(p, q)
+        sim.collisions.set(key, (sim.collisions.get(key) ?? 0) + dt)
+      }
+      under.owned[rq] = 0
+    }
     if (sank) {
       // A slab sinking beneath this plate melts and feeds volcanoes above it.
-      if (crust[c] === CRUST.continental) thicknessKm[c] += ARC_KM_PER_MYR * dt
-      else volcanic[c] += ARC_M_PER_MYR * dt
-    }
-    if (collidedWith >= 0 && crust[c] === CRUST.continental) {
-      // Continents collide: the crust stacks up into mountains.
-      thicknessKm[c] = Math.min(MAX_THICKNESS_KM, thicknessKm[c] + 0.3 * collidedThickness)
-      const key = Math.min(winnerPlate, collidedWith) * 64 + Math.max(winnerPlate, collidedWith)
-      sim.collisions.set(key, (sim.collisions.get(key) ?? 0) + dt)
-      colliding.set(key, (colliding.get(key) ?? 0) + 1)
+      if (top.crust[r] === CRUST.continental) top.thickness[r] += ARC_KM_PER_MYR * dt
+      else top.volcanic[r] += ARC_M_PER_MYR * dt
     }
   }
 
   // Hotspots build volcanoes on whatever passes over them.
   for (const h of sim.hotspots) {
-    volcanic[h] += HOTSPOT_M_PER_MYR * dt
+    plates[plate[h]].volcanic[ref[h]] += sim.hotspotRate * dt
     for (let k = offsets[h]; k < offsets[h + 1]; k++) {
-      volcanic[neighbors[k]] += 0.4 * HOTSPOT_M_PER_MYR * dt
+      const n = neighbors[k]
+      plates[plate[n]].volcanic[ref[n]] += HOTSPOT_SPREAD * sim.hotspotRate * dt
     }
   }
 
-  // Volcanoes subside and wear away; mountains wear down and spread out.
+  // Volcanoes sink and wear away, mountains wear down, on every plate.
   const volcanoFade = Math.exp(-dt / VOLCANO_DECAY_MYR)
   const mountainFade = Math.exp(-dt / MOUNTAIN_DECAY_MYR)
-  const spread = new Float32Array(count)
-  for (let c = 0; c < count; c++) {
-    volcanic[c] = Math.min(sim.volcanoCap, volcanic[c] * volcanoFade)
-    if (crust[c] !== CRUST.continental) continue
-    if (thicknessKm[c] > CONTINENTAL_KM) {
-      thicknessKm[c] = CONTINENTAL_KM + (thicknessKm[c] - CONTINENTAL_KM) * mountainFade
-    }
-    let sum = 0
-    let n = 0
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const nb = neighbors[k]
-      if (crust[nb] === CRUST.continental) {
-        sum += thicknessKm[nb]
-        n++
+  for (const p of plates) {
+    if (!p.alive) continue
+    for (let r = 0; r < count; r++) {
+      if (!p.owned[r]) continue
+      p.volcanic[r] = Math.min(sim.volcanoCap, p.volcanic[r] * volcanoFade)
+      if (p.crust[r] === CRUST.continental && p.thickness[r] > CONTINENTAL_KM) {
+        p.thickness[r] = CONTINENTAL_KM + (p.thickness[r] - CONTINENTAL_KM) * mountainFade
       }
     }
-    spread[c] = n ? 0.05 * (sum / n - thicknessKm[c]) : 0
   }
-  for (let c = 0; c < count; c++) thicknessKm[c] += spread[c]
 
   sim.plate = plate
-  sim.crust = crust
-  sim.thicknessKm = thicknessKm
-  sim.ageMyr = ageMyr
-  sim.volcanic = volcanic
-  sim.time += dt
+  sim.ref = ref
+  sim.time = now
+  readWorld(sim)
+  spreadMountains(sim)
   accrete(sim)
-
-  slowCollisions(sim, colliding)
-  retireConsumedPlates(sim)
+  retireVanishedPlates(sim)
   fusePlates(sim, dt)
-  if (sim.time >= sim.nextRift) {
+  startSubduction(sim)
+  // Big plates break up as others are consumed or welded, which keeps Earth's
+  // mix of plate sizes steady (Bird 2003; Morra et al. 2013): while there are
+  // fewer plates than at the start, one rifts every step; otherwise now and then.
+  const alive = plates.filter((p) => p.alive).length
+  const due = sim.time >= sim.nextRift
+  if (!sim.stagnant && (alive < sim.targetPlates || (due && alive < 1.5 * sim.targetPlates))) {
     rift(sim)
-    const alive = sim.plates.filter((p) => p.alive).length
-    sim.nextRift =
-      sim.time +
-      (alive < sim.targetPlates
-        ? randomBetween(sim.random, 15, 40)
-        : randomBetween(sim.random, 80, 160))
   }
+  if (due) sim.nextRift = sim.time + randomBetween(sim.random, 80, 160)
   const classified = classifyBoundaries(
     grid,
-    sim.plates.map((p) => toPlate(p)),
+    plates.map((p) => toPlate(p)),
     sim.plate,
     sim.radiusKm,
   )
   sim.boundary = classified.boundary
   sim.convergence = classified.convergence
+  drivePlates(sim, dt)
 }
 
-/** Most of the surface accretion may add in one step. */
-const MAX_ACCRETION_SHARE = 0.004
+/** Fills the world's per-cell view from each cell's plate and plate-frame cell. */
+function readWorld(sim: Sim) {
+  const count = sim.plate.length
+  const crust = new Uint8Array(count)
+  const thicknessKm = new Float32Array(count)
+  const ageMyr = new Float32Array(count)
+  const volcanic = new Float32Array(count)
+  for (let c = 0; c < count; c++) {
+    const p = sim.plates[sim.plate[c]]
+    const r = sim.ref[c]
+    crust[c] = p.crust[r]
+    thicknessKm[c] = p.thickness[r]
+    ageMyr[c] = sim.time - p.born[r]
+    volcanic[c] = p.volcanic[r]
+  }
+  sim.crust = crust
+  sim.thicknessKm = thicknessKm
+  sim.ageMyr = ageMyr
+  sim.volcanic = volcanic
+}
+
+/**
+ * Thickened crust spreads sideways under its own weight (gravitational
+ * collapse), so mountain belts widen rather than stand one cell wide.
+ */
+function spreadMountains(sim: Sim) {
+  const { offsets, neighbors, count } = sim.grid
+  const change = new Float32Array(count)
+  for (let c = 0; c < count; c++) {
+    if (sim.crust[c] !== CRUST.continental) continue
+    let sum = 0
+    let n = 0
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const nb = neighbors[k]
+      if (sim.crust[nb] === CRUST.continental) {
+        sum += sim.thicknessKm[nb]
+        n++
+      }
+    }
+    if (n) change[c] = 0.05 * (sum / n - sim.thicknessKm[c])
+  }
+  for (let c = 0; c < count; c++) {
+    if (!change[c]) continue
+    sim.thicknessKm[c] += change[c]
+    sim.plates[sim.plate[c]].thickness[sim.ref[c]] = sim.thicknessKm[c]
+  }
+}
+
+/**
+ * Most of the surface accretion may add in one step. Continental crust is
+ * held near a steady amount, as Armstrong (1981) argued it has been since
+ * the Archean: growth at arcs balances what collisions and erosion recycle.
+ */
+const MAX_ACCRETION_SHARE = 0.01
 
 /**
  * Gives back continental crust lost this step: ocean cells next to a
@@ -380,14 +668,25 @@ function accrete(sim: Sim) {
   }
   coast.sort((a, b) => score[b] - score[a] || a - b)
   for (const c of coast.slice(0, deficit)) {
-    sim.crust[c] = CRUST.continental
+    const p = sim.plates[sim.plate[c]]
+    const r = sim.ref[c]
     // New, thin crust: low coastal plains (or the roots of an arc's volcanoes).
-    sim.thicknessKm[c] = CONTINENTAL_KM - 3
+    p.crust[r] = sim.crust[c] = CRUST.continental
+    p.thickness[r] = sim.thicknessKm[c] = CONTINENTAL_KM - 3
+    p.born[r] = sim.time
     sim.ageMyr[c] = 0
+    for (let k = sim.grid.offsets[r]; k < sim.grid.offsets[r + 1]; k++) {
+      const n = sim.grid.neighbors[k]
+      if (p.owned[n] && p.crust[n] === CRUST.oceanic && worldCell(sim.grid, p.frame, n, c) === c) {
+        p.crust[n] = CRUST.continental
+        p.thickness[n] = CONTINENTAL_KM - 3
+        p.born[n] = sim.time
+      }
+    }
   }
 }
 
-/** Cells per plate. */
+/** Cells per plate in the world now. */
 function areas(sim: Sim): number[] {
   const area = new Array<number>(sim.plates.length).fill(0)
   for (const p of sim.plate) area[p]++
@@ -395,30 +694,81 @@ function areas(sim: Sim): number[] {
 }
 
 /**
- * Colliding continents resist each other: each step, two plates' angular
- * velocities move towards their area-weighted mean, more the longer their
- * collision front, so the collision winds down (momentum is conserved).
+ * What moves the plates. Slab pull dominates (Forsyth & Uyeda 1975; Conrad
+ * & Lithgow-Bertelloni 2002): ocean floor sinking at a trench drags its
+ * plate towards the trench, harder the older and thicker the slab
+ * (lithosphere thickens as √age). Colliding continents push back on each
+ * other. Each plate turns as the sum of these torques over its area, as if
+ * dragged at its base, so plates with no slabs come almost to rest (as
+ * Africa nearly has), and motions change over ~DRIVE_RESPONSE_MYR.
  */
-function slowCollisions(sim: Sim, colliding: Map<number, number>) {
-  if (!colliding.size) return
+function drivePlates(sim: Sim, dt: number) {
+  const { grid, plates } = sim
+  const { xyz, offsets, neighbors, count } = grid
+  const torque = plates.map(() => [0, 0, 0])
   const area = areas(sim)
-  for (const [key, cells] of colliding) {
-    const a = sim.plates[Math.floor(key / 64)]
-    const b = sim.plates[key % 64]
-    const wa = area[Math.floor(key / 64)]
-    const wb = area[key % 64]
-    if (!a.alive || !b.alive || !(wa + wb)) continue
-    const beta = Math.min(0.6, FRICTION_PER_CELL * cells)
-    for (let i = 0; i < 3; i++) {
-      const mean = (a.w[i] * wa + b.w[i] * wb) / (wa + wb)
-      a.w[i] += beta * (mean - a.w[i])
-      b.w[i] += beta * (mean - b.w[i])
+  const now = sim.time
+  for (let c = 0; c < count; c++) {
+    if (sim.boundary[c] !== BOUNDARY.convergent) continue
+    const p = sim.plate[c]
+    const mine = buoyancy(plates[p], sim.ref[c], now)
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      if (sim.plate[n] === p) continue
+      const theirs = buoyancy(plates[sim.plate[n]], sim.ref[n], now)
+      let force = 0
+      if (sim.crust[c] === CRUST.oceanic && theirs > mine) {
+        // This plate's floor sinks under its neighbour: pulled towards it.
+        force = Math.sqrt(Math.min(200, Math.max(1, sim.ageMyr[c])) / 100)
+      } else if (sim.crust[c] === CRUST.continental && sim.crust[n] === CRUST.continental) {
+        // Continents collide: pushed back, as hard as a 100 Myr-old slab pulls.
+        force = -1
+      }
+      if (!force) continue
+      // Towards the neighbour, along the surface.
+      const x = xyz[3 * c]
+      const y = xyz[3 * c + 1]
+      const z = xyz[3 * c + 2]
+      let dx = xyz[3 * n] - x
+      let dy = xyz[3 * n + 1] - y
+      let dz = xyz[3 * n + 2] - z
+      const along = dx * x + dy * y + dz * z
+      dx -= along * x
+      dy -= along * y
+      dz -= along * z
+      const len = Math.hypot(dx, dy, dz) || 1
+      const t = cross([x, y, z], [dx / len, dy / len, dz / len])
+      for (let i = 0; i < 3; i++) torque[p][i] += force * t[i]
+      break
     }
   }
+  // Rotation per plate: torque over area (basal drag), then scaled so the
+  // average speed over the surface is MEAN_SPEED.
+  const target = plates.map((pl, i) =>
+    pl.alive && area[i] ? torque[i].map((v) => v / area[i]) : [0, 0, 0],
+  )
+  let sum = 0
+  for (let c = 0; c < count; c++) {
+    const w = target[sim.plate[c]]
+    const x = xyz[3 * c]
+    const y = xyz[3 * c + 1]
+    const z = xyz[3 * c + 2]
+    sum += (w[1] * z - w[2] * y) ** 2 + (w[2] * x - w[0] * z) ** 2 + (w[0] * y - w[1] * x) ** 2
+  }
+  const rms = Math.sqrt(sum / count) * sim.radiusKm
+  if (!rms) return
+  const scale = MEAN_SPEED / rms
+  const ease = 1 - Math.exp(-dt / DRIVE_RESPONSE_MYR)
+  plates.forEach((pl, i) => {
+    if (!pl.alive) return
+    for (let j = 0; j < 3; j++) pl.w[j] += (target[i][j] * scale - pl.w[j]) * ease
+    const speed = length(pl.w) * sim.radiusKm
+    if (speed > MAX_SPEED) pl.w = pl.w.map((v) => (v * MAX_SPEED) / speed) as typeof pl.w
+  })
 }
 
-/** A plate whose last cell has sunk is gone. */
-function retireConsumedPlates(sim: Sim) {
+/** A plate with nothing left on show (all sunk or overridden) is gone. */
+function retireVanishedPlates(sim: Sim) {
   const area = areas(sim)
   sim.plates.forEach((p, i) => {
     if (p.alive && !area[i]) p.alive = false
@@ -431,10 +781,12 @@ const COLLISION_MEMORY_MYR = 20
 /**
  * Plates that keep colliding become one, moving as their average. The record
  * of a collision fades, so only a sustained, head-on one welds plates: a
- * brief touch never adds up.
+ * brief touch never adds up. The smaller plate's crust moves into the larger
+ * one's frame.
  */
 function fusePlates(sim: Sim, dt: number) {
   const fade = Math.exp(-dt / COLLISION_MEMORY_MYR)
+  const { grid } = sim
   for (const [key, amount] of sim.collisions) {
     if (amount < SUTURE_AFTER) {
       sim.collisions.set(key, amount * fade)
@@ -446,13 +798,115 @@ function fusePlates(sim: Sim, dt: number) {
     if (!sim.plates[a].alive || !sim.plates[b].alive) continue
     const area = areas(sim)
     const [big, small] = area[a] >= area[b] ? [a, b] : [b, a]
+    const into = sim.plates[big]
+    const from = sim.plates[small]
     const total = area[big] + area[small]
-    sim.plates[big].w = [0, 1, 2].map(
-      (i) => (sim.plates[big].w[i] * area[big] + sim.plates[small].w[i] * area[small]) / total,
-    ) as [number, number, number]
-    sim.plates[small].alive = false
-    for (let c = 0; c < sim.plate.length; c++) if (sim.plate[c] === small) sim.plate[c] = big
+    into.w = [0, 1, 2].map((i) => (into.w[i] * area[big] + from.w[i] * area[small]) / total) as [
+      number,
+      number,
+      number,
+    ]
+    // Each cell of the larger plate's frame not yet its own: where it is in
+    // the smaller plate's frame, taking that crust if any. (Mapping this way
+    // round leaves no holes.)
+    const toSmall = multiply(transpose(from.frame), into.frame)
+    let hint = -1
+    for (let rb = 0; rb < grid.count; rb++) {
+      if (into.owned[rb]) continue
+      const r = worldCell(grid, toSmall, rb, hint)
+      hint = r
+      if (!from.owned[r]) continue
+      into.owned[rb] = 1
+      into.crust[rb] = from.crust[r]
+      into.thickness[rb] = from.thickness[r]
+      into.born[rb] = from.born[r]
+      into.volcanic[rb] = from.volcanic[r]
+    }
+    from.alive = false
+    for (let c = 0; c < sim.plate.length; c++) {
+      if (sim.plate[c] !== small) continue
+      sim.plate[c] = big
+      sim.ref[c] = frameCell(grid, into.frame, c, -1)
+    }
   }
+}
+
+function transpose(m: Mat3): Mat3 {
+  return Float64Array.of(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8])
+}
+
+/**
+ * Where a plate's ocean floor has grown old and dense along its own
+ * continent (a passive margin, like the Atlantic coasts), the margin breaks:
+ * the plate's ocean floor becomes a plate of its own, set moving towards the
+ * continent, so it starts to sink beneath it and slab pull takes over. At
+ * most one margin breaks per step.
+ */
+function startSubduction(sim: Sim) {
+  const { grid, plates } = sim
+  const alive = plates.filter((p) => p.alive).length
+  if (sim.stagnant || sim.time < sim.nextFounder || alive >= 1.5 * sim.targetPlates) return
+  const { xyz, offsets, neighbors, count } = grid
+  const torque = plates.map(() => [0, 0, 0])
+  const cells = new Array<number>(plates.length).fill(0)
+  for (let c = 0; c < count; c++) {
+    if (sim.crust[c] !== CRUST.oceanic || sim.ageMyr[c] < FOUNDER_AGE) continue
+    const p = sim.plate[c]
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      if (sim.plate[n] !== p || sim.crust[n] !== CRUST.continental) continue
+      // Towards the continent, along the surface.
+      const x = xyz[3 * c]
+      const y = xyz[3 * c + 1]
+      const z = xyz[3 * c + 2]
+      let dx = xyz[3 * n] - x
+      let dy = xyz[3 * n + 1] - y
+      let dz = xyz[3 * n + 2] - z
+      const along = dx * x + dy * y + dz * z
+      dx -= along * x
+      dy -= along * y
+      dz -= along * z
+      const t = cross([x, y, z], [dx, dy, dz])
+      const len = length(t) || 1
+      for (let i = 0; i < 3; i++) torque[p][i] += t[i] / len
+      cells[p]++
+      break
+    }
+  }
+  let target = -1
+  cells.forEach((n, i) => {
+    if (n >= FOUNDER_CELLS && plates[i].alive && (target < 0 || n > cells[target])) target = i
+  })
+  if (target < 0) return
+  let slot = plates.findIndex((p) => !p.alive)
+  if (slot < 0 && plates.length >= MAX_PLATES) return
+  const old = plates[target]
+  const ocean: SimPlate = {
+    w: [0, 0, 0],
+    frame: old.frame.slice(),
+    alive: true,
+    owned: new Uint8Array(old.owned.length),
+    crust: old.crust.slice(),
+    thickness: old.thickness.slice(),
+    born: old.born.slice(),
+    volcanic: old.volcanic.slice(),
+  }
+  for (let r = 0; r < old.owned.length; r++) {
+    if (old.owned[r] && old.crust[r] === CRUST.oceanic) {
+      ocean.owned[r] = 1
+      old.owned[r] = 0
+    }
+  }
+  // Set the floor moving towards the continent at FOUNDER_SPEED.
+  const t = torque[target]
+  const k = FOUNDER_SPEED / sim.radiusKm / (length(t) || 1)
+  ocean.w = [old.w[0] + k * t[0], old.w[1] + k * t[1], old.w[2] + k * t[2]]
+  if (slot < 0) slot = plates.push(ocean) - 1
+  else plates[slot] = ocean
+  for (let c = 0; c < count; c++) {
+    if (sim.plate[c] === target && sim.crust[c] === CRUST.oceanic) sim.plate[c] = slot
+  }
+  sim.nextFounder = sim.time + randomBetween(sim.random, ...FOUNDER_EVERY)
 }
 
 /** Splits a big plate, preferably one carrying continents, along a wandering line. */
@@ -470,14 +924,10 @@ function rift(sim: Sim) {
       target = i
     }
   })
-  let slot = sim.plates.findIndex((p) => !p.alive)
   if (target < 0 || area[target] < sim.plate.length / 20) return
-  if (slot < 0) {
-    if (sim.plates.length >= MAX_PLATES) return
-    slot = sim.plates.length
-    sim.plates.push({ w: [0, 0, 0], alive: false })
-  }
-  // The plate's centre, and a random direction across it for the rift.
+  let slot = sim.plates.findIndex((p) => !p.alive)
+  if (slot < 0 && sim.plates.length >= MAX_PLATES) return
+  // The plate's centre in the world, and a random direction across it for the rift.
   const centre = [0, 0, 0]
   for (let c = 0; c < sim.plate.length; c++) {
     if (sim.plate[c] !== target) continue
@@ -488,29 +938,51 @@ function rift(sim: Sim) {
   const along = cross(mid, randomUnitVector(sim.random))
   const al = length(along) || 1
   const normal = along.map((v) => v / al)
-  for (let c = 0; c < sim.plate.length; c++) {
-    if (sim.plate[c] !== target) continue
-    const x = xyz[3 * c]
-    const y = xyz[3 * c + 1]
-    const z = xyz[3 * c + 2]
+  const old = sim.plates[target]
+  const half: SimPlate = {
+    w: [0, 0, 0],
+    frame: old.frame.slice(),
+    alive: true,
+    owned: new Uint8Array(old.owned.length),
+    crust: old.crust.slice(),
+    thickness: old.thickness.slice(),
+    born: old.born.slice(),
+    volcanic: old.volcanic.slice(),
+  }
+  // Split the plate's cells (in its own frame) by which side of the rift
+  // they are on in the world.
+  const f = old.frame
+  for (let r = 0; r < old.owned.length; r++) {
+    if (!old.owned[r]) continue
+    const rx = xyz[3 * r]
+    const ry = xyz[3 * r + 1]
+    const rz = xyz[3 * r + 2]
+    const x = f[0] * rx + f[1] * ry + f[2] * rz
+    const y = f[3] * rx + f[4] * ry + f[5] * rz
+    const z = f[6] * rx + f[7] * ry + f[8] * rz
     const side = normal[0] * x + normal[1] * y + normal[2] * z
-    if (side + 0.12 * fbm(sim.riftNoise, 3 * x, 3 * y, 3 * z, 3) > 0) sim.plate[c] = slot
+    if (side + 0.12 * fbm(sim.riftNoise, 3 * x, 3 * y, 3 * z, 3) > 0) {
+      half.owned[r] = 1
+      old.owned[r] = 0
+    }
   }
   // The halves turn apart about an axis through the rift, so they part across it.
   const axis = cross(mid, normal)
   const k = RIFT_SPEED / sim.radiusKm
-  const w = sim.plates[target].w
-  sim.plates[slot] = {
-    w: [w[0] + k * axis[0], w[1] + k * axis[1], w[2] + k * axis[2]],
-    alive: true,
+  const w = old.w
+  half.w = [w[0] + k * axis[0], w[1] + k * axis[1], w[2] + k * axis[2]]
+  old.w = [w[0] - k * axis[0], w[1] - k * axis[1], w[2] - k * axis[2]]
+  if (slot < 0) slot = sim.plates.push(half) - 1
+  else sim.plates[slot] = half
+  for (let c = 0; c < sim.plate.length; c++) {
+    if (sim.plate[c] === target && half.owned[sim.ref[c]]) sim.plate[c] = slot
   }
-  sim.plates[target].w = [w[0] - k * axis[0], w[1] - k * axis[1], w[2] - k * axis[2]]
 }
 
 /** A compact frame of the simulation's current state. */
 export function frameOf(sim: Sim, ma: number): Frame {
   const count = sim.plate.length
-  const elevation = surfaceHeights(sim, sim.waterPct)
+  const elevation = surfaceHeights(sim, sim.waterPct, sim.swell)
   const area = areas(sim)
   const continental = new Array<number>(sim.plates.length).fill(0)
   for (let c = 0; c < count; c++) continental[sim.plate[c]] += sim.crust[c]
@@ -526,7 +998,7 @@ export function frameOf(sim: Sim, ma: number): Frame {
   }
   for (let c = 0; c < count; c++) {
     frame.thicknessKm[c] = Math.round(sim.thicknessKm[c])
-    frame.ageMyr[c] = Math.min(65535, Math.round(sim.ageMyr[c]))
+    frame.ageMyr[c] = Math.min(65535, Math.max(0, Math.round(sim.ageMyr[c])))
     frame.elevation[c] = Math.max(-32768, Math.min(32767, Math.round(elevation[c])))
   }
   return frame

@@ -47,14 +47,41 @@ describe('a world history', () => {
     }
   })
 
-  it('makes new ocean floor where plates part', () => {
-    let young = 0
+  it('recycles ocean floor about as fast as Earth does', () => {
+    // Earth's ocean floor averages ~64 Myr old, and very little is over 200
+    // (Müller et al. 2008): it forms at ridges and sinks at trenches.
+    const ages: number[] = []
     for (let i = 0; i < grid.count; i++) {
-      if (last.crust[i] === CRUST.oceanic && last.boundary[i] === BOUNDARY.divergent) {
-        if (last.ageMyr[i] <= 10) young++
-      }
+      if (last.crust[i] === CRUST.oceanic) ages.push(last.ageMyr[i])
     }
-    expect(young).toBeGreaterThan(20)
+    ages.sort((x, y) => x - y)
+    const mean = ages.reduce((sum, a) => sum + a, 0) / ages.length
+    expect(mean).toBeGreaterThan(30)
+    expect(mean).toBeLessThan(150)
+    expect(ages[Math.floor(ages.length * 0.9)]).toBeLessThan(300)
+  })
+
+  it('makes ocean floor youngest where plates part (mid-ocean ridges)', () => {
+    const ridge: number[] = []
+    const ocean: number[] = []
+    for (let i = 0; i < grid.count; i++) {
+      if (last.crust[i] !== CRUST.oceanic) continue
+      ocean.push(last.ageMyr[i])
+      if (last.boundary[i] === BOUNDARY.divergent) ridge.push(last.ageMyr[i])
+    }
+    const median = (v: number[]) => v.sort((x, y) => x - y)[v.length >> 1]
+    expect(ridge.length).toBeGreaterThan(0)
+    expect(median(ridge)).toBeLessThan(median(ocean))
+  })
+
+  it('keeps plates moving at Earth-like speeds, and about as many', () => {
+    const speeds = last.plates
+      .filter((_, i) => last.plate.includes(i))
+      .map((p) => p.omega * world.radiusKm)
+    expect(Math.max(...speeds)).toBeLessThanOrEqual(121)
+    expect(Math.max(...speeds)).toBeGreaterThan(30)
+    expect(speeds.length).toBeGreaterThanOrEqual(params.plates / 2)
+    expect(speeds.length).toBeLessThanOrEqual(params.plates * 1.5)
   })
 
   it('builds hotspot volcanoes', () => {

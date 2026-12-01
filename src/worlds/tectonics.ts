@@ -2,9 +2,10 @@
  * A world's crust and plates: who owns each cell, whether the crust there is
  * thick, light continental rock or thin, dense ocean floor, how old it is,
  * how each plate moves, what kind of boundary a cell sits on, and the height
- * all that gives the surface. Heights follow two textbook relationships:
- * continents float higher the thicker their crust is (Airy isostasy), and
- * ocean floor sinks as it ages and cools, roughly 2.6 km + 345 m × √age.
+ * all that gives the surface. Heights follow two measured relationships:
+ * continents float higher the thicker their crust is (Airy isostasy, with
+ * Christensen & Mooney's 1995 average crust), and ocean floor sinks as it
+ * ages and cools (Stein & Stein's 1992 GDH1 fit to the world's sea floor).
  */
 import { fbm, simplexNoise, type Noise3 } from './noise'
 import { nearestCell, type Grid } from './grid'
@@ -43,23 +44,48 @@ export interface World {
   elevation: Float32Array
 }
 
-/** Typical thickness of continental and oceanic crust, km. */
-export const CONTINENTAL_KM = 35
+/**
+ * Average thickness of continental crust (Christensen & Mooney 1995, JGR
+ * 100: about 39 km worldwide) and of oceanic crust (White, McKenzie &
+ * O'Nions 1992, JGR 97: 7.1 ± 0.8 km), km.
+ */
+export const CONTINENTAL_KM = 39
 export const OCEANIC_KM = 7
-/** Densities of crust and mantle, g/cm³, which set how high thick crust floats. */
-const CRUST_DENSITY = 2.75
+/**
+ * Densities, g/cm³: average continental crust (Christensen & Mooney 1995:
+ * 2.83) and the upper mantle it floats on (about 3.3).
+ */
+const CRUST_DENSITY = 2.83
 const MANTLE_DENSITY = 3.3
-/** The oldest ocean floor: older floor sinks back into the mantle (Earth's is ~180 Myr). */
+/** How much the surface rises per unit of extra crust (Airy isostasy), about 0.14. */
+export const ISOSTATIC_FACTOR = 1 - CRUST_DENSITY / MANTLE_DENSITY
+/** Average crust stands this high, m: Earth's mean land elevation is about 840 m. */
+const CONTINENT_HEIGHT = 800
+/**
+ * The oldest ocean floor at the start: Earth's oldest in place is about
+ * 180–200 Myr (Müller et al. 2008, G-Cubed 9), since older floor has sunk
+ * back into the mantle.
+ */
 export const MAX_OCEAN_AGE = 200
 
-/** Height of continental crust of a given thickness, m (before sea level is set). */
+/**
+ * Height of continental crust of a given thickness, m (before sea level is
+ * set). Airy isostasy: each km of extra crust lifts the surface by
+ * 1 − ρcrust/ρmantle ≈ 0.14 km, so Tibet's ~70 km crust stands ~5 km high.
+ */
 export function isostaticHeight(thicknessKm: number): number {
-  return (thicknessKm - CONTINENTAL_KM) * 1000 * (1 - CRUST_DENSITY / MANTLE_DENSITY) + 300
+  return (thicknessKm - CONTINENTAL_KM) * 1000 * ISOSTATIC_FACTOR + CONTINENT_HEIGHT
 }
 
-/** Depth of ocean floor of a given age, m (positive down), flattening out after ~120 Myr. */
+/**
+ * Depth of ocean floor of a given age, m (positive down): Stein & Stein's
+ * GDH1 plate model (1992, Nature 359), fitted to the world's sea floor:
+ * 2,600 m + 365 m × √age while young, levelling off towards ~5.7 km as the
+ * plate stops cooling.
+ */
 export function oceanDepth(ageMyr: number): number {
-  return Math.min(6400, 2600 + 345 * Math.sqrt(Math.max(0, ageMyr)))
+  const t = Math.max(0, ageMyr)
+  return t < 20 ? 2600 + 365 * Math.sqrt(t) : 5651 - 2473 * Math.exp(-0.0278 * t)
 }
 
 /** A plate's velocity at a point on the unit sphere: ω (pole × p) × radius, km per million years. */
@@ -275,14 +301,17 @@ export function buildWorld(params: WorldParams, grid: Grid): World {
   const continentNoise = simplexNoise(seededRandom(`${seed}/continents`))
   const field = new Float32Array(count)
   for (let i = 0; i < count; i++) field[i] = noiseAt(continentNoise, xyz, i, 1.6, 5)
-  const continentalShare = Math.min(1, Math.max(0, 1 - params.waterPct / 100 + 0.08))
+  // Continental crust reaches past the coasts under shallow seas: on Earth it
+  // covers about 41% of the surface against 29% land (Cogley 1984).
+  const continentalShare = Math.min(1, Math.max(0, 1 - params.waterPct / 100 + 0.12))
   const threshold = quantile(field, 1 - continentalShare)
   const crust = new Uint8Array(count)
   for (let i = 0; i < count; i++) {
     crust[i] = continentalShare > 0 && field[i] >= threshold ? CRUST.continental : CRUST.oceanic
   }
 
-  // Plate motions: ocean plates are pulled along faster by their sinking edges.
+  // Plate motions, 2–9 cm a year: ocean plates are pulled along faster by
+  // their sinking edges, continents slow theirs (Forsyth & Uyeda 1975).
   const motion = seededRandom(`${seed}/motion`)
   const share = new Float64Array(plateCount)
   const area = new Float64Array(plateCount)
@@ -362,7 +391,8 @@ export function buildWorld(params: WorldParams, grid: Grid): World {
   for (let i = 0; i < count; i++) {
     const d = fromConvergent[i]
     if (crust[i] !== CRUST.continental || d > 3) continue
-    thicknessKm[i] += 25 * Math.min(1, rateNear[i] / 50) * (1 - d / 4)
+    // Up to ~70 km at the boundary, like the Andes' crust.
+    thicknessKm[i] += 30 * Math.min(1, rateNear[i] / 50) * (1 - d / 4)
   }
 
   const volcanic = new Float32Array(count)
@@ -398,15 +428,19 @@ export type Crust = Pick<
  * where ocean floor sinks, plus volcanoes built on top), then sea level set
  * so `waterPct` of the surface is under water.
  */
-export function surfaceHeights(c: Crust, waterPct: number): Float32Array {
+export function surfaceHeights(c: Crust, waterPct: number, swell?: Float32Array): Float32Array {
   const count = c.crust.length
   const elevation = new Float32Array(count)
   for (let i = 0; i < count; i++) {
     elevation[i] =
       (c.crust[i] === CRUST.continental
         ? isostaticHeight(c.thicknessKm[i])
-        : -oceanDepth(c.ageMyr[i])) + c.volcanic[i]
-    // Ocean floor diving under another plate leaves a trench.
+        : -oceanDepth(c.ageMyr[i])) +
+      c.volcanic[i] +
+      (swell ? swell[i] : 0)
+    // Ocean floor diving under another plate leaves a trench, 3–5 km below
+    // the sea floor around it (the Mariana Trench's 11 km against ~6 km),
+    // less in a cell's average.
     if (c.crust[i] === CRUST.oceanic && c.boundary[i] === BOUNDARY.convergent) {
       elevation[i] -= 2500 * Math.min(1, c.convergence[i] / 40)
     }

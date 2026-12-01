@@ -1,8 +1,8 @@
 /**
  * What a player chooses about an invented world, and what follows from it
  * physically: year length, gravity, temperature, whether it is tidally
- * locked or too small for plate tectonics. The numbers are simple textbook
- * relationships, scaled from the Sun and Earth, so they can be explained.
+ * locked or too small for plate tectonics. Each comes from a published
+ * model or measurement (cited where it is used), simple enough to explain.
  */
 import { EARTH_RADIUS_KM } from '../lib/geo'
 
@@ -59,54 +59,63 @@ export interface StarInfo {
   lifetimeGyr: number
 }
 
-/** Typical main-sequence stars of each type. */
+/**
+ * Typical main-sequence (dwarf) stars of each type: an M2, K2, G2, F5 and A2
+ * dwarf, with values rounded from Pecaut & Mamajek's dwarf sequence (2013,
+ * ApJS 208, 9). Lifetime on the main sequence scales as mass ÷ luminosity,
+ * from the Sun's 10 billion years.
+ */
 export const STARS: Record<StarType, StarInfo> = {
   M: {
-    name: 'Red dwarf',
-    luminosity: 0.04,
-    mass: 0.4,
+    name: 'Red dwarf (M2)',
+    luminosity: 0.023,
+    mass: 0.44,
     radius: 0.45,
-    temperatureK: 3400,
-    lifetimeGyr: 200,
+    temperatureK: 3550,
+    lifetimeGyr: (10 * 0.44) / 0.023,
   },
   K: {
-    name: 'Orange dwarf',
-    luminosity: 0.35,
-    mass: 0.75,
-    radius: 0.8,
-    temperatureK: 4600,
-    lifetimeGyr: 30,
+    name: 'Orange dwarf (K2)',
+    luminosity: 0.3,
+    mass: 0.78,
+    radius: 0.76,
+    temperatureK: 5000,
+    lifetimeGyr: (10 * 0.78) / 0.3,
   },
   G: {
-    name: 'Yellow dwarf, like the Sun',
+    name: 'Yellow dwarf, like the Sun (G2)',
     luminosity: 1,
     mass: 1,
     radius: 1,
-    temperatureK: 5800,
+    temperatureK: 5770,
     lifetimeGyr: 10,
   },
   F: {
-    name: 'Yellow-white star',
-    luminosity: 3,
+    name: 'Yellow-white star (F5)',
+    luminosity: 2.6,
     mass: 1.3,
-    radius: 1.3,
-    temperatureK: 6600,
-    lifetimeGyr: 4,
+    radius: 1.36,
+    temperatureK: 6550,
+    lifetimeGyr: (10 * 1.3) / 2.6,
   },
   A: {
-    name: 'White star',
+    name: 'White star (A2)',
     luminosity: 20,
     mass: 2,
-    radius: 1.8,
-    temperatureK: 8500,
-    lifetimeGyr: 1,
+    radius: 1.75,
+    temperatureK: 8800,
+    lifetimeGyr: (10 * 2) / 20,
   },
 }
 
-/** Warming by each atmosphere, kelvin (Earth's greenhouse effect is about 33 K). */
-export const GREENHOUSE_K: Record<Atmosphere, number> = { thin: 8, earth: 33, thick: 70 }
+/**
+ * Warming by each atmosphere, kelvin: Mars's thin CO₂ air gives about 5 K,
+ * Earth's about 33 K; "thick" is about what the young Earth needed to stay
+ * unfrozen under a Sun a quarter fainter (the faint young Sun problem).
+ */
+export const GREENHOUSE_K: Record<Atmosphere, number> = { thin: 5, earth: 33, thick: 60 }
 
-/** Earth's share of sunlight reflected back to space. */
+/** Earth's Bond albedo: the share of sunlight reflected back to space. */
 const ALBEDO = 0.3
 
 export const DEFAULT_PARAMS: Omit<WorldParams, 'seed'> = {
@@ -141,32 +150,82 @@ export interface Derived {
   starApparentSize: number
 }
 
-/** Below this radius (Earth radii) a planet's interior can't keep plates moving. */
+/**
+ * Below this radius (Earth radii) a planet's interior can't keep plates
+ * moving. Mars (0.53), Mercury and the Moon are one-plate "stagnant lid"
+ * worlds; whether larger planets always have plate tectonics is still
+ * debated (Venus, at 0.95, has none, probably for lack of water), so this
+ * is a simple size cut, not a law.
+ */
 export const STAGNANT_LID_BELOW = 0.6
+
+/**
+ * The habitable zone's edges (AU): where a planet's flux, as a share of
+ * Earth's, matches the runaway greenhouse (inner) and maximum greenhouse
+ * (outer) limits of Kopparapu et al. (2014, ApJL 787, L29), a polynomial
+ * in the star's temperature valid from 2,600 to 7,200 K (hotter stars use
+ * the 7,200 K value).
+ */
+export function habitableZone(star: StarInfo): [number, number] {
+  const t = Math.max(2600, Math.min(7200, star.temperatureK)) - 5780
+  const flux = (s: number, a: number, b: number, c: number, d: number) =>
+    s + a * t + b * t ** 2 + c * t ** 3 + d * t ** 4
+  const inner = flux(1.107, 1.332e-4, 1.58e-8, -8.308e-12, -1.931e-15)
+  const outer = flux(0.356, 6.171e-5, 1.698e-9, -3.198e-12, -5.575e-16)
+  return [Math.sqrt(star.luminosity / inner), Math.sqrt(star.luminosity / outer)]
+}
+
+const G = 6.674e-11
+const SUN_KG = 1.989e30
+const EARTH_KG = 5.972e24
+const AU_M = 1.496e11
+/** How long tides would take to stop the planet's spin, years (Gladman et al. 1996). */
+export function despinYears(p: WorldParams, star: StarInfo): number {
+  // t = ω a⁶ I Q / (3 G M⋆² k₂ R⁵), with Earth's density (mass ∝ R³), moment of
+  // inertia factor 0.33, tidal quality factor Q = 100 and Love number k₂ = 0.3.
+  const radius = p.radiusEarths * EARTH_RADIUS_KM * 1000
+  const mass = EARTH_KG * p.radiusEarths ** 3
+  const omega = (2 * Math.PI) / (p.dayHours * 3600)
+  const a = p.distanceAu * AU_M
+  const inertia = 0.33 * mass * radius ** 2
+  const seconds =
+    (omega * a ** 6 * inertia * 100) / (3 * G * (star.mass * SUN_KG) ** 2 * 0.3 * radius ** 5)
+  return seconds / 3.156e7
+}
+/** Age by which a world is judged locked or not, years (about the Earth's). */
+const AGE_YEARS = 4.5e9
+
+/**
+ * Atmospheric circulation cells per hemisphere. The Hadley cell reaches
+ * about 30° on Earth; it widens as rotation slows or the planet shrinks and
+ * narrows with weaker gravity (Held & Hou 1980: width ∝ √g ÷ (Ω a)), and the
+ * cells stack up to the pole, so slow or locked worlds have one, fast ones
+ * several (as in models such as Kaspi & Showman 2015).
+ */
+export function circulationCells(p: WorldParams, gravity: number, locked: boolean): number {
+  if (locked) return 1
+  const hadley = (30 * (p.dayHours / 24) * Math.sqrt(gravity / 9.81)) / p.radiusEarths
+  return Math.max(1, Math.min(7, Math.round(90 / hadley)))
+}
 
 export function derive(p: WorldParams): Derived {
   const star = STARS[p.star]
   const equilibriumK =
     (278.6 * Math.pow(star.luminosity, 0.25) * Math.pow(1 - ALBEDO, 0.25)) / Math.sqrt(p.distanceAu)
-  // Tidal locking time grows with distance^6 and falls with star mass^2: over
-  // a few billion years the Sun locks planets out to about 0.5 AU.
-  const tidallyLocked = p.distanceAu < 0.5 * Math.cbrt(star.mass)
+  const tidallyLocked = despinYears(p, star) < AGE_YEARS
+  const gravity = 9.81 * p.radiusEarths
   return {
     star,
     radiusKm: p.radiusEarths * EARTH_RADIUS_KM,
-    gravity: 9.81 * p.radiusEarths,
+    gravity,
     // Kepler's third law: P² = a³ / M (years, AU, solar masses).
     yearDays: 365.25 * Math.sqrt(Math.pow(p.distanceAu, 3) / star.mass),
-    // Kasting's conservative limits, scaled by the star's brightness.
-    habitableZone: [Math.sqrt(star.luminosity / 1.1), Math.sqrt(star.luminosity / 0.53)],
+    habitableZone: habitableZone(star),
     equilibriumK,
     meanTemperatureC: equilibriumK + GREENHOUSE_K[p.air] - 273.15,
     tidallyLocked,
     tectonics: p.radiusEarths < STAGNANT_LID_BELOW ? 'stagnant-lid' : 'plates',
-    // Faster spin narrows the cells (Jupiter's bands); slow or locked worlds have one.
-    circulationCells: tidallyLocked
-      ? 1
-      : Math.max(1, Math.min(7, Math.round(3 * Math.sqrt(24 / p.dayHours)))),
+    circulationCells: circulationCells(p, gravity, tidallyLocked),
     starApparentSize: star.radius / p.distanceAu,
   }
 }
