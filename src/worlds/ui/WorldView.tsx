@@ -8,18 +8,19 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '../../map/maplibreWorker'
-import { Toggle } from '../../components/ui'
 import { shareUrl } from '../../explore/bookmarks'
 import { share } from '../../lib/share'
 import { useLastDefined } from '../../lib/useLastDefined'
-import { useQuery } from '../../lib/useQuery'
+import { useQuery, type QueryResult } from '../../lib/useQuery'
+import { formatPrecipitation, formatTemperature } from '../../lib/units'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { useThrottledValue } from '../../lib/useThrottledValue'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
 import { writeUrlState } from '../../state/url'
 import { WorldClient } from '../client'
-import { geologyKey, type WorldParams } from '../params'
+import type { ClimateSummary } from '../messages'
+import { climateKey, geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
@@ -37,7 +38,7 @@ import { WorldPanel } from './WorldPanel'
 import { PROTOCOL, WorldLayers, type Mode } from './worldLayers'
 import { WorldTimeSlider } from './WorldTimeSlider'
 
-const TILE_URL = /^ptworld:\/\/([^/]+)\/(\d+)\/(dem|plates|age)\/(\d+)\/(\d+)\/(\d+)$/
+const TILE_URL = /^ptworld:\/\/([^/]+)\/(\d+)\/([a-z]+)\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/
 /**
  * While the history is worked out, the view moves to the newest frame at most
  * this often: each move redraws every tile in view, in the same worker.
@@ -54,13 +55,50 @@ const STYLE: StyleSpecification = {
   sources: {},
   layers: [{ id: 'world-sea', type: 'background', paint: { 'background-color': '#1f5d94' } }],
 }
-const LEGENDS: Record<Mode, string> = {
-  elevation:
-    'Height comes from the crust: thick continental crust floats high, and ocean floor sinks as it ages. Tap anywhere to see why.',
-  plates:
-    'Each colour is a plate, lighter where it carries a continent. Press Play to watch them drift; tap a spot to see where its plate is heading.',
-  age: 'Ocean floor by age: palest at the ridges where it forms, darkest where it is oldest (200 million years and more). Continents in grey.',
-}
+const MODES: { value: Mode; label: string; legend: string }[] = [
+  {
+    value: 'surface',
+    label: 'Surface',
+    legend:
+      'What covers the ground, from its climate: rainforest, savanna, desert, steppe, forest, taiga, tundra and ice; the sea by depth.',
+  },
+  {
+    value: 'elevation',
+    label: 'Elevation',
+    legend:
+      'Height comes from the crust: thick continental crust floats high, and ocean floor sinks as it ages. Tap anywhere to see why.',
+  },
+  {
+    value: 'zones',
+    label: 'Climate zones',
+    legend:
+      'Köppen–Geiger climate zones, in their usual colours: tropical blues, dry reds and yellows, temperate greens, continental teal, polar greys.',
+  },
+  {
+    value: 'temperature',
+    label: 'Temperature',
+    legend: 'Yearly average temperature, from cold blue to hot red; mountains are colder.',
+  },
+  {
+    value: 'rain',
+    label: 'Rainfall',
+    legend:
+      'Rain and snow in a year, from dry pale yellow to wet blue: wettest where air rises and on windward slopes.',
+  },
+  {
+    value: 'plates',
+    label: 'Plates',
+    legend:
+      'Each colour is a plate, lighter where it carries a continent. Press Play to watch them drift; tap a spot to see where its plate is heading.',
+  },
+  {
+    value: 'age',
+    label: 'Seafloor age',
+    legend:
+      'Ocean floor by age: palest at the ridges where it forms, darkest where it is oldest (200 million years and more). Continents in grey.',
+  },
+]
+const CLIMATE_MODES: Mode[] = ['surface', 'zones', 'temperature', 'rain']
 
 /**
  * The zoom at which the whole globe fills most of the view: MapLibre draws
@@ -79,6 +117,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
   // Rebuilt only when the geology changes, once a slider has rested.
   const settled = useSettledValue(params, 500)
   const built = useQuery(`world:${geologyKey(settled)}`, () => client.build(settled))
+  const climate = climateKey(settled)
   const summary = built.data
   const key = summary?.key ?? null
   const keyRef = useRef(key)
@@ -111,7 +150,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
     return () => clearTimeout(t)
   }, [playing, key, frame, ready, onShow])
 
-  const [mode, setMode] = useState<Mode>('elevation')
+  const [mode, setMode] = useState<Mode>('surface')
   const [spot, setSpot] = useState<{ key: string; lat: number; lon: number } | null>(null)
   const shown = spot && spot.key === key ? spot : null
   const [note, setNote] = useState('')
@@ -131,7 +170,15 @@ function OpenWorld({ params }: { params: WorldParams }) {
     addProtocol(PROTOCOL, async (request, abort) => {
       const m = TILE_URL.exec(request.url)
       if (!m) throw new Error(`Not a world tile: ${request.url}`)
-      const data = await client.tile(m[1], +m[2], m[3] as TileKind, +m[4], +m[5], +m[6])
+      const data = await client.tile(
+        m[1],
+        +m[2],
+        m[3] as TileKind,
+        decodeURIComponent(m[4]),
+        +m[5],
+        +m[6],
+        +m[7],
+      )
       if (abort.signal.aborted) throw new DOMException('Tile no longer needed', 'AbortError')
       return { data }
     })
@@ -174,8 +221,14 @@ function OpenWorld({ params }: { params: WorldParams }) {
 
   // Each frame and mode is drawn in fresh layers that replace the old once loaded.
   useEffect(() => {
-    if (layers && key) layers.show(key, mode, frame)
-  }, [layers, key, mode, frame])
+    if (layers && key) layers.show(key, mode, frame, climate)
+  }, [layers, key, mode, frame, climate])
+
+  // The climate's global picture, for the legend of the climate maps.
+  const climateSummary = useQuery(
+    key && CLIMATE_MODES.includes(mode) ? `climate:${key}:${frame}:${climate}` : null,
+    () => client.climate(key!, frame, climate),
+  )
 
   // Boundaries, motion arrows and hotspots for the frame on show (the last
   // ones stay up while the next load).
@@ -200,8 +253,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
   // Asked again once the history is complete, so its chart covers all of it.
   const complete = ready >= total
   const probed = useQuery(
-    shown ? `probe:${shown.key}:${frame}:${shown.lat},${shown.lon}:${complete}` : null,
-    () => client.probe(shown!.key, frame, shown!.lat, shown!.lon),
+    shown ? `probe:${shown.key}:${frame}:${climate}:${shown.lat},${shown.lon}:${complete}` : null,
+    () => client.probe(shown!.key, frame, climate, shown!.lat, shown!.lon),
   )
 
   async function shareWorld() {
@@ -213,16 +266,16 @@ function OpenWorld({ params }: { params: WorldParams }) {
     <div className="world-view" role="dialog" aria-label={`${params.seed}, an invented world`}>
       <header className="world-bar panel">
         <h2>{params.seed}</h2>
-        <Toggle
-          label="Map"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'elevation', label: 'Elevation' },
-            { value: 'plates', label: 'Plates' },
-            { value: 'age', label: 'Seafloor age' },
-          ]}
-        />
+        <label className="world-mode">
+          <span className="sr-only">Map</span>
+          <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+            {MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button aria-pressed={side === 'planet'} onClick={() => toggleSide('planet')}>
           Planet
         </button>
@@ -259,7 +312,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
         {summary && (
           <div className="world-bottom">
             <div className="world-legend panel small">
-              <p>{LEGENDS[mode]}</p>
+              <p>{MODES.find((m) => m.value === mode)!.legend}</p>
+              {CLIMATE_MODES.includes(mode) && <ClimateNote summary={climateSummary} />}
               <div className="world-overlays" role="group" aria-label="Show on the map">
                 {(
                   [
@@ -329,6 +383,40 @@ function OpenWorld({ params }: { params: WorldParams }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** The climate's regime and global averages, under a climate map's legend. */
+function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
+  const units = useAppStore((s) => s.units)
+  if (summary.loading) return <p className="muted">Working out the climate…</p>
+  if (summary.error !== undefined) {
+    return (
+      <p className="muted" role="alert">
+        Couldn't work out the climate.{' '}
+        <button className="link-button" onClick={summary.retry}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+  const s = summary.data
+  if (!s) return null
+  if (s.regime === 'runaway') {
+    return (
+      <p role="status">
+        Too hot: this close to its star the oceans boil away (a runaway greenhouse, like Venus).
+        This simple climate model can’t say how hot the surface gets.
+      </p>
+    )
+  }
+  return (
+    <p className="muted">
+      {s.regime === 'snowball' ? 'Frozen over (a snowball world). ' : ''}
+      On average {formatTemperature(s.meanTemperature, units, 1)}, and{' '}
+      {formatPrecipitation(s.meanRain, units)} of rain and snow a year (Earth: about 15 °C and 1,000
+      mm).
+    </p>
   )
 }
 

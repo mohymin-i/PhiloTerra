@@ -956,6 +956,9 @@ button.primary {
   font-weight: normal;
   margin-right: auto;
 }
+.world-mode select {
+  height: var(--control-h);
+}
 .world-note {
   flex-basis: 100%;
   margin: 0;

@@ -2,6 +2,8 @@
 import { mod } from '../lib/math'
 import { latLonToVector, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
+import { koppen, type Zone } from './biomes'
+import type { Climate } from './climate'
 import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
@@ -24,6 +26,19 @@ export interface Probe {
   boundary: BoundaryName | null
   /** This spot's height in each frame so far (metres), and when (million years ago). */
   through: { ma: number[]; elevation: number[] }
+  /** Its climate at the moment shown, if one was worked out. */
+  climate?: SpotClimate
+}
+
+export interface SpotClimate {
+  /** Monthly temperatures, °C, January first. */
+  monthly: number[]
+  rainMm: number
+  zone: Zone
+  ice: boolean
+  /** Where the prevailing wind blows from, degrees clockwise from north. */
+  windFrom: number
+  regime: Climate['regime']
 }
 
 const BOUNDARY_NAMES: Record<number, BoundaryName> = {
@@ -40,6 +55,7 @@ export function probe(
   raster: WorldRaster,
   lat: number,
   lon: number,
+  climate?: Climate,
 ): Probe {
   const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
@@ -76,5 +92,20 @@ export function probe(
       ma: frames.map((f) => f.ma),
       elevation: frames.map((f) => f.elevation[cell]),
     },
+    climate: climate && spotClimate(climate, cell, grid.count),
+  }
+}
+
+function spotClimate(climate: Climate, cell: number, count: number): SpotClimate {
+  const monthly = Array.from({ length: 12 }, (_, m) => climate.monthly[m * count + cell])
+  const east = climate.windEast[cell]
+  const north = climate.windNorth[cell]
+  return {
+    monthly,
+    rainMm: climate.rain[cell],
+    zone: koppen(monthly, climate.rain[cell]),
+    ice: climate.ice[cell] === 1,
+    windFrom: mod((Math.atan2(-east, -north) * 180) / Math.PI, 360),
+    regime: climate.regime,
   }
 }

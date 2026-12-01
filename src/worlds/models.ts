@@ -58,8 +58,19 @@ export const MODELS: Model[] = [
     ],
   },
   {
+    title: 'Climate',
+    text: 'Each place gains sunlight for its latitude and season (set by the tilt), loses heat to space, and shares heat with its neighbours, with Earth’s fitted values; ice reflects more light, so a world can freeze over. Oceans store heat in a ~50 m mixed layer and land barely at all, so continents swing between seasons. Faster spin hinders heat flow towards the poles. Mountains are 6.5 °C colder per kilometre. Vapour evaporates from the sea at Earth’s rate (more where it is warm), rides the wind belts and rains out where air rises and on windward slopes, leaving rain shadows and deserts under the sinking air near 30°. Zones follow the Köppen–Geiger rules.',
+    sources: [
+      'North, Cahalan & Coakley 1981, Rev. Geophys. (energy-balance model)',
+      'Spiegel, Menou & Scharf 2008, Astrophys. J. (spin and heat transport)',
+      'Trenberth et al. 2007, J. Hydrometeorol.; Held & Soden 2006, J. Climate (evaporation)',
+      'Bolton 1980, Mon. Weather Rev. (water vapour)',
+      'Peel, Finlayson & McMahon 2007, Hydrol. Earth Syst. Sci. (Köppen–Geiger)',
+    ],
+  },
+  {
     title: 'What is simplified',
-    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. Rivers, erosion, climate and life come in later updates.',
+    text: 'The globe is cut into cells about 110 km across, so features smaller than that are averaged, and fine detail close up is texture, not simulation. Plates are rigid. The amount of continental crust is held steady, as Armstrong argued it has been on Earth since its early history, and how often plates break up or new trenches start is set so a world keeps about as many plates as it began with. The climate has no clouds or ocean currents, sorts zones without knowing which season the rain falls in, and carries too little moisture towards the poles, so high latitudes come out drier than Earth’s and continental (D) climates rarer. Past the runaway greenhouse limit it no longer applies. Rivers and erosion come in a later update.',
     sources: [
       'Armstrong 1981, Phil. Trans. R. Soc. Lond. A',
       'Bird 2003, Geochem. Geophys. Geosyst.',

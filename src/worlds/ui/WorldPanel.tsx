@@ -4,14 +4,17 @@ import { compass, formatLatitude, formatLongitude } from '../../lib/geo'
 import type { QueryResult } from '../../lib/useQuery'
 import {
   convertHeight,
+  convertTemperature,
   formatDistance,
   formatHeight,
   formatInUnit,
   formatPlateSpeed,
+  formatPrecipitation,
+  formatTemperature,
   type Units,
 } from '../../lib/units'
 import { useAppStore } from '../../state/store'
-import type { BoundaryName, Probe } from '../probe'
+import type { BoundaryName, Probe, SpotClimate } from '../probe'
 import { CONTINENTAL_KM } from '../tectonics'
 import { formatWorldTime } from '../history'
 
@@ -80,6 +83,64 @@ function ThroughTime({ p, ma, units }: { p: Probe; ma: number; units: Units }) {
   )
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** The spot's climate: its zone, seasons, rain and wind, and a chart of the months. */
+function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: Units }) {
+  if (c.regime === 'runaway') {
+    return (
+      <p className="small">
+        Too hot for oceans: this close to its star the water has boiled away, and this simple
+        climate model can’t say how hot it gets here.
+      </p>
+    )
+  }
+  const coldest = Math.min(...c.monthly)
+  const warmest = Math.max(...c.monthly)
+  return (
+    <>
+      <h4>Climate</h4>
+      <dl className="facts">
+        <dt>Zone</dt>
+        <dd>
+          {/* Köppen zones are for land; at sea, say what covers the water. */}
+          {sea
+            ? c.ice
+              ? 'Sea ice all year'
+              : 'Open sea'
+            : c.ice
+              ? `Ice all year (${c.zone.code})`
+              : `${c.zone.name} (${c.zone.code})`}
+        </dd>
+        <dt>Temperature</dt>
+        <dd>
+          {formatTemperature(coldest, units)} to {formatTemperature(warmest, units)} through the
+          year
+        </dd>
+        <dt>Rain and snow</dt>
+        <dd>{formatPrecipitation(c.rainMm, units)} a year</dd>
+        <dt>Wind</dt>
+        <dd>Mostly from the {compass(c.windFrom)}</dd>
+      </dl>
+      <LineChart
+        x={c.monthly.map((_, m) => m)}
+        series={[
+          {
+            name: 'Temperature',
+            color: 'var(--series-1)',
+            values: c.monthly.map((t) => convertTemperature(t, units.temperature)),
+          },
+        ]}
+        formatX={(m) => MONTHS[m] ?? ''}
+        xTicks={[0, 3, 6, 9]}
+        formatY={(t) => formatInUnit(t, units.temperature)}
+        label="Average temperature each month"
+        height={110}
+      />
+    </>
+  )
+}
+
 function Facts({ p, ma }: { p: Probe; ma: number }) {
   const units = useAppStore((s) => s.units)
   return (
@@ -117,6 +178,7 @@ function Facts({ p, ma }: { p: Probe; ma: number }) {
           crust is one solid shell, as on Mars.
         </p>
       )}
+      {p.climate && <ClimateFacts c={p.climate} sea={p.elevation < 0} units={units} />}
       <ThroughTime p={p} ma={ma} units={units} />
     </>
   )

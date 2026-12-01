@@ -7,6 +7,7 @@
  * shade relief and tint by height itself.
  */
 import type { Noise3 } from './noise'
+import { KOPPEN_COLORS, SURFACE_COLORS, ZONE_CODES } from './biomes'
 import { sampleIndex, sampleSmooth } from './raster'
 
 export interface WorldRaster {
@@ -23,9 +24,23 @@ export interface WorldRaster {
   detail: Noise3
   /** Each plate's colour slot (see `plateColorSlots`), so no neighbours share one. */
   plateSlots: Uint8Array
+  /** The climate for the moment shown, for the climate maps (rasterised). */
+  climate?: ClimateRaster
 }
 
-export type TileKind = 'dem' | 'plates' | 'age'
+export interface ClimateRaster {
+  /** Yearly mean temperature, °C, and precipitation, mm. */
+  annual: Float32Array
+  rain: Float32Array
+  /** Köppen zone (index into ZONE_CODES) and year-round ice, per sample. */
+  zone: Uint8Array
+  ice: Uint8Array
+}
+
+export type TileKind = 'dem' | 'plates' | 'age' | 'surface' | 'temperature' | 'rain' | 'zones'
+
+/** The tile kinds drawn from a climate. */
+export const CLIMATE_KINDS: readonly TileKind[] = ['surface', 'temperature', 'rain', 'zones']
 export const TILE_SIZE = 256
 /** Detail octaves for the panel's figures (about what zoom 9 shows). */
 export const PROBE_OCTAVES = 7
@@ -192,6 +207,76 @@ function ageColor(age: number): [number, number, number] {
   return AGE_STOPS[0][1]
 }
 
+/** A colour from RGB stops (sorted by value), clamped at the ends. */
+function ramp(stops: [number, [number, number, number]][], v: number): [number, number, number] {
+  if (v <= stops[0][0]) return stops[0][1]
+  for (let i = 1; i < stops.length; i++) {
+    const [v1, c1] = stops[i]
+    if (v <= v1) {
+      const [v0, c0] = stops[i - 1]
+      const t = (v - v0) / (v1 - v0)
+      return [0, 1, 2].map((k) => Math.round(c0[k] + t * (c1[k] - c0[k]))) as [
+        number,
+        number,
+        number,
+      ]
+    }
+  }
+  return stops[stops.length - 1][1]
+}
+
+/** Yearly mean temperature, °C: ColorBrewer's RdYlBu, cold blue to hot red. */
+const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
+  [-40, [49, 54, 149]],
+  [-20, [69, 117, 180]],
+  [0, [224, 243, 248]],
+  [15, [254, 224, 144]],
+  [25, [244, 109, 67]],
+  [35, [165, 0, 38]],
+]
+/** Yearly precipitation, mm: ColorBrewer's YlGnBu, dry pale to wet blue. */
+const RAIN_STOPS: [number, [number, number, number]][] = [
+  [0, [255, 255, 217]],
+  [250, [237, 248, 177]],
+  [500, [199, 233, 180]],
+  [1000, [127, 205, 187]],
+  [2000, [65, 182, 196]],
+  [3000, [29, 145, 192]],
+  [4500, [34, 94, 168]],
+]
+/** Open sea in the Surface map, by depth (m below sea level), and sea ice. */
+const SEA_STOPS: [number, [number, number, number]][] = [
+  [0, [96, 160, 205]],
+  [200, [62, 128, 185]],
+  [3000, [28, 74, 128]],
+  [6000, [12, 36, 72]],
+]
+const SEA_ICE: [number, number, number] = [228, 236, 243]
+const ZONE_SEA: [number, number, number] = [44, 62, 88]
+
+function climateColor(
+  r: WorldRaster,
+  kind: TileKind,
+  s: number,
+  height: number,
+  lat: number,
+  lon: number,
+): [number, number, number] {
+  const climate = r.climate!
+  if (kind === 'temperature') {
+    return ramp(TEMPERATURE_STOPS, sampleSmooth(climate.annual, r.width, r.height, lat, lon))
+  }
+  if (kind === 'rain')
+    return ramp(RAIN_STOPS, sampleSmooth(climate.rain, r.width, r.height, lat, lon))
+  const code = ZONE_CODES[climate.zone[s]]
+  if (height <= 0) {
+    if (climate.ice[s]) return SEA_ICE
+    return kind === 'zones' ? ZONE_SEA : ramp(SEA_STOPS, -height)
+  }
+  if (kind === 'zones') return KOPPEN_COLORS[code]
+  return climate.ice[s] ? SURFACE_COLORS.EF : SURFACE_COLORS[code]
+}
+
 /** RGBA pixels of one tile. */
 export function renderTile(
   r: WorldRaster,
@@ -237,6 +322,23 @@ export function renderTile(
         octaves,
       )
       const s = sampleIndex(r.width, r.height, wLat, wLon)
+      if (r.climate && CLIMATE_KINDS.includes(kind)) {
+        const height = surfaceHeight(
+          r,
+          lat,
+          lon,
+          cosLat * cosLon[px],
+          cosLat * sinLon[px],
+          sz,
+          octaves,
+        )
+        const [red, green, blue] = climateColor(r, kind, s, height, wLat, wLon)
+        out[o] = red
+        out[o + 1] = green
+        out[o + 2] = blue
+        out[o + 3] = 255
+        continue
+      }
       if (kind === 'age') {
         const [red, green, blue] =
           r.crust[s] === 1

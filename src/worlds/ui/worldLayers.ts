@@ -9,12 +9,20 @@
 import type { ExpressionSpecification, Map as MlMap } from 'maplibre-gl'
 import { TILE_SIZE, type TileKind } from '../tiles'
 
-export type Mode = 'elevation' | 'plates' | 'age'
+export type Mode = 'surface' | 'elevation' | 'zones' | 'temperature' | 'rain' | 'plates' | 'age'
 
 export const PROTOCOL = 'ptworld'
 
 /** The colour tiles each map mode draws under the relief shading (none: tinted by height). */
-const COLOR_KIND: Record<Mode, TileKind | null> = { elevation: null, plates: 'plates', age: 'age' }
+const COLOR_KIND: Record<Mode, TileKind | null> = {
+  surface: 'surface',
+  elevation: null,
+  zones: 'zones',
+  temperature: 'temperature',
+  rain: 'rain',
+  plates: 'plates',
+  age: 'age',
+}
 
 // The world map's own colours, like the Earth map's style: a height ramp
 // from deep sea to snow.
@@ -46,8 +54,9 @@ const RELIEF: ExpressionSpecification = [
   '#eceef2',
 ]
 
-const tileUrl = (key: string, frame: number, kind: TileKind) =>
-  `${PROTOCOL}://${key}/${frame}/${kind}/{z}/{x}/{y}`
+/** A tile URL: the build, frame, kind and climate settings (climateKey, for climate maps). */
+const tileUrl = (key: string, frame: number, kind: TileKind, climate: string) =>
+  `${PROTOCOL}://${key}/${frame}/${kind}/${climate}/{z}/{x}/{y}`
 
 interface LayerSet {
   frame: number
@@ -74,9 +83,9 @@ export class WorldLayers {
   }
 
   /** Starts drawing a frame in a mode; it replaces what's on show once it has loaded. */
-  show(key: string, mode: Mode, frame: number): void {
+  show(key: string, mode: Mode, frame: number, climate: string): void {
     if (this.pending) this.remove(this.pending)
-    const set = this.add(key, mode, frame, this.active?.layers[0] ?? this.below)
+    const set = this.add(key, mode, frame, climate, this.active?.layers[0] ?? this.below)
     this.pending = set
     const onData = () => {
       if (set.sources.every((id) => this.map.isSourceLoaded(id))) this.promote(set)
@@ -100,14 +109,20 @@ export class WorldLayers {
     this.onShown(set.frame)
   }
 
-  private add(key: string, mode: Mode, frame: number, beforeId?: string): LayerSet {
+  private add(
+    key: string,
+    mode: Mode,
+    frame: number,
+    climate: string,
+    beforeId?: string,
+  ): LayerSet {
     const map = this.map
     const n = ++this.count
     const set: LayerSet = { frame, sources: [], layers: [] }
     const dem = `world-dem-${n}`
     map.addSource(dem, {
       type: 'raster-dem',
-      tiles: [tileUrl(key, frame, 'dem')],
+      tiles: [tileUrl(key, frame, 'dem', climate)],
       tileSize: TILE_SIZE,
       encoding: 'terrarium',
       maxzoom: 11,
@@ -118,7 +133,7 @@ export class WorldLayers {
       const color = `world-color-${n}`
       map.addSource(color, {
         type: 'raster',
-        tiles: [tileUrl(key, frame, kind)],
+        tiles: [tileUrl(key, frame, kind, climate)],
         tileSize: TILE_SIZE,
         maxzoom: 7,
       })

@@ -9,13 +9,22 @@ import { icosphere, type Grid } from './grid'
 import { FRAME_COUNT, FRAME_MYR, history, type Frame } from './history'
 import type { WorkerRequest, WorkerResponse, WorldSummary } from './messages'
 import { simplexNoise, type Noise3 } from './noise'
-import type { WorldParams } from './params'
+import { withClimate, type WorldParams } from './params'
 import { probe } from './probe'
 import { seededRandom } from './random'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth, type RasterPlan } from './raster'
 import { buildWorld } from './tectonics'
-import { plateColorSlots, renderTile, TILE_SIZE, type WorldRaster } from './tiles'
+import {
+  CLIMATE_KINDS,
+  plateColorSlots,
+  renderTile,
+  TILE_SIZE,
+  type ClimateRaster,
+  type WorldRaster,
+} from './tiles'
 import { worldVectors } from './vectors'
+import { koppen, ZONE_CODES } from './biomes'
+import { computeClimate, type Climate } from './climate'
 
 /** 40,962 cells, about 1° apart. */
 const GRID_LEVEL = 6
@@ -31,6 +40,9 @@ const scope = self as unknown as {
 
 interface Current {
   key: string
+  params: WorldParams
+  /** Climates worked out, by frame and climate settings (most recent last). */
+  climates: Map<string, { climate: Climate; raster: ClimateRaster }>
   radiusKm: number
   frames: Frame[]
   /** Plate colour slots per frame, each kept from the frame before where it can be. */
@@ -61,6 +73,8 @@ function build(key: string, params: WorldParams): WorldSummary {
   const frames = history(world)
   const c: Current = {
     key,
+    params,
+    climates: new Map(),
     radiusKm: world.radiusKm,
     frames: [],
     slots: [],
@@ -116,6 +130,44 @@ function rasterOf(c: Current, index: number): WorldRaster {
   return raster
 }
 
+/** Climates kept (each ~3 MB with its raster). */
+const CLIMATE_CACHE = 3
+
+/** The climate for a frame and climate settings, worked out once and kept. */
+function climateOf(c: Current, frame: number, settings: string) {
+  const id = `${frame}/${settings}`
+  const cached = c.climates.get(id)
+  if (cached) {
+    c.climates.delete(id)
+    c.climates.set(id, cached)
+    return cached
+  }
+  const climate = computeClimate(c.frames[frame], grid!, withClimate(c.params, settings))
+  const count = grid!.count
+  const zones = new Uint8Array(count)
+  const annual = new Float32Array(count)
+  const months = new Array<number>(12)
+  for (let cell = 0; cell < count; cell++) {
+    let sum = 0
+    for (let m = 0; m < 12; m++) {
+      months[m] = climate.monthly[m * count + cell]
+      sum += months[m]
+    }
+    annual[cell] = sum / 12
+    zones[cell] = ZONE_CODES.indexOf(koppen(months, climate.rain[cell]).code as never)
+  }
+  const raster: ClimateRaster = {
+    annual: rasterizeSmooth(plan!, annual),
+    rain: rasterizeSmooth(plan!, climate.rain),
+    zone: rasterizeNearest(plan!, zones),
+    ice: rasterizeNearest(plan!, climate.ice),
+  }
+  const entry = { climate, raster }
+  c.climates.set(id, entry)
+  if (c.climates.size > CLIMATE_CACHE) c.climates.delete(c.climates.keys().next().value!)
+  return entry
+}
+
 async function encodePng(pixels: Uint8ClampedArray<ArrayBuffer>): Promise<ArrayBuffer> {
   const canvas = new OffscreenCanvas(TILE_SIZE, TILE_SIZE)
   const context = canvas.getContext('2d')
@@ -136,10 +188,25 @@ scope.onmessage = async (e) => {
       })
     } else if (request.type === 'tile') {
       const c = currentWorld(request.key, request.frame)
-      const raster = rasterOf(c, request.frame)
+      let raster = rasterOf(c, request.frame)
+      if (CLIMATE_KINDS.includes(request.kind)) {
+        raster = { ...raster, climate: climateOf(c, request.frame, request.climate).raster }
+      }
       const pixels = renderTile(raster, request.kind, request.z, request.x, request.y)
       const data = await encodePng(pixels as Uint8ClampedArray<ArrayBuffer>)
       scope.postMessage({ id: request.id, type: 'tile', data }, [data])
+    } else if (request.type === 'climate') {
+      const c = currentWorld(request.key, request.frame)
+      const { climate } = climateOf(c, request.frame, request.climate)
+      scope.postMessage({
+        id: request.id,
+        type: 'climate',
+        summary: {
+          regime: climate.regime,
+          meanTemperature: climate.meanTemperature,
+          meanRain: climate.meanRain,
+        },
+      })
     } else if (request.type === 'vectors') {
       const c = currentWorld(request.key, request.frame)
       scope.postMessage({
@@ -160,6 +227,7 @@ scope.onmessage = async (e) => {
           rasterOf(c, request.frame),
           request.lat,
           request.lon,
+          climateOf(c, request.frame, request.climate).climate,
         ),
       })
     }

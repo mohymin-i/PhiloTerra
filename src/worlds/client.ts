@@ -3,7 +3,7 @@
  * itself fails (it couldn't load, or it crashed), pending requests reject
  * and the next build starts a fresh worker, so "Try again" really retries.
  */
-import type { WorkerRequest, WorkerResponse, WorldSummary } from './messages'
+import type { ClimateSummary, WorkerRequest, WorkerResponse, WorldSummary } from './messages'
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
@@ -77,17 +77,24 @@ export class WorldClient {
     key: string,
     frame: number,
     kind: TileKind,
+    climate: string,
     z: number,
     x: number,
     y: number,
   ): Promise<ArrayBuffer> {
-    const r = await this.send({ type: 'tile', key, frame, kind, z, x, y })
+    const r = await this.send({ type: 'tile', key, frame, kind, climate, z, x, y })
     if (r.type !== 'tile') throw new Error(`Unexpected reply: ${r.type}`)
     return r.data
   }
 
-  async probe(key: string, frame: number, lat: number, lon: number): Promise<Probe> {
-    const r = await this.send({ type: 'probe', key, frame, lat, lon })
+  async probe(
+    key: string,
+    frame: number,
+    climate: string,
+    lat: number,
+    lon: number,
+  ): Promise<Probe> {
+    const r = await this.send({ type: 'probe', key, frame, climate, lat, lon })
     if (r.type !== 'probe') throw new Error(`Unexpected reply: ${r.type}`)
     return r.probe
   }
@@ -96,6 +103,12 @@ export class WorldClient {
     const r = await this.send({ type: 'vectors', key, frame })
     if (r.type !== 'vectors') throw new Error(`Unexpected reply: ${r.type}`)
     return r.vectors
+  }
+
+  async climate(key: string, frame: number, climate: string): Promise<ClimateSummary> {
+    const r = await this.send({ type: 'climate', key, frame, climate })
+    if (r.type !== 'climate') throw new Error(`Unexpected reply: ${r.type}`)
+    return r.summary
   }
 
   dispose() {

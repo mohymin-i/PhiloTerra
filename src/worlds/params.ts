@@ -128,6 +128,27 @@ export function geologyKey(p: WorldParams): string {
   return [p.seed, p.radiusEarths, p.waterPct, p.plates].join('_')
 }
 
+/** The climate settings (star, orbit, day, tilt, air), as a short URL-safe string. */
+export function climateKey(p: WorldParams): string {
+  return [p.star, p.distanceAu, p.dayHours, p.tiltDeg, p.air].join('~')
+}
+
+/** A world's params with the climate settings of a `climateKey` string. */
+export function withClimate(p: WorldParams, key: string): WorldParams {
+  const [star, distanceAu, dayHours, tiltDeg, air] = key.split('~')
+  if (!STAR_TYPES.includes(star as StarType) || !ATMOSPHERES.includes(air as Atmosphere)) {
+    throw new Error(`Not a climate: ${key}`)
+  }
+  return {
+    ...p,
+    star: star as StarType,
+    distanceAu: Number(distanceAu),
+    dayHours: Number(dayHours),
+    tiltDeg: Number(tiltDeg),
+    air: air as Atmosphere,
+  }
+}
+
 export const DEFAULT_PARAMS: Omit<WorldParams, 'seed'> = {
   star: 'G',
   distanceAu: 1,
