@@ -66,6 +66,8 @@ export interface Frame {
   ageMyr: Uint16Array
   /** Metres above (+) or below (−) sea level. */
   elevation: Int16Array
+  /** Volcanoes built on the crust (hotspots, island arcs), hundreds of metres. */
+  volcanic: Uint8Array
   /** Cells over the hotspots (fixed in the mantle, so the same in every frame). */
   hotspots: number[]
 }
@@ -1046,12 +1048,14 @@ export function frameOf(sim: Sim, ma: number): Frame {
     thicknessKm: new Uint8Array(count),
     ageMyr: new Uint16Array(count),
     elevation: new Int16Array(count),
+    volcanic: new Uint8Array(count),
     hotspots: sim.hotspots,
   }
   for (let c = 0; c < count; c++) {
     frame.thicknessKm[c] = Math.round(sim.thicknessKm[c])
     frame.ageMyr[c] = Math.min(65535, Math.max(0, Math.round(sim.ageMyr[c])))
     frame.elevation[c] = Math.max(-32768, Math.min(32767, Math.round(elevation[c])))
+    frame.volcanic[c] = Math.min(255, Math.round(sim.volcanic[c] / 100))
   }
   return frame
 }

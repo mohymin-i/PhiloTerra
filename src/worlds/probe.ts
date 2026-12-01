@@ -5,6 +5,7 @@ import type { Frame } from './history'
 import { koppen, type Zone } from './biomes'
 import type { Climate } from './climate'
 import type { Hydrology } from './hydrology'
+import { landformAt, type Landform } from './landforms'
 import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
@@ -25,6 +26,10 @@ export interface Probe {
   heading: number
   /** The plate boundary at or next to this spot, if any. */
   boundary: BoundaryName | null
+  /** What kind of place it is, and the plates that made it so. */
+  landform: Landform
+  /** Volcanoes built on the crust here, m. */
+  volcanicM: number
   /** This spot's height in each frame so far (metres), and when (million years ago). */
   through: { ma: number[]; elevation: number[] }
   /** Its climate at the moment shown, if one was worked out. */
@@ -91,8 +96,11 @@ export function probe(
     boundary = frame.boundary[grid.neighbors[k]]
   }
 
+  // The height drawn on the map at this very spot, which can differ from
+  // its cell's by a coast.
+  const elevation = surfaceHeight(raster, lat, lon, x, y, z, PROBE_OCTAVES)
   return {
-    elevation: surfaceHeight(raster, lat, lon, x, y, z, PROBE_OCTAVES),
+    elevation,
     crust: frame.crust[cell] === CRUST.continental ? 'continental' : 'oceanic',
     thicknessKm: frame.thicknessKm[cell],
     ageMyr: frame.ageMyr[cell],
@@ -102,6 +110,8 @@ export function probe(
     speedCmPerYear: Math.hypot(east, north) * 0.1,
     heading: mod((Math.atan2(east, north) * 180) / Math.PI, 360),
     boundary: BOUNDARY_NAMES[boundary] ?? null,
+    landform: landformAt(frame, grid, cell, radiusKm, elevation),
+    volcanicM: frame.volcanic[cell] * 100,
     through: {
       ma: frames.map((f) => f.ma),
       elevation: frames.map((f) => f.elevation[cell]),

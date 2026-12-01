@@ -392,6 +392,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
             lat={shown.lat}
             lon={shown.lon}
             ma={ma}
+            seed={params.seed}
             query={probed}
             onClose={() => setSpot(null)}
           />

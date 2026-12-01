@@ -1136,6 +1136,14 @@ button.primary {
 .world-panel p {
   margin: 8px 0 0;
 }
+.world-panel .analogs {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.world-panel .analogs .menu-item {
+  min-height: 40px;
+}
 @media (max-width: 700px) {
   .world-bar h2 {
     flex-basis: 100%;

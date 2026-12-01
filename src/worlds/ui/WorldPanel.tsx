@@ -15,9 +15,11 @@ import {
   type Units,
 } from '../../lib/units'
 import { useAppStore } from '../../state/store'
-import type { BoundaryName, Probe, SpotClimate, SpotWater } from '../probe'
-import { CONTINENTAL_KM } from '../tectonics'
+import { EARTH_ANALOGS, analogTarget, explain, type Analog } from '../explain'
 import { formatWorldTime } from '../history'
+import { plateName } from '../names'
+import type { BoundaryName, Probe, SpotClimate, SpotWater } from '../probe'
+import { useWorldStore } from '../store'
 import { RIVER_MIN } from '../vectors'
 
 const BOUNDARIES: Record<BoundaryName, string> = {
@@ -32,22 +34,32 @@ function formatAge(myr: number): string {
   return `About ${(myr / 1000).toFixed(1)} billion years`
 }
 
-/** Why the ground here sits where it does, in a sentence or two. */
-function explanation(p: Probe, units: Units): string {
-  if (p.crust === 'oceanic') {
-    return (
-      'Ocean floor is thin and dense. It forms at ridges where plates pull apart, then cools and ' +
-      'sinks as it ages, so the youngest floor sits high along the ridges and the oldest lies deepest.'
-    )
-  }
-  const thicker = p.thicknessKm - CONTINENTAL_KM
-  const comparison =
-    Math.abs(thicker) < 2
-      ? 'about the usual thickness'
-      : `${formatDistance(Math.abs(thicker), units)} ${thicker > 0 ? 'thicker' : 'thinner'} than usual`
+/** Leaves the world for a place on Earth that formed the same way. */
+function flyTo(a: Analog) {
+  useWorldStore.getState().close()
+  useAppStore.getState().goTo(analogTarget(a))
+}
+
+/** What kind of place this is and why, and look-alikes on Earth to fly to. */
+function Landform({ p, seed, units }: { p: Probe; seed: string; units: Units }) {
+  const { title, text } = explain(p, (plate) => plateName(seed, plate), units)
+  const analogs = EARTH_ANALOGS[p.landform.kind]
   return (
-    'Continental crust is thick and light, so it floats high on the mantle, like a thick block of ' +
-    `wood in water: the thicker the crust, the higher the land. Here it is ${comparison}.`
+    <>
+      <h4>{title}</h4>
+      <p className="small">{text}</p>
+      <p className="muted small">On Earth</p>
+      <ul className="analogs">
+        {analogs.map((a) => (
+          <li key={a.name}>
+            <button className="menu-item" onClick={() => flyTo(a)}>
+              <span>{a.name[0].toUpperCase() + a.name.slice(1)}</span>
+              <span className="muted small">{a.blurb}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -165,7 +177,7 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
   )
 }
 
-function Facts({ p, ma }: { p: Probe; ma: number }) {
+function Facts({ p, ma, seed }: { p: Probe; ma: number; seed: string }) {
   const units = useAppStore((s) => s.units)
   return (
     <>
@@ -186,7 +198,7 @@ function Facts({ p, ma }: { p: Probe; ma: number }) {
         <dd>
           {p.plateCount === 1
             ? 'One solid shell'
-            : `${p.plate + 1} of ${p.plateCount}, moving ${formatPlateSpeed(p.speedCmPerYear, units)} to the ${compass(p.heading)}`}
+            : `The ${plateName(seed, p.plate)} Plate (one of ${p.plateCount}), moving ${formatPlateSpeed(p.speedCmPerYear, units)} to the ${compass(p.heading)}`}
         </dd>
         {p.boundary && (
           <>
@@ -195,29 +207,26 @@ function Facts({ p, ma }: { p: Probe; ma: number }) {
           </>
         )}
       </dl>
-      <p className="small">{explanation(p, units)}</p>
-      {p.plateCount === 1 && (
-        <p className="small">
-          This planet is too small to keep plates moving: its interior has cooled too much, so the
-          crust is one solid shell, as on Mars.
-        </p>
-      )}
+      <Landform p={p} seed={seed} units={units} />
       {p.climate && <ClimateFacts c={p.climate} sea={p.elevation < 0} units={units} />}
       <ThroughTime p={p} ma={ma} units={units} />
     </>
   )
 }
 
-/** What's at the tapped spot: its height, its crust and its plate. */
+/** What's at the tapped spot: its height, crust and plate, what kind of place it is, and its climate. */
 export function WorldPanel({
   lat,
   lon,
   ma,
+  seed,
   query,
   onClose,
 }: {
   lat: number
   lon: number
+  /** The world's name, which its plates' names come from. */
+  seed: string
   /** The moment shown, million years ago. */
   ma: number
   query: QueryResult<Probe>
@@ -234,7 +243,7 @@ export function WorldPanel({
         </button>
       </header>
       <QueryStatus query={query} empty={null}>
-        {(p) => <Facts p={p} ma={ma} />}
+        {(p) => <Facts p={p} ma={ma} seed={seed} />}
       </QueryStatus>
     </aside>
   )

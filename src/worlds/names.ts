@@ -2,7 +2,7 @@
  * Made-up names. A new world's name is also its seed, so typing a name you
  * remember ("Veloria") brings the same world back.
  */
-import type { Random } from './random'
+import { seededRandom, type Random } from './random'
 
 const ONSETS = [
   'b',
@@ -34,12 +34,17 @@ const ENDINGS = ['a', 'is', 'on', 'ia', 'ar', 'us', 'el', 'or']
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]
 
 /** A pronounceable name of two or three syllables, capitalised: "Veloria", "Thadris". */
-export function inventName(random: Random): string {
-  const syllables = random() < 0.6 ? 1 : 2
+export function inventName(random: Random, short = false): string {
+  const syllables = random() < 0.6 || short ? 1 : 2
   let name = ''
   for (let i = 0; i < syllables; i++) {
     name += pick(random, ONSETS) + pick(random, VOWELS) + pick(random, CODAS)
   }
   name += pick(random, ONSETS) + pick(random, ENDINGS)
   return name[0].toUpperCase() + name.slice(1)
+}
+
+/** A plate's name, of two syllables: the same all through a world's history (plates keep their numbers). */
+export function plateName(seed: string, plate: number): string {
+  return inventName(seededRandom(`${seed}/plate/${plate}`), true)
 }
