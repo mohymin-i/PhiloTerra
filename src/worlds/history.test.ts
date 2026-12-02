@@ -99,6 +99,44 @@ describe('a world history', () => {
     expect(above(2000)).toBeLessThan(0.052 * 2)
   })
 
+  it('drowns the continents’ stretched edges, not their interiors, as on Earth', () => {
+    // Water not joined to the ocean: Earth's ETOPO heights on this grid give
+    // 0.4% of the surface (the Caspian, the Black Sea and a few others).
+    const wet = (c: number) => last.elevation[c] <= 0
+    const basin = new Int32Array(grid.count).fill(-1)
+    const sizes: number[] = []
+    for (let s = 0; s < grid.count; s++) {
+      if (!wet(s) || basin[s] >= 0) continue
+      const stack = [s]
+      basin[s] = sizes.length
+      let size = 0
+      while (stack.length) {
+        const c = stack.pop()!
+        size++
+        for (let k = grid.offsets[c]; k < grid.offsets[c + 1]; k++) {
+          const n = grid.neighbors[k]
+          if (!wet(n) || basin[n] >= 0) continue
+          basin[n] = sizes.length
+          stack.push(n)
+        }
+      }
+      sizes.push(size)
+    }
+    const enclosed = sizes.reduce((sum, s) => sum + s, 0) - Math.max(...sizes)
+    expect(enclosed / grid.count).toBeLessThan(0.004 * 2.5)
+    // With the drowned continent at the margins, sea level leaves mid-ocean
+    // ridges about 2.6 km deep, as on Earth (Stein & Stein 1992).
+    let ridge = 0
+    let young = 0
+    for (let c = 0; c < grid.count; c++) {
+      if (last.crust[c] !== CRUST.oceanic || last.ageMyr[c] >= 10) continue
+      ridge -= last.elevation[c]
+      young++
+    }
+    expect(ridge / young).toBeGreaterThan(2600 / 1.25)
+    expect(ridge / young).toBeLessThan(2600 * 1.25)
+  })
+
   it('sends sediment to the sea about as fast as Earth’s rivers did before people', () => {
     // ~14 Gt a year (Syvitski et al. 2005), of rock at ~2.7 t/m³.
     const { toSeaRate } = erode(grid, last.elevation, last.crust, world.radiusKm, 5)

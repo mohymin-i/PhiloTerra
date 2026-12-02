@@ -25,7 +25,7 @@
  * where trenches take it down with the ocean floor.
  */
 import type { Grid } from './grid'
-import { HOLLOW_DEPTH, drainage } from './hydrology'
+import { HOLLOW_DEPTH, drainage, openSea } from './hydrology'
 import { CRUST, ISOSTATIC_FACTOR } from './tectonics'
 
 /**
@@ -101,7 +101,10 @@ export function erode(
   const length = grid.spacing * radius
   const years = stepMyr * 1e6
   const f = ISOSTATIC_FACTOR
-  const { filled, via, order } = drainage(grid, elevation)
+  // A basin sunk below sea level with no way to the ocean is a hollow,
+  // which its rivers fill, not the sea.
+  const sea = openSea(grid, elevation, crust)
+  const { filled, via, order } = drainage(grid, elevation, sea)
   const inHollow = (c: number) => filled[c] - elevation[c] > HOLLOW_DEPTH
 
   // What each river carries, m³ a year.
@@ -115,7 +118,7 @@ export function erode(
   for (const c of order) discharge[c] = (runoff[c] / 1000) * cellArea
   for (let i = order.length - 1; i >= 0; i--) {
     const d = via[order[i]]
-    if (d >= 0 && elevation[d] > 0) discharge[d] += discharge[order[i]]
+    if (d >= 0 && !sea[d]) discharge[d] += discharge[order[i]]
   }
 
   // Each cell cuts down towards the one it drains into, already lowered
@@ -127,7 +130,7 @@ export function erode(
     lowered[c] = elevation[c]
     const d = via[c]
     if (d < 0 || crust[c] !== CRUST.continental || inHollow(c)) continue
-    const base = elevation[d] <= 0 ? 0 : inHollow(d) ? filled[d] : lowered[d]
+    const base = sea[d] ? 0 : inHollow(d) ? filled[d] : lowered[d]
     const drop = elevation[c] - base
     const F = (f * ERODIBILITY * discharge[c] * years) / length ** 2
     if (drop <= 0 || F <= 0) continue
@@ -157,7 +160,7 @@ export function erode(
     }
     const d = via[c]
     if (d < 0) lost += carried[c]
-    else if (elevation[d] <= 0) atMouth[d] += carried[c]
+    else if (sea[d]) atMouth[d] += carried[c]
     else carried[d] += carried[c]
   }
   let toSea = 0
@@ -180,7 +183,7 @@ export function erode(
         }
         for (let k = offsets[q]; k < offsets[q + 1]; k++) {
           const n = neighbors[k]
-          if (seen[n] === s || elevation[n] > 0 || crust[n] !== CRUST.continental) continue
+          if (seen[n] === s || !sea[n] || crust[n] !== CRUST.continental) continue
           seen[n] = s
           next.push(n)
         }

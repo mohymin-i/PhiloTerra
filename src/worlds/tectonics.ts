@@ -62,6 +62,79 @@ export const ISOSTATIC_FACTOR = 1 - CRUST_DENSITY / MANTLE_DENSITY
 /** Average crust stands this high, m: Earth's mean land elevation is about 840 m. */
 const CONTINENT_HEIGHT = 800
 /**
+ * A rifted margin's crust, by distance from the ocean floor. Where a
+ * continent broke apart its crust was stretched towards the new ocean:
+ * across a necking zone ~50 to over 110 km wide it thins from ~30 km to
+ * under 10 km, and the margin is stretched over more than 150 km in all
+ * (Sapin, Ringenbach & Clerc 2021, Sci. Rep. 11). Behind the necking zone
+ * the crust is modestly stretched, 30.5 km thick as extended crust is on
+ * average (Christensen & Mooney 1995, JGR 100). Thinner crust floats lower,
+ * so it is the margins that drown into shelves and slopes, as on Earth,
+ * not the lowest ground inland.
+ *
+ * The two widths are tuned within those ranges: wide enough that the
+ * margins make up the continental crust a world's sea must drown (on Earth
+ * ~12% of the surface, mostly stretched), which leaves mid-ocean ridges at
+ * Earth's ~2.6 km below the sea (checked in history.test.ts).
+ */
+const NECKING_KM = 110
+const MARGIN_WIDTH_KM = 250
+const NECKED_KM = 10
+const STRETCHED_KM = 30.5
+
+/** The margin's crust (km) at a distance from the ocean floor. */
+function marginCrust(km: number): number {
+  if (km < NECKING_KM) return NECKED_KM + ((STRETCHED_KM - NECKED_KM) * km) / NECKING_KM
+  return km < MARGIN_WIDTH_KM ? STRETCHED_KM : CONTINENTAL_KM
+}
+
+/**
+ * The margin's crust averaged over each ring of cells inland from the ocean
+ * floor, km, for cells `cellKm` apart: the first ring spans 0 to cellKm from
+ * the edge, the next cellKm to twice that, and so on while the margin lasts.
+ */
+export function marginProfile(cellKm: number): number[] {
+  const rings: number[] = []
+  for (let from = 0; from < MARGIN_WIDTH_KM; from += cellKm) {
+    let sum = 0
+    for (let i = 0; i < 100; i++) sum += marginCrust(from + ((i + 0.5) * cellKm) / 100)
+    rings.push(sum / 100)
+  }
+  return rings
+}
+
+/**
+ * Thins continental crust to a rifted margin's profile inland from the given
+ * ocean cells: `joins(cell, from)` says whether a cell next to one already
+ * reached is part of the margin, and `thin(cell, km)` gives it the
+ * profile's crust for its ring (as for crust of CONTINENTAL_KM).
+ */
+export function thinMargins(
+  grid: Grid,
+  radiusKm: number,
+  ocean: number[],
+  joins: (cell: number, from: number) => boolean,
+  thin: (cell: number, km: number) => void,
+): void {
+  const { offsets, neighbors } = grid
+  const seen = new Set(ocean)
+  let frontier = ocean
+  for (const km of marginProfile(grid.spacing * radiusKm)) {
+    const next: number[] = []
+    for (const c of frontier) {
+      for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+        const n = neighbors[k]
+        if (seen.has(n) || !joins(n, c)) continue
+        seen.add(n)
+        thin(n, km)
+        next.push(n)
+      }
+    }
+    frontier = next
+  }
+}
+
+/**
  * The oldest ocean floor at the start: Earth's oldest in place is about
  * 180–200 Myr (Müller et al. 2008, G-Cubed 9), since older floor has sunk
  * back into the mantle.
@@ -394,6 +467,29 @@ export function buildWorld(params: WorldParams, grid: Grid): World {
       thicknessKm[i] = OCEANIC_KM
     }
   }
+
+  // Where a continent meets ocean floor within its plate, it rifted from
+  // another long ago and kept a stretched, thinned margin. Each cell is
+  // stretched by the margin's factor, keeping its own variety (identical
+  // heights would all fall on one side of sea level).
+  const passive: number[] = []
+  for (let i = 0; i < count; i++) {
+    if (crust[i] !== CRUST.oceanic) continue
+    for (let k = offsets[i]; k < offsets[i + 1]; k++) {
+      const n = neighbors[k]
+      if (crust[n] === CRUST.continental && plate[n] === plate[i]) {
+        passive.push(i)
+        break
+      }
+    }
+  }
+  thinMargins(
+    grid,
+    derived.radiusKm,
+    passive,
+    (n, from) => crust[n] === CRUST.continental && plate[n] === plate[from],
+    (n, km) => (thicknessKm[n] *= km / CONTINENTAL_KM),
+  )
 
   // Where plates have long been converging, continental crust has thickened
   // into mountains, strongest at the boundary and fading inland.

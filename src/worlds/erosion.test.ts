@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dailyInsolation } from './climate'
 import { EARTH_RUNOFF_MM, SHELF_DEPTH, erode, runoffAt } from './erosion'
 import { icosphere } from './grid'
-import { drainage, evaporatedShare } from './hydrology'
+import { drainage, evaporatedShare, openSea } from './hydrology'
 import { CRUST, ISOSTATIC_FACTOR } from './tectonics'
 import { data, fs } from './testData'
 
@@ -133,8 +133,10 @@ describe('rivers wearing the land down', () => {
   })
 
   it('fills a basin with sediment up to its outlet, and builds shelves to the shelf break', () => {
-    // A range by a basin on the continent, which a shelf 500 m deep rings
-    // (deposits are kept as 32-bit floats, good to a fraction of a mm).
+    // A range by a basin on the continent sunk 400 m below sea level, and a
+    // shelf 500 m deep around it all (deposits are kept as 32-bit floats,
+    // good to a fraction of a mm). The basin is walled in, so it is a hollow
+    // that fills, not the sea.
     const basin = (c: number) => from(c, 0, 10) < 6
     const shelf = landscape((c) => {
       const r = from(c, 0, 0)
@@ -143,7 +145,7 @@ describe('rivers wearing the land down', () => {
       return 200 + cone(c, 0, -2, 10) - (basin(c) ? 600 * (1 - from(c, 0, 10) / 6) : 0)
     })
     const after = erode(grid, shelf.elevation, shelf.crust, radiusKm, 5)
-    const { filled } = drainage(grid, shelf.elevation)
+    const { filled } = drainage(grid, shelf.elevation, openSea(grid, shelf.elevation, shelf.crust))
     let inBasin = 0
     let onShelf = 0
     for (let c = 0; c < grid.count; c++) {

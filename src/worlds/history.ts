@@ -34,8 +34,10 @@ import {
   BOUNDARY,
   CONTINENTAL_KM,
   CRUST,
-  OCEANIC_KM,
   Heap,
+  marginProfile,
+  OCEANIC_KM,
+  thinMargins,
   classifyBoundaries,
   surfaceHeights,
   type Plate,
@@ -446,6 +448,8 @@ export function step(sim: Sim, dt = STEP_MYR): void {
 
   const plate = new Uint8Array(count)
   const ref = new Int32Array(count)
+  /** New ocean floor where plates part: a continent split here keeps thinned margins. */
+  const opened: number[] = []
   const claimPlate: number[] = []
   const claimCell: number[] = []
 
@@ -485,6 +489,7 @@ export function step(sim: Sim, dt = STEP_MYR): void {
       claimFootprint(grid, owner, r, c)
       plate[c] = p
       ref[c] = r
+      opened.push(c)
       continue
     }
 
@@ -547,6 +552,26 @@ export function step(sim: Sim, dt = STEP_MYR): void {
       ref[c] = r
     }
   }
+
+  // Continental crust beside the new floor was stretched as it broke apart.
+  // (Only where the plates were parting: elsewhere a gap is just rounding.)
+  const parting = (c: number) => {
+    if (sim.boundary[c] === BOUNDARY.divergent) return true
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      if (sim.boundary[neighbors[k]] === BOUNDARY.divergent) return true
+    }
+    return false
+  }
+  thinMargins(
+    grid,
+    sim.radiusKm,
+    opened.filter(parting),
+    (n) => plates[plate[n]].crust[ref[n]] === CRUST.continental,
+    (n, km) => {
+      const thickness = plates[plate[n]].thickness
+      thickness[ref[n]] = Math.min(thickness[ref[n]], km)
+    },
+  )
 
   // Hotspots build volcanoes on whatever passes over them.
   for (const h of sim.hotspots) {
@@ -692,19 +717,22 @@ function accrete(sim: Sim) {
     score[c] = sim.volcanic[c] + (sim.boundary[c] === BOUNDARY.convergent ? 5000 : 0)
   }
   coast.sort((a, b) => score[b] - score[a] || a - b)
+  const [edge] = marginProfile(sim.grid.spacing * sim.radiusKm)
   for (const c of coast.slice(0, deficit)) {
     const p = sim.plates[sim.plate[c]]
     const r = sim.ref[c]
-    // New, thin crust: low coastal plains (or the roots of an arc's volcanoes).
+    // New crust: an arc's volcanic roots, or at a quiet coast, the outer
+    // edge of its margin (where it would otherwise raise a rim around it).
+    const thickness = score[c] > 0 ? CONTINENTAL_KM - 3 : edge
     p.crust[r] = sim.crust[c] = CRUST.continental
-    p.thickness[r] = sim.thicknessKm[c] = CONTINENTAL_KM - 3
+    p.thickness[r] = sim.thicknessKm[c] = thickness
     p.born[r] = sim.time
     sim.ageMyr[c] = 0
     for (let k = sim.grid.offsets[r]; k < sim.grid.offsets[r + 1]; k++) {
       const n = sim.grid.neighbors[k]
       if (p.owned[n] && p.crust[n] === CRUST.oceanic && worldCell(sim.grid, p.frame, n, c) === c) {
         p.crust[n] = CRUST.continental
-        p.thickness[n] = CONTINENTAL_KM - 3
+        p.thickness[n] = thickness
         p.born[n] = sim.time
       }
     }

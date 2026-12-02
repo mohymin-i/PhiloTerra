@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { icosphere } from './grid'
-import { evaporatedShare, hydrology } from './hydrology'
+import { evaporatedShare, hydrology, openSea } from './hydrology'
+import { CRUST } from './tectonics'
 
 const grid = icosphere(5)
 const deg = (rad: number) => (rad * 180) / Math.PI
@@ -84,5 +85,35 @@ describe('rivers and lakes', () => {
       expect(wet.discharge[d]).toBeGreaterThanOrEqual(wet.discharge[c])
       if (!wet.lake[c]) expect(elevation[d]).toBeLessThanOrEqual(elevation[c])
     }
+  })
+})
+
+describe('the open sea', () => {
+  // The continent above, ringed by a shelf 100 m deep, with its bowl sunk
+  // below sea level, and a walled-in basin of ocean floor to the west.
+  const walled = (c: number) => from(c, -18) < 6
+  const height = Int16Array.from(elevation, (e, c) =>
+    walled(c) ? -2000 : inHollow(c) ? e - 800 : from(c, 0) >= 36 && e > 0 ? -100 : e,
+  )
+  const crust = Uint8Array.from(height, (_, c) =>
+    from(c, 0) >= 40 || walled(c) ? CRUST.oceanic : CRUST.continental,
+  )
+  const sea = openSea(grid, height, crust)
+
+  it('joins drowned continent to the ocean, and keeps walled-in ocean floor as sea', () => {
+    for (let c = 0; c < grid.count; c++) {
+      if (from(c, 0) >= 36) expect(sea[c]).toBe(1) // the shelf and the ocean
+      if (walled(c)) expect(sea[c]).toBe(1) // like the Black Sea
+    }
+  })
+
+  it('leaves a basin of continent sunk below sea level as land', () => {
+    let below = 0
+    for (let c = 0; c < grid.count; c++) {
+      if (!inHollow(c) || height[c] > 0) continue
+      below++
+      expect(sea[c]).toBe(0) // like the Dead Sea's or Death Valley's
+    }
+    expect(below).toBeGreaterThan(0)
   })
 })

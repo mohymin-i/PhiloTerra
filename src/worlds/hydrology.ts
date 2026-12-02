@@ -23,7 +23,7 @@
  * one it overflows and its river runs on.
  */
 import type { Grid } from './grid'
-import { Heap } from './tectonics'
+import { CRUST, Heap } from './tectonics'
 
 /** Budyko's curve in Fu's form: ω = 2.6 (see above). */
 const BUDYKO_OMEGA = 2.6
@@ -46,12 +46,47 @@ export interface Drainage {
 }
 
 /**
+ * The open sea: water joined to ocean floor. Continental crust sunk below
+ * sea level with no way through to it is a closed basin, which is land: on
+ * Earth such basins lie dry (Death Valley, the Qattara Depression) or hold
+ * what lake their rivers can fill (the Dead Sea), and in time sediment
+ * fills them. Remnants of an ocean walled in by continents keep their ocean
+ * floor, and stay seas (the Caspian's south basin, the Black Sea).
+ */
+export function openSea(grid: Grid, elevation: ArrayLike<number>, crust: Uint8Array): Uint8Array {
+  const { count, offsets, neighbors } = grid
+  const sea = new Uint8Array(count)
+  const stack: number[] = []
+  for (let c = 0; c < count; c++) {
+    if (elevation[c] <= 0 && crust[c] === CRUST.oceanic) {
+      sea[c] = 1
+      stack.push(c)
+    }
+  }
+  while (stack.length) {
+    const c = stack.pop()!
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      if (sea[n] || elevation[n] > 0) continue
+      sea[n] = 1
+      stack.push(n)
+    }
+  }
+  return sea
+}
+
+/**
  * The flood (Barnes, Lehman & Mulla 2014): from the coasts inland, lowest
  * ground first, so each cell drains towards the neighbour the flood reached
  * it from and every hollow fills to its lowest outlet. A world with no sea
- * drains to its lowest point.
+ * drains to its lowest point. The sea is everywhere below sea level unless
+ * `sea` says otherwise (see `openSea`).
  */
-export function drainage(grid: Grid, elevation: ArrayLike<number>): Drainage {
+export function drainage(
+  grid: Grid,
+  elevation: ArrayLike<number>,
+  sea: ArrayLike<number> | null = null,
+): Drainage {
   const { count, offsets, neighbors } = grid
   const filled = new Float64Array(count)
   const via = new Int32Array(count).fill(-1)
@@ -60,7 +95,7 @@ export function drainage(grid: Grid, elevation: ArrayLike<number>): Drainage {
   const heap = new Heap()
   let lowest = -1
   for (let c = 0; c < count; c++) {
-    if (elevation[c] <= 0) {
+    if (sea ? sea[c] : elevation[c] <= 0) {
       reached[c] = 1
       heap.push(0, c)
     } else if (lowest < 0 || elevation[c] < elevation[lowest]) lowest = c
