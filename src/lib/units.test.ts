@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_UNITS,
   UNIT_SYSTEMS,
+  formatArea,
   formatDistance,
   formatHeight,
   formatPrecipitation,
@@ -64,6 +65,12 @@ describe('units', () => {
     expect(formatPlateSpeed(2.54, imperial)).toBe('1.0 in/yr')
     expect(formatFlow(2330, metric)).toBe(`${(2300).toLocaleString()} m³/s`)
     expect(formatFlow(100, imperial)).toBe(`${(3500).toLocaleString()} ft³/s`)
+  })
+
+  it('shows areas in the distance unit squared, in millions when large', () => {
+    expect(formatArea(82_103, metric)).toBe(`${(82_000).toLocaleString()} km²`)
+    expect(formatArea(44_579_000, metric)).toBe('44.6 million km²')
+    expect(formatArea(2_589_988, imperial)).toBe('1.0 million mi²')
   })
 
   it('recognises the systems, and a mix of them', () => {

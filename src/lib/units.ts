@@ -188,6 +188,15 @@ export function formatDistance(km: number, units: Units): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : withUnit(amount(km), 'km')
 }
 
+/** An area, in the distance unit squared: "82,000 km²", "44.6 million km²", or mi² with miles. */
+export function formatArea(km2: number, units: Units): string {
+  const unit = units.distance === 'mi' ? 'mi²' : 'km²'
+  const v = units.distance === 'mi' ? km2 / 1.609344 ** 2 : km2
+  const rounded = Number(v.toPrecision(2))
+  if (rounded >= 1e6) return `${(v / 1e6).toFixed(1)} million ${unit}`
+  return `${rounded.toLocaleString()} ${unit}`
+}
+
 /** A height or depth, without its sign (the sentence says above or below). */
 export function formatHeight(m: number, units: Units): string {
   return withUnit(amount(Math.abs(convertHeight(m, units.height))), units.height)
