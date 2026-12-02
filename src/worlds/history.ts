@@ -91,12 +91,39 @@ const ARC_KM_PER_MYR = 0.3
 /** Height that crust lifts an island arc by, m per Myr (isostasy, arc crust ~2.9 g/cm³). */
 const ARC_M_PER_MYR = ARC_KM_PER_MYR * 1000 * (1 - 2.9 / 3.3)
 /**
- * Magma a typical hotspot erupts, km³ a year: Hawaii, the strongest, about
- * 0.2 (Robinson & Eakins 2006); most give a fraction of that (Sleep 1990).
+ * Magma a typical hotspot erupts, km³ a year. Hawaii, the strongest, erupts
+ * about 0.2 (Robinson & Eakins 2006); plumes carry ~55 Mg/s of buoyancy over
+ * 37 hotspots, 8.7 of it Hawaii's (Sleep 1990), so the average one gets a
+ * sixth of Hawaii's, taking magma to go with buoyancy.
  */
-const HOTSPOT_KM3_PER_YEAR = 0.05
+const HOTSPOT_KM3_PER_YEAR = 0.034
 /** The share of a hotspot's output its neighbours get, against 1 for its own cell. */
 const HOTSPOT_SPREAD = 0.4
+/** How many parts a step's eruptions are laid down in, along the plate's path. */
+const ERUPTIONS = 5
+/**
+ * A hotspot's volcanoes weigh down the plate they stand on, which bends like
+ * an elastic sheet this thick, km (Watts 1978, J. Geophys. Res. 83: 20–30
+ * along the Hawaiian–Emperor chain), so most of what erupts ends up below the
+ * old surface. Young's modulus (Pa) and Poisson's ratio are the usual ones.
+ */
+const ELASTIC_KM = 25
+const YOUNG = 1e11
+const POISSON = 0.25
+/** Densities, kg/m³: the mantle, volcanic rock, seawater. */
+const MANTLE = 3300
+const VOLCANIC_ROCK = 2900
+const SEAWATER = 1030
+/**
+ * As high as a hotspot's volcanoes stand on a moving plate, m, as a cell's
+ * average, on ocean floor and on continents. From Earth's highest in ETOPO
+ * averaged over a world's cells, against ground of the same kind around them:
+ * the island of Hawaii stands 4.65 km up and Ethiopia's plateau (by Lake Tana)
+ * 1.87 km, 1 km of each taken as swell.
+ */
+const HOTSPOT_CAP_M: Record<number, number> = { [CRUST.oceanic]: 3650, [CRUST.continental]: 870 }
+/** The tallest any volcano grows on an Earth-sized planet, m, as a cell's average. */
+const VOLCANO_CAP_M = 6000
 /**
  * The broad swell a hotspot's plume pushes up, fixed over the plume: about
  * 1 km high and 1,000 km across, like Hawaii's (Crough 1983).
@@ -189,8 +216,10 @@ export interface Sim {
   waterPct: number
   /** Tallest a volcano can grow, m: taller on smaller planets with weaker gravity. */
   volcanoCap: number
-  /** Height a hotspot adds to the cell over it, m per million years. */
-  hotspotRate: number
+  /** Tallest a hotspot's volcanoes can grow, m, by the crust there. */
+  hotspotCap: Record<number, number>
+  /** Height a hotspot adds to the cell over it, m per million years, by the crust there. */
+  hotspotRate: Record<number, number>
   /** The hotspots' swells, m per cell (fixed over the plumes, so not carried by plates). */
   swell: Float32Array
   plates: SimPlate[]
@@ -307,6 +336,7 @@ export function startHistory(world: World): Sim {
   const { grid, params } = world
   const random = seededRandom(`${params.seed}/history`)
   const derived = derive(params)
+  const lightness = Math.min(3, 9.81 / derived.gravity)
   // Hotspots: eight, about as many deep-mantle plumes as Courtillot et al. (2003)
   // find among Earth's ~49 hotspots (Hawaii, Iceland, Réunion …).
   const hotspots = Array.from({ length: 8 }, () => {
@@ -331,8 +361,15 @@ export function startHistory(world: World): Sim {
     // The tallest volcanoes stand ~9 km above the sea floor on Earth (Mauna
     // Loa) and ~22 km on Mars (Olympus Mons, 38% of the gravity): height goes
     // about as 1/g. As a cell's average, ~6 km on Earth.
-    volcanoCap: 6000 * Math.min(3, 9.81 / derived.gravity),
-    hotspotRate: hotspotRate(grid, world.radiusKm),
+    volcanoCap: VOLCANO_CAP_M * lightness,
+    // A stagnant lid, like Mars's, is thick enough to hold up an Olympus Mons.
+    hotspotCap: [CRUST.oceanic, CRUST.continental].map(
+      (c) => (derived.tectonics === 'plates' ? HOTSPOT_CAP_M[c] : VOLCANO_CAP_M) * lightness,
+    ),
+    hotspotRate: {
+      [CRUST.oceanic]: hotspotRate(grid, world.radiusKm, derived.gravity, SEAWATER),
+      [CRUST.continental]: hotspotRate(grid, world.radiusKm, derived.gravity, 0),
+    },
     swell: swellField(grid, world.radiusKm, hotspots),
     plates,
     plate: world.plate.slice(),
@@ -359,13 +396,42 @@ export function startHistory(world: World): Sim {
 
 /**
  * A typical hotspot's output (km³ a year) as height over its cell and, at
- * HOTSPOT_SPREAD, its six neighbours, m per million years: ~1.2 km per Myr
- * on an Earth-sized planet's 110 km cells.
+ * HOTSPOT_SPREAD, its six neighbours, m per million years: ~0.8 km per Myr
+ * of rock on an Earth-sized planet's 110 km cells, of which about 0.3 is left
+ * standing (`standingShare`).
  */
-function hotspotRate(grid: Grid, radiusKm: number): number {
+function hotspotRate(grid: Grid, radiusKm: number, gravity: number, above: number): number {
   const cellKm2 = (4 * Math.PI * radiusKm ** 2) / grid.count
   const km3PerMyr = HOTSPOT_KM3_PER_YEAR * 1e6
-  return (km3PerMyr / (cellKm2 * (1 + 6 * HOTSPOT_SPREAD))) * 1000
+  const rock = (km3PerMyr / (cellKm2 * (1 + 6 * HOTSPOT_SPREAD))) * 1000
+  return rock * standingShare(grid.spacing * radiusKm, gravity, above)
+}
+
+/**
+ * How much of a volcanic chain's rock stands above the old surface, at its
+ * crest, once the plate has bent under it and the moat has filled: the flexure
+ * of an elastic plate under a line load (Turcotte & Schubert, Geodynamics,
+ * ch. 3), summed over the wavelengths of a Gaussian ridge as wide as a hotspot
+ * spreads its lava here: ~0.3 under water on 110 km cells. `above` is the
+ * density of what lies over it, water or air (0). Hawaii's own figures give
+ * about a third: 0.2 km³ a year on a plate moving 10 cm a year is ~10 km of
+ * rock along the crest, of which HOTSPOT_CAP_M stands.
+ */
+function standingShare(cellKm: number, gravity: number, above: number): number {
+  const rigidity = (YOUNG * (ELASTIC_KM * 1000) ** 3) / (12 * (1 - POISSON ** 2))
+  // The spread across the chain: rows of cells each side, and the cells' own width.
+  const rows = (2 * 2 * HOTSPOT_SPREAD * 0.75) / (1 + 6 * HOTSPOT_SPREAD)
+  const sigma = Math.sqrt(rows + 1 / 12) * cellKm * 1000
+  let standing = 0
+  let total = 0
+  for (let u = 0; u < 6; u += 0.05) {
+    const weight = Math.exp((-u * u) / 2)
+    const stiffness = (rigidity * (u / sigma) ** 4) / gravity
+    const sunk = (VOLCANIC_ROCK - above) / (MANTLE - above + stiffness)
+    standing += weight * (1 - sunk)
+    total += weight
+  }
+  return standing / total
 }
 
 /** The hotspots' swells: SWELL_M high over each plume, falling off over SWELL_KM. */
@@ -619,11 +685,25 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   )
 
   // Hotspots build volcanoes on whatever passes over them.
+  const erupt = (c: number, share: number) => {
+    const { volcanic, crust } = plates[plate[c]]
+    const r = ref[c]
+    const grown = volcanic[r] + share * sim.hotspotRate[crust[r]] * dt
+    // Never lowering what an island arc built higher.
+    volcanic[r] = Math.max(volcanic[r], Math.min(sim.hotspotCap[crust[r]], grown))
+  }
   for (const h of sim.hotspots) {
-    plates[plate[h]].volcanic[ref[h]] += sim.hotspotRate * dt
-    for (let k = offsets[h]; k < offsets[h + 1]; k++) {
-      const n = neighbors[k]
-      plates[plate[n]].volcanic[ref[n]] += HOTSPOT_SPREAD * sim.hotspotRate * dt
+    // What erupted earlier in the step has ridden on since, so a fast plate
+    // gets a chain of volcanoes and not one big one every few cells.
+    const { w } = plates[plate[h]]
+    for (let i = 0; i < ERUPTIONS; i++) {
+      const since = ((i + 0.5) / ERUPTIONS) * dt
+      const carried = worldCell(grid, axisAngle(w, length(w) * since), h, h)
+      const c = plate[carried] === plate[h] ? carried : h
+      erupt(c, 1 / ERUPTIONS)
+      for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+        erupt(neighbors[k], HOTSPOT_SPREAD / ERUPTIONS)
+      }
     }
   }
 
@@ -1095,11 +1175,16 @@ function fusePlates(sim: Sim, dt: number) {
     // the smaller plate's frame, taking that crust if any. (Mapping this way
     // round leaves no holes.)
     const toSmall = multiply(transpose(from.frame), into.frame)
-    let hint = -1
+    const found = new Int32Array(grid.count).fill(-1)
     for (let rb = 0; rb < grid.count; rb++) {
       if (into.owned[rb]) continue
+      // Start the lookup from where a neighbour was found (a walk of a step or two).
+      let hint = -1
+      for (let k = grid.offsets[rb]; hint < 0 && k < grid.offsets[rb + 1]; k++) {
+        hint = found[grid.neighbors[k]]
+      }
       const r = worldCell(grid, toSmall, rb, hint)
-      hint = r
+      found[rb] = r
       if (!from.owned[r]) continue
       into.owned[rb] = 1
       into.crust[rb] = from.crust[r]

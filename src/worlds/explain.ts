@@ -401,7 +401,10 @@ export function explain(
     'hotspot-island': () =>
       'A plume of hot rock rising from deep in the mantle melts its way up here and builds a ' +
       `volcano ${volcano} high on the sea floor` +
-      (p.elevation > 0 ? ', breaking the surface as an island' : '') +
+      (p.elevation > 0
+        ? ', breaking the surface as an island'
+        : ', its top still under water here') +
+      '. Its weight bends the plate down, so most of what erupts ends up below the old sea floor' +
       `. The plume stays put while ${mine} moves over it, ${drift}, so its older volcanoes are ` +
       'carried off in a line, like the Hawaiian islands.',
     'hotspot-continent': () =>

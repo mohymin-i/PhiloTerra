@@ -202,10 +202,25 @@ describe('a world history', () => {
     expect(gigatonnes).toBeLessThan(14 * 2)
   })
 
-  it('builds hotspot volcanoes', () => {
-    const sim = startHistory(world)
-    for (let s = 0; s < 10; s++) step(sim)
-    for (const h of sim.hotspots) expect(sim.volcanic[h]).toBeGreaterThan(1000)
+  it('builds hotspot volcanoes about as high as Earth’s', () => {
+    // On the grid worlds use, as a cell's average. A dozen of Earth's at sea
+    // (Hawaii, Iceland, Réunion …) stand 2.0 km above the sea floor around
+    // them on average in ETOPO, 1 km of it swell; Hawaii's, the highest, 3.65
+    // without it, and Ethiopia's, the highest on land, 0.87.
+    const atSea: number[] = []
+    for (const seed of ['Cthonia', 'Thadris', 'Veln']) {
+      const sim = startHistory(buildWorld({ ...params, seed }, icosphere(6)))
+      for (let s = 0; s < 20; s++) step(sim)
+      for (const h of sim.hotspots) {
+        expect(sim.volcanic[h]).toBeGreaterThan(100)
+        if (sim.crust[h] === CRUST.oceanic) atSea.push(sim.volcanic[h])
+      }
+    }
+    const mean = atSea.reduce((a, b) => a + b, 0) / atSea.length
+    expect(atSea.length).toBeGreaterThan(5)
+    expect(mean).toBeGreaterThan(1000 / 2)
+    expect(mean).toBeLessThan(1000 * 2)
+    expect(Math.max(...atSea)).toBeLessThanOrEqual(3650)
   })
 
   it('holds a small planet still and grows tall volcanoes on it', () => {
