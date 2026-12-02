@@ -107,12 +107,18 @@ describe('rain shadows', () => {
     elevation[c] = !onLand ? -4000 : lon(c) > 15 && lon(c) < 20 ? 2500 : 200
   }
   const ridge = computeClimate({ ...frame, elevation }, grid, earth)
-  const strip = (from: number, to: number) => {
+  // The same land with no air lifted or lowered, as if it were flat.
+  const plain = computeClimate(
+    { ...frame, elevation: elevation.map((e) => Math.min(e, 200)) },
+    grid,
+    earth,
+  )
+  const strip = (from: number, to: number, climate = ridge) => {
     let sum = 0
     let n = 0
     for (let c = 0; c < grid.count; c++) {
       if (lat(c) > 40 && lat(c) < 50 && lon(c) >= from && lon(c) < to) {
-        sum += ridge.rain[c]
+        sum += climate.rain[c]
         n++
       }
     }
@@ -120,8 +126,12 @@ describe('rain shadows', () => {
   }
   const upwind = strip(5, 12)
 
-  it('wrings rain out of the air the wind lifts over a range', () => {
-    expect(strip(15, 20)).toBeGreaterThan(2 * upwind)
+  it('wrings rain out of the air the wind lifts up a range', () => {
+    // Rain thins with height to e^(−2.5/2) of the plain's; lifting adds to
+    // that on the side facing the wind, and not on the other.
+    const thinned = Math.exp(-2500 / 2000)
+    expect(strip(15, 17.5) / strip(15, 17.5, plain)).toBeGreaterThan(2 * thinned)
+    expect(strip(15, 17.5)).toBeGreaterThan(1.5 * strip(17.5, 20))
   })
 
   it('leaves the air coming down the lee side drier', () => {

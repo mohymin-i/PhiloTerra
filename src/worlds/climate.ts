@@ -142,6 +142,27 @@ const SURFACE_PRESSURE = 1e5
 const WIND_SPEED = 5
 const VAPOUR_SCALE_HEIGHT = 2000
 const COLUMN_SHARE = VAPOUR_SCALE_HEIGHT / 8000
+/**
+ * How stable Earth's air is: its buoyancy frequency N, 1/s, from its lapse
+ * rate, N² = (g/T)(g/cp − Γ), about 0.0105 at 288 K. Air is blocked, and goes
+ * round a mountain rather than over it, once the mountain's height passes
+ * about U/N (Fu, Rotunno & Xue 2019, J. Atmos. Sci. 76; Snyder et al. 1985,
+ * J. Fluid Mech. 152, from the air's kinetic energy). This is dry air's N:
+ * condensation weakens it, so in storms moist air climbs further (Minder &
+ * Roe, “Orographic precipitation”).
+ */
+const EARTH_STABILITY = Math.sqrt((9.81 / 288) * (9.81 / AIR_HEAT - LAPSE_RATE / 1000))
+/**
+ * Winds around their mean, in equally likely classes, as multiples of it: the
+ * Rayleigh distribution, often used for wind speeds (Corotis 1980, DOE/ET/20283-2;
+ * Justus et al. 1978, J. Appl. Meteorol. 17, for the Weibull it is a case of).
+ * Rain up a slope is the strong winds' doing: air at 80% humidity must rise
+ * ~450 m before its vapour condenses, about as far as the mean wind can climb.
+ */
+const WIND_CLASSES = Array.from(
+  { length: 12 },
+  (_, i) => Math.sqrt(-2 * Math.log(1 - (i + 0.5) / 12)) / Math.sqrt(Math.PI / 2),
+)
 const YEAR_SECONDS = 365.25 * 86400
 /** Latitude bands for the moist energy-balance model, equal in area. */
 const BANDS = 48
@@ -1058,10 +1079,17 @@ function precipitation(
   // hexagonal cells, upwind).
   const out = new Float32Array(neighbors.length)
   const carried = new Float32Array(neighbors.length) // the drift's part
-  const kept = new Float32Array(neighbors.length)
+  // For each link up a slope, where its classes of wind start in `kept`, the
+  // share of vapour each leaves in the air it lifts.
+  const lift = new Int32Array(neighbors.length).fill(-1)
+  const kept: number[] = []
   const outSum = new Float32Array(count)
   const toDiffuse = (MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing * spacing)
   const toDrift = 2 / (3 * spacing)
+  // How far the wind climbs before the air goes round: less where gravity is
+  // stronger, taking the air's lapse rate, and so N, to grow in step with it.
+  const climb = WIND_SPEED / ((EARTH_STABILITY * g) / 9.81)
+  const windSum = WIND_CLASSES.reduce((sum, w) => sum + w, 0)
   for (let c = 0; c < count; c++) {
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
       const n = neighbors[k]
@@ -1073,9 +1101,15 @@ function precipitation(
       carried[k] = toDrift * Math.max(0, along)
       // Wind blowing up a slope by Δz lifts the air in its lowest Δz, which
       // holds 1 − e^(−Δz/H) of the column's vapour (H: vapour's ~2 km scale
-      // height), and cools it until it holds e^(−Δz/H) as much.
+      // height), and cools it until it holds e^(−Δz/H) as much, up to the
+      // height it can climb.
       const rise = Math.max(0, frame.elevation[n]) - Math.max(0, frame.elevation[c])
-      kept[k] = Math.exp(-Math.max(0, rise) / VAPOUR_SCALE_HEIGHT)
+      if (rise > 0 && carried[k] > 0) {
+        lift[k] = kept.length
+        for (const w of WIND_CLASSES) {
+          kept.push(Math.exp(-Math.min(w * climb, rise) / VAPOUR_SCALE_HEIGHT))
+        }
+      }
       out[k] = (toDiffuse * (eddy[c] + eddy[n])) / 2 + carried[k]
       outSum[c] += out[k]
     }
@@ -1101,10 +1135,14 @@ function precipitation(
     let sum = 0
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
       const j = back[k]
-      const e = kept[j]
-      if (e === 1 || !carried[j]) continue
+      if (lift[j] < 0) continue
       const n = neighbors[k]
-      sum += carried[j] * (1 - e) * Math.max(0, vapour[n] - e * capacity[n])
+      for (let w = 0; w < WIND_CLASSES.length; w++) {
+        const e = kept[lift[j] + w]
+        // Stronger winds carry more of the vapour.
+        const share = WIND_CLASSES[w] / windSum
+        sum += share * carried[j] * (1 - e) * Math.max(0, vapour[n] - e * capacity[n])
+      }
     }
     return sum
   }

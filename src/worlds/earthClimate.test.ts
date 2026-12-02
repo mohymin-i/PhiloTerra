@@ -8,7 +8,10 @@
  * Southeast Asia come out at about a third of their rain) and no
  * subtropical highs over the continents, so interiors and plateaus at
  * 30–50° are about twice as wet as Earth's and deserts too few; high
- * ground is a few degrees too cold. Winters at 50–80° are ~6 °C too cold:
+ * ground is a few degrees too cold. Rain up slopes is uneven: inland slopes
+ * rising over 600 m get 1.4–1.9 times Earth's share of the rain upwind, the
+ * Andes by the equator up to 16 m a year where Earth has 1–4 m, yet coasts
+ * in the westerlies (Norway, Patagonia) a third to two thirds of theirs. Winters at 50–80° are ~6 °C too cold:
  * no currents keep seas such as the Norwegian Sea open, so they freeze over
  * and the coasts beside them take the ice's cold. So the rivers of Siberia and Central
  * Asia come out several times too big. At this grid's ~110 km, the low
@@ -132,6 +135,46 @@ describe('the climate model on Earth’s geography', () => {
       expect(model / earth).toBeGreaterThan(0.5)
       expect(model / earth).toBeLessThan(2)
     }
+  })
+
+  it('gets high ground’s and the wettest land’s rain about right', () => {
+    // Without the limit on how far wind climbs (climate.ts), slopes wrung out
+    // far too much: land over 1,500 m got 1,023 mm a year against Earth's 349,
+    // and the wettest 1% of land at least 5,366 mm against 3,357.
+    const high = pairs.filter((p) => elevation[p.cell] > 1500)
+    const ratio = mean(high.map((p) => p.model.rain)) / mean(high.map((p) => p.earth.rain))
+    expect(ratio).toBeGreaterThan(0.7)
+    expect(ratio).toBeLessThan(1.35)
+    const wettest = (side: 'model' | 'earth') =>
+      pairs.map((p) => p[side].rain).sort((a, b) => b - a)[Math.floor(pairs.length / 100)]
+    expect(Math.abs(wettest('model') / wettest('earth') - 1)).toBeLessThan(0.15)
+  })
+
+  it('rains on coasts the wind climbs about as much as Earth does', () => {
+    // Land 300–1,500 m above a sea the wind blows from.
+    const coast = pairs.filter((p) => {
+      const c = p.cell
+      const z = grid.xyz[3 * c + 2]
+      const lonHere = Math.atan2(grid.xyz[3 * c + 1], grid.xyz[3 * c])
+      const [e, n] = [climate.windEast[c], climate.windNorth[c]]
+      const wind = [
+        -Math.sin(lonHere) * e - z * Math.cos(lonHere) * n,
+        Math.cos(lonHere) * e - z * Math.sin(lonHere) * n,
+        Math.sqrt(1 - z * z) * n,
+      ]
+      let upwind = -1
+      let most = 0.5
+      for (let k = grid.offsets[c]; k < grid.offsets[c + 1]; k++) {
+        const from = [0, 1, 2].map((i) => grid.xyz[3 * c + i] - grid.xyz[3 * grid.neighbors[k] + i])
+        const along = from.reduce((s, x, i) => s + x * wind[i], 0) / Math.hypot(...from)
+        if (along > most) [most, upwind] = [along, grid.neighbors[k]]
+      }
+      return upwind >= 0 && elevation[upwind] <= 0 && elevation[c] >= 300 && elevation[c] < 1500
+    })
+    expect(coast.length).toBeGreaterThan(150)
+    const ratio = mean(coast.map((p) => p.model.rain)) / mean(coast.map((p) => p.earth.rain))
+    expect(ratio).toBeGreaterThan(0.75)
+    expect(ratio).toBeLessThan(1.25)
   })
 
   it('puts wet and dry places where Earth has them (log-rain correlation)', () => {
