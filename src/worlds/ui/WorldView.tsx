@@ -9,6 +9,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '../../map/maplibreWorker'
 import { shareUrl } from '../../explore/bookmarks'
+import { WORLD_HISTORY_RELEASED } from '../../features'
 import { share } from '../../lib/share'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery, type QueryResult } from '../../lib/useQuery'
@@ -94,8 +95,9 @@ const MODES: { value: Mode; label: string; legend: string }[] = [
   {
     value: 'plates',
     label: 'Plates',
-    legend:
-      'Each colour is a plate, lighter where it carries a continent. Press Play to watch them drift; tap a spot to see where its plate is heading.',
+    legend: WORLD_HISTORY_RELEASED
+      ? 'Each colour is a plate, lighter where it carries a continent. Press Play to watch them drift; tap a spot to see where its plate is heading.'
+      : 'Each colour is a plate, lighter where it carries a continent. Turn on Plate motion to see where they are heading, or tap a spot for its plate’s speed.',
   },
   {
     value: 'age',
@@ -126,10 +128,6 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const climate = climateKey(settled)
   const summary = built.data
   const key = summary?.key ?? null
-  const keyRef = useRef(key)
-  useEffect(() => {
-    keyRef.current = key
-  }, [key])
 
   // Frames of the history worked out so far, reported by the worker.
   const [progress, setProgress] = useState<{ key: string; frames: number; error?: string }>()
@@ -139,6 +137,14 @@ function OpenWorld({ params }: { params: WorldParams }) {
   )
   const total = summary?.totalFrames ?? 1
   const ready = summary ? Math.max(summary.frames, progress?.key === key ? progress.frames : 0) : 0
+  const complete = ready >= total
+  // The world on show: from its first frame with the history on a slider,
+  // else once its history is complete, at the end of it.
+  const shownKey = WORLD_HISTORY_RELEASED || complete ? key : null
+  const keyRef = useRef(shownKey)
+  useEffect(() => {
+    keyRef.current = shownKey
+  }, [shownKey])
 
   // The frame whose tiles have all loaded (see worldLayers.ts).
   const [drawn, setDrawn] = useState<{ key: string; frame: number }>()
@@ -150,15 +156,21 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [followed, setFollowed] = useState<{ key: string; frame: number; at: number }>()
   const following = followed?.key === key ? followed : { frame: 0, at: 0 }
   useEffect(() => {
-    if (!key || following.frame >= ready - 1 || onShow !== following.frame) return
+    if (!WORLD_HISTORY_RELEASED || !key || following.frame >= ready - 1) return
+    if (onShow !== following.frame) return
     const wait = Math.max(0, following.at + FOLLOW_MS - Date.now())
     const t = setTimeout(() => setFollowed({ key, frame: ready - 1, at: Date.now() }), wait)
     return () => clearTimeout(t)
   }, [key, ready, onShow, following.frame, following.at])
 
-  // The frame shown: the one picked on the slider, or else the newest one.
+  // The frame shown: the one picked on the slider, or else the newest one
+  // (the last, without the slider).
   const [picked, setPicked] = useState<{ key: string; frame: number } | null>(null)
-  const frame = picked && picked.key === key ? picked.frame : Math.min(following.frame, ready - 1)
+  const frame = !WORLD_HISTORY_RELEASED
+    ? total - 1
+    : picked && picked.key === key
+      ? picked.frame
+      : Math.min(following.frame, ready - 1)
   const ma = summary ? (total - 1 - frame) * summary.frameMyr : 0
 
   const [playRequested, setPlaying] = useState(false)
@@ -245,27 +257,29 @@ function OpenWorld({ params }: { params: WorldParams }) {
 
   // Each frame and mode is drawn in fresh layers that replace the old once loaded.
   useEffect(() => {
-    if (layers && key) layers.show(key, mode, frame, climate)
-  }, [layers, key, mode, frame, climate])
+    if (layers && shownKey) layers.show(shownKey, mode, frame, climate)
+  }, [layers, shownKey, mode, frame, climate])
 
   // The climate's global picture, for the legend of the climate maps.
   const climateSummary = useQuery(
-    key && CLIMATE_MODES.includes(mode) ? `climate:${key}:${frame}:${climate}` : null,
-    () => client.climate(key!, frame, climate),
+    shownKey && CLIMATE_MODES.includes(mode) ? `climate:${shownKey}:${frame}:${climate}` : null,
+    () => client.climate(shownKey!, frame, climate),
   )
 
   // Boundaries, motion arrows and hotspots for the frame on show (the last
   // ones stay up while the next load).
   const vectors = useLastDefined(
-    useQuery(key ? `vectors:${key}:${frame}` : null, () => client.vectors(key!, frame)).data,
+    useQuery(shownKey ? `vectors:${shownKey}:${frame}` : null, () =>
+      client.vectors(shownKey!, frame),
+    ).data,
   )
   useEffect(() => {
     if (map && vectors) setOverlayData(map, vectors)
   }, [map, vectors])
   // The rivers, for the frame and climate on show (asked for only while shown).
   const riverQuery = useQuery(
-    overlays.rivers && key ? `rivers:${key}:${frame}:${climate}` : null,
-    () => client.rivers(key!, frame, climate),
+    overlays.rivers && shownKey ? `rivers:${shownKey}:${frame}:${climate}` : null,
+    () => client.rivers(shownKey!, frame, climate),
   )
   const rivers = useLastDefined(riverQuery.data)
   useEffect(() => {
@@ -284,7 +298,6 @@ function OpenWorld({ params }: { params: WorldParams }) {
   }, [map, shown])
 
   // Asked again once the history is complete, so its chart covers all of it.
-  const complete = ready >= total
   const probed = useQuery(
     shown ? `probe:${shown.key}:${frame}:${climate}:${shown.lat},${shown.lon}:${complete}` : null,
     () => client.probe(shown!.key, frame, climate, shown!.lat, shown!.lon),
@@ -328,10 +341,20 @@ function OpenWorld({ params }: { params: WorldParams }) {
       </header>
       <div className="world-map">
         <div ref={container} className="map-canvas" />
-        {built.loading && (
+        {built.loading && WORLD_HISTORY_RELEASED && (
           <p className="world-message panel" role="status">
             Building {params.seed}…
           </p>
+        )}
+        {!WORLD_HISTORY_RELEASED && (built.loading || (summary && !complete)) && (
+          <Forming
+            name={params.seed}
+            ready={ready}
+            total={total}
+            frameMyr={summary?.frameMyr}
+            failed={progress?.key === key ? progress.error : undefined}
+            onRetry={built.retry}
+          />
         )}
         {built.error !== undefined && (
           <div className="world-message panel" role="alert">
@@ -342,7 +365,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
             <button onClick={built.retry}>Try again</button>
           </div>
         )}
-        {summary && (
+        {summary && shownKey && (
           <div className="world-bottom">
             <div className="world-legend panel small">
               <p>{MODES.find((m) => m.value === mode)!.legend}</p>
@@ -386,24 +409,26 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 <p className="muted">Arrows: where the ground will be in 20 million years.</p>
               )}
             </div>
-            <WorldTimeSlider
-              frame={frame}
-              ready={ready}
-              total={total}
-              frameMyr={summary.frameMyr}
-              playing={playing}
-              failed={progress?.key === key ? progress.error : undefined}
-              onRetry={built.retry}
-              onChange={(f) => {
-                setPlaying(false)
-                setPicked({ key: summary.key, frame: f })
-              }}
-              onPlay={() => {
-                if (frame >= total - 1) setPicked({ key: summary.key, frame: 0 })
-                setPlaying(true)
-              }}
-              onPause={() => setPlaying(false)}
-            />
+            {WORLD_HISTORY_RELEASED && (
+              <WorldTimeSlider
+                frame={frame}
+                ready={ready}
+                total={total}
+                frameMyr={summary.frameMyr}
+                playing={playing}
+                failed={progress?.key === key ? progress.error : undefined}
+                onRetry={built.retry}
+                onChange={(f) => {
+                  setPlaying(false)
+                  setPicked({ key: summary.key, frame: f })
+                }}
+                onPlay={() => {
+                  if (frame >= total - 1) setPicked({ key: summary.key, frame: 0 })
+                  setPlaying(true)
+                }}
+                onPause={() => setPlaying(false)}
+              />
+            )}
           </div>
         )}
         {side === 'about' && <HowItWorks onClose={() => setSide(null)} />}
@@ -421,6 +446,53 @@ function OpenWorld({ params }: { params: WorldParams }) {
           />
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * While a world's history is worked out (without the slider, it is shown
+ * only at the end): how far it has got, or why it stopped.
+ */
+function Forming({
+  name,
+  ready,
+  total,
+  frameMyr,
+  failed,
+  onRetry,
+}: {
+  name: string
+  ready: number
+  total: number
+  /** Million years between frames, once the build has answered. */
+  frameMyr?: number
+  failed?: string
+  onRetry?: () => void
+}) {
+  if (failed !== undefined) {
+    return (
+      <div className="world-message panel" role="alert">
+        <p>
+          {name}’s history stopped short: {failed}.
+        </p>
+        <button onClick={onRetry}>Try again</button>
+      </div>
+    )
+  }
+  return (
+    <div className="world-message panel" role="status">
+      <p>
+        Forming {name}
+        {frameMyr === undefined
+          ? '…'
+          : `: ${Math.max(0, ready - 1) * frameMyr} of ${(total - 1) * frameMyr} million years of drifting plates, rising mountains and rivers wearing them down…`}
+      </p>
+      <progress
+        value={Math.max(0, ready - 1)}
+        max={Math.max(1, total - 1)}
+        aria-label={`Forming ${name}`}
+      />
     </div>
   )
 }

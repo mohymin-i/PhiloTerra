@@ -1,5 +1,6 @@
 import { LineChart } from '../../components/charts/LineChart'
 import { QueryStatus } from '../../components/ui'
+import { WORLD_HISTORY_RELEASED } from '../../features'
 import { compass, formatLatitude, formatLongitude } from '../../lib/geo'
 import type { QueryResult } from '../../lib/useQuery'
 import {
@@ -181,7 +182,7 @@ function Facts({ p, ma, seed }: { p: Probe; ma: number; seed: string }) {
   const units = useAppStore((s) => s.units)
   return (
     <>
-      <p className="muted small">{formatWorldTime(ma)}</p>
+      {WORLD_HISTORY_RELEASED && <p className="muted small">{formatWorldTime(ma)}</p>}
       <dl className="facts">
         <dt>Height</dt>
         <dd>
@@ -209,7 +210,7 @@ function Facts({ p, ma, seed }: { p: Probe; ma: number; seed: string }) {
       </dl>
       <Landform p={p} seed={seed} units={units} />
       {p.climate && <ClimateFacts c={p.climate} sea={p.elevation < 0} units={units} />}
-      <ThroughTime p={p} ma={ma} units={units} />
+      {WORLD_HISTORY_RELEASED && <ThroughTime p={p} ma={ma} units={units} />}
     </>
   )
 }

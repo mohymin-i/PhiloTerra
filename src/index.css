@@ -988,6 +988,11 @@ button.primary {
 .world-message p {
   margin: 0 0 10px;
 }
+.world-message progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
 /* Legend and time slider, stacked at the bottom (clear of the map controls). */
 .world-bottom {
   position: absolute;
