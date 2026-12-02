@@ -118,6 +118,19 @@ export function surfaceHeight(
   octaves: number,
 ): number {
   const [wLat, wLon] = warpedPosition(r, lat, lon, x, y, z, octaves)
+  return detailedHeight(r, wLat, wLon, x, y, z, octaves)
+}
+
+/** `surfaceHeight` for a point whose warped position is known. */
+function detailedHeight(
+  r: WorldRaster,
+  wLat: number,
+  wLon: number,
+  x: number,
+  y: number,
+  z: number,
+  octaves: number,
+): number {
   const base = sampleSmooth(r.elevation, r.width, r.height, wLat, wLon)
   if (!octaves) return base
   // Near sea level the relief shrinks with the height (low plains are
@@ -323,32 +336,16 @@ export function renderTile(
     const octaves = detailOctaves(r.spacing, ((2 * Math.PI) / (size * scale)) * cosLat)
     for (let px = 0; px < size; px++) {
       const o = 4 * (py * size + px)
-      const lon = lonOf[px]
+      const sx = cosLat * cosLon[px]
+      const sy = cosLat * sinLon[px]
+      const [wLat, wLon] = warpedPosition(r, lat, lonOf[px], sx, sy, sz, octaves)
       if (kind === 'dem') {
-        const h = surfaceHeight(r, lat, lon, cosLat * cosLon[px], cosLat * sinLon[px], sz, octaves)
-        encodeTerrarium(h, out, o)
+        encodeTerrarium(detailedHeight(r, wLat, wLon, sx, sy, sz, octaves), out, o)
         continue
       }
-      const [wLat, wLon] = warpedPosition(
-        r,
-        lat,
-        lon,
-        cosLat * cosLon[px],
-        cosLat * sinLon[px],
-        sz,
-        octaves,
-      )
       const s = sampleIndex(r.width, r.height, wLat, wLon)
       if (r.climate && CLIMATE_KINDS.includes(kind)) {
-        const height = surfaceHeight(
-          r,
-          lat,
-          lon,
-          cosLat * cosLon[px],
-          cosLat * sinLon[px],
-          sz,
-          octaves,
-        )
+        const height = detailedHeight(r, wLat, wLon, sx, sy, sz, octaves)
         const [red, green, blue] = climateColor(r, kind, s, height, wLat, wLon)
         out[o] = red
         out[o + 1] = green
