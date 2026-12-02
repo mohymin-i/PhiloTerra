@@ -29,7 +29,7 @@ import {
 } from './tiles'
 
 const grid = icosphere(5)
-const params: WorldParams = { seed: 'Veloria', ...DEFAULT_PARAMS }
+const params: WorldParams = { seed: 'Cthonia', ...DEFAULT_PARAMS }
 const world = buildWorld(params, grid)
 
 function rasterOf(w: World): WorldRaster {

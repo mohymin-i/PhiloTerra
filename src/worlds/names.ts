@@ -1,6 +1,6 @@
 /**
  * Made-up names. A new world's name is also its seed, so typing a name you
- * remember ("Veloria") brings the same world back.
+ * remember ("Cthonia") brings the same world back.
  */
 import { seededRandom, type Random } from './random'
 
@@ -33,7 +33,7 @@ const ENDINGS = ['a', 'is', 'on', 'ia', 'ar', 'us', 'el', 'or']
 
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]
 
-/** A pronounceable name of two or three syllables, capitalised: "Veloria", "Thadris". */
+/** A pronounceable name of two or three syllables, capitalised: "Thadris", "Kraelton". */
 export function inventName(random: Random, short = false): string {
   const syllables = random() < 0.6 || short ? 1 : 2
   let name = ''

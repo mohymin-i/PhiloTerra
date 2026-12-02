@@ -7,7 +7,7 @@ import { DEFAULT_PARAMS, type WorldParams } from './params'
 import { buildWorld } from './tectonics'
 
 const grid = icosphere(5)
-const earth: WorldParams = { seed: 'Veloria', ...DEFAULT_PARAMS }
+const earth: WorldParams = { seed: 'Cthonia', ...DEFAULT_PARAMS }
 const frame = frameOf(startHistory(buildWorld(earth, grid)), 0)
 const climate = computeClimate(frame, grid, earth)
 

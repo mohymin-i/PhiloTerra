@@ -10,7 +10,7 @@ import { hydrology } from './hydrology'
 import { RIVER_MIN, riverLines, worldVectors } from './vectors'
 
 const grid = icosphere(5)
-const world = buildWorld({ seed: 'Veloria', ...DEFAULT_PARAMS }, grid)
+const world = buildWorld({ seed: 'Cthonia', ...DEFAULT_PARAMS }, grid)
 const frames = [...history(world)]
 const last = frames[frames.length - 1]
 const vectors = worldVectors(grid, last, world.radiusKm)
@@ -48,10 +48,10 @@ describe('world overlays', () => {
   })
 
   it('label each named place and plate where its middle is', () => {
-    const gazetteer = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    const gazetteer = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
     for (const f of frames) gazetteer.add(f)
     const { land, water, range } = gazetteer.frames.at(-1)!
-    const regions = [...land, ...water, ...range, ...plateRegions(grid, last, 'Veloria')]
+    const regions = [...land, ...water, ...range, ...plateRegions(grid, last, 'Cthonia')]
     const { labels } = worldVectors(grid, last, world.radiusKm, regions)
     expect(labels.features.map((f) => f.properties.name)).toEqual(regions.map((r) => r.name))
     const kinds = new Set(labels.features.map((f) => f.properties.kind))
@@ -67,7 +67,7 @@ describe('world overlays', () => {
 })
 
 describe('rivers', () => {
-  const climate = computeClimate(last, grid, { seed: 'Veloria', ...DEFAULT_PARAMS })
+  const climate = computeClimate(last, grid, { seed: 'Cthonia', ...DEFAULT_PARAMS })
   const water = hydrology(grid, last.elevation, climate.rain, climate.evaporation, world.radiusKm)
   const rivers = riverLines(grid, last.elevation, water)
 

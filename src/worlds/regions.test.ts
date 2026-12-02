@@ -129,14 +129,14 @@ describe('following places through a history', () => {
   it('keeps a drifting island’s name, following it with its plate', () => {
     // An island 5° across, carried 10° east every frame.
     const island = (t: number) => (lat: number, lon: number) => apart(lat, lon, 0, 10 * t) < 5
-    const drifting = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    const drifting = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
     const names = [0, 1, 2, 3, 4].map(
       (t) => drifting.add(toyFrame(grid, island(t), { omega: DEGREE })).land[0].name,
     )
     expect(new Set(names).size).toBe(1)
     expect(drifting.frames[0].land[0].kind).toBe('island')
     // Not knowing it moved, each frame's island would be a new one.
-    const lost = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    const lost = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
     const guesses = [0, 1, 2].map((t) => lost.add(toyFrame(grid, island(t))).land[0].name)
     expect(new Set(guesses).size).toBe(3)
   })
@@ -144,7 +144,7 @@ describe('following places through a history', () => {
   it('gives land that joins up the name of the bigger part', () => {
     const continent = (lat: number, lon: number) => apart(lat, lon, 0, 0) < 15
     const island = (lat: number, lon: number) => apart(lat, lon, 0, 25) < 5
-    const g = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    const g = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
     const before = g.add(toyFrame(grid, (la, lo) => continent(la, lo) || island(la, lo)))
     expect(before.land.map((r) => r.kind)).toEqual(['continent', 'island'])
     const bridge = (lat: number, lon: number) => Math.abs(lat) < 3 && lon > 0 && lon < 25
@@ -157,7 +157,7 @@ describe('following places through a history', () => {
 
   it('keeps the name on the bigger part when land splits, and names the other anew', () => {
     const continent = (lat: number, lon: number) => apart(lat, lon, 0, 0) < 20
-    const g = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+    const g = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
     const before = g.add(toyFrame(grid, continent))
     const after = g.add(toyFrame(grid, (la, lo) => continent(la, lo) && (lo < 6 || lo > 11)))
     expect(after.land).toHaveLength(2)
@@ -171,12 +171,12 @@ describe('following places through a history', () => {
       apart(lat, lon, 40, 120) < 8 ||
       apart(lat, lon, -50, -60 + 5 * t) < 4
     const run = () => {
-      const g = new Gazetteer('Veloria', grid, 10, MAX_PLATES)
+      const g = new Gazetteer('Cthonia', grid, 10, MAX_PLATES)
       return [0, 1, 2].map((t) => g.add(toyFrame(grid, land(t))))
     }
     const frames = run()
-    const taken = new Set(['Veloria'])
-    for (let p = 0; p < MAX_PLATES; p++) taken.add(plateName('Veloria', p))
+    const taken = new Set(['Cthonia'])
+    for (let p = 0; p < MAX_PLATES; p++) taken.add(plateName('Cthonia', p))
     for (const f of frames) {
       const bases = [...f.land, ...f.water, ...f.range].map((r) => r.name.split(' ')[0])
       expect(new Set(bases).size).toBe(bases.length)
@@ -194,7 +194,7 @@ describe('finding places in a frame', () => {
   it('names a range of thickened crust, and labels it on its crest', () => {
     const crest = (lat: number, lon: number) => Math.abs(lat) < 3 && Math.abs(lon) < 15
     const frame = toyFrame(grid, (la, lo) => apart(la, lo, 0, 0) < 25, { high: crest })
-    const { range } = new Gazetteer('Veloria', grid, 10, MAX_PLATES).add(frame)
+    const { range } = new Gazetteer('Cthonia', grid, 10, MAX_PLATES).add(frame)
     expect(range).toHaveLength(1)
     expect(range[0].name).toMatch(/ Mountains$/)
     const [x, y, z] = [3 * range[0].cell, 3 * range[0].cell + 1, 3 * range[0].cell + 2]
@@ -207,7 +207,7 @@ describe('finding places in a frame', () => {
     const walls = (reach: number) => (lat: number, lon: number) =>
       Math.abs(lat) < reach && (Math.abs(lon) < 5 || Math.abs(lon) > 175)
     const sea = (reach: number) =>
-      new Gazetteer('Veloria', grid, 10, MAX_PLATES).add(toyFrame(grid, walls(reach))).water
+      new Gazetteer('Cthonia', grid, 10, MAX_PLATES).add(toyFrame(grid, walls(reach))).water
     const narrow = sea(72)
     expect(narrow.map((r) => r.kind)).toEqual(['ocean', 'ocean'])
     expect(narrow[0].share).toBeCloseTo(narrow[1].share, 1)
@@ -218,10 +218,10 @@ describe('finding places in a frame', () => {
     const frame = toyFrame(grid, () => false)
     for (let c = 0; c < grid.count; c++) frame.plate[c] = grid.xyz[3 * c + 2] > 0 ? 0 : 1
     frame.plates.push({ ...frame.plates[0] })
-    const plates = plateRegions(grid, frame, 'Veloria')
+    const plates = plateRegions(grid, frame, 'Cthonia')
     expect(plates.map((p) => p.name)).toEqual([
-      `${plateName('Veloria', 0)} Plate`,
-      `${plateName('Veloria', 1)} Plate`,
+      `${plateName('Cthonia', 0)} Plate`,
+      `${plateName('Cthonia', 1)} Plate`,
     ])
     // Farthest from the edge between them: at the poles.
     expect(Math.abs(grid.xyz[3 * plates[0].cell + 2])).toBeGreaterThan(0.99)

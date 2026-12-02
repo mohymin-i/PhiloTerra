@@ -6,12 +6,12 @@ import { DEFAULT_PARAMS, derive, type WorldParams } from './params'
 import { hashSeed, randomUnitVector, seededRandom } from './random'
 import { decodeWorld, encodeWorld, worldFromHash } from './url'
 
-const earthLike: WorldParams = { seed: 'Veloria', ...DEFAULT_PARAMS }
+const earthLike: WorldParams = { seed: 'Cthonia', ...DEFAULT_PARAMS }
 
 describe('seeded randomness', () => {
   it('repeats for a seed and differs between seeds', () => {
-    const a = seededRandom('Veloria')
-    const b = seededRandom('Veloria')
+    const a = seededRandom('Cthonia')
+    const b = seededRandom('Cthonia')
     const c = seededRandom('Thadris')
     const first = [a(), a(), a()]
     expect([b(), b(), b()]).toEqual(first)
@@ -149,7 +149,7 @@ describe('world links', () => {
       plates: 9,
     }
     const encoded = encodeWorld(p)
-    expect(encoded).toBe('1_Veloria_K_0.62_1.25_24_23.4_71_earth_9')
+    expect(encoded).toBe('1_Cthonia_K_0.62_1.25_24_23.4_71_earth_9')
     expect(decodeWorld(encoded)).toEqual({ params: p })
     expect(worldFromHash(`#v=1,2,3&w=${encoded}`)).toEqual({ params: p })
     expect(worldFromHash('#v=1,2,3')).toBeNull()
@@ -168,7 +168,7 @@ describe('world links', () => {
     expect(broken(7, '101')).toHaveProperty('error')
     expect(broken(8, 'none')).toHaveProperty('error')
     expect(broken(9, '7.5')).toHaveProperty('error')
-    expect(decodeWorld('1_Veloria_G')).toHaveProperty('error')
+    expect(decodeWorld('1_Cthonia_G')).toHaveProperty('error')
   })
 })
 

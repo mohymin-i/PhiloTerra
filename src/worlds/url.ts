@@ -1,5 +1,5 @@
 /**
- * A world in a link: `w=1_Veloria_G_1_1_24_23.4_71_earth_12` (format
+ * A world in a link: `w=1_Cthonia_G_1_1_24_23.4_71_earth_12` (format
  * version, then seed, star, distance in AU, radius in Earth radii, day in
  * hours, tilt, water %, atmosphere, plates). The params rebuild the world
  * exactly, so a link is all it takes to share one. A malformed or

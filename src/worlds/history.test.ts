@@ -6,7 +6,7 @@ import { DEFAULT_PARAMS, type WorldParams } from './params'
 import { BOUNDARY, CRUST, buildWorld } from './tectonics'
 
 const grid = icosphere(5)
-const params: WorldParams = { seed: 'Veloria', ...DEFAULT_PARAMS }
+const params: WorldParams = { seed: 'Cthonia', ...DEFAULT_PARAMS }
 const world = buildWorld(params, grid)
 const frames: Frame[] = [...history(world)]
 const first = frames[0]

@@ -195,7 +195,7 @@ describe('reading landforms', () => {
 })
 
 describe('the landforms of a world', () => {
-  const world = buildWorld({ seed: 'Veloria', ...DEFAULT_PARAMS }, grid)
+  const world = buildWorld({ seed: 'Cthonia', ...DEFAULT_PARAMS }, grid)
   const frames = [...history(world)]
 
   it('divide its surface about as plate tectonics would', () => {
@@ -227,7 +227,7 @@ describe('explaining a landform', () => {
     volcanicM: 4000,
     through: { ma: [0], elevation: [1200] },
   })
-  const name = (plate: number) => plateName('Veloria', plate)
+  const name = (plate: number) => plateName('Cthonia', plate)
 
   it('has words for every landform, in every unit system', () => {
     for (const kind of LANDFORM_KINDS) {
@@ -250,8 +250,8 @@ describe('explaining a landform', () => {
   })
 
   it('names plates the same way every time, and differently from each other', () => {
-    expect(plateName('Veloria', 3)).toBe(plateName('Veloria', 3))
-    const names = new Set(Array.from({ length: 12 }, (_, i) => plateName('Veloria', i)))
+    expect(plateName('Cthonia', 3)).toBe(plateName('Cthonia', 3))
+    const names = new Set(Array.from({ length: 12 }, (_, i) => plateName('Cthonia', i)))
     expect(names.size).toBeGreaterThan(10)
   })
 })
