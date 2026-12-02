@@ -110,17 +110,25 @@ const SWELL_KM = 500
  */
 const VOLCANO_DECAY_MYR = 150
 /**
- * Colliding cells × million years after which two plates fuse into one:
+ * Colliding area × time, in km² × million years, after which two plates fuse
+ * into one (an area, not cells, so it means the same on any grid or planet):
  * tuned, after India, which slowed from ~15 to ~5 cm a year as it hit Asia
  * (Patriat & Achache 1984) and is now welded to it.
  */
-const SUTURE_AFTER = 300
+const SUTURE_AFTER = 3.74e6
 /**
  * The average plate speed, km per Myr: Earth's plates move ~4 cm a year on
  * average (DeMets, Gordon & Argus 2010, MORVEL). Driving forces set which
  * plates move fast and where; this sets the overall pace.
  */
 const MEAN_SPEED = 40
+/**
+ * A plate this big, as a share of the surface, counts towards the number the
+ * player picked, and a part cut off from its plate becomes one of its own from
+ * this size up. Eleven of Earth's plates are bigger (India and Australia
+ * apart; Wikipedia, List of tectonic plates); it has dozens of smaller ones.
+ */
+const OWN_PLATE = 0.01
 /** Plates take on a new motion over this time, million years. */
 const DRIVE_RESPONSE_MYR = 20
 /**
@@ -136,15 +144,28 @@ const RIFT_SPEED = 15
  * Wilson cycle; Stern 2004). Earth has almost no floor older than ~200 Myr.
  */
 const FOUNDER_AGE = 180
-/** Old-floor margin cells a plate needs before it breaks, and how fast the floor starts to sink. */
-const FOUNDER_CELLS = 30
+/**
+ * How long a stretch of such a margin breaks at once, km: from the length of
+ * the Izu–Bonin–Mariana arc to that of the Peru–Chile trench (Wikipedia). And
+ * how fast its floor starts to sink, km per Myr (tuned).
+ */
+const FOUNDER_KM: [number, number] = [2800, 5900]
 const FOUNDER_SPEED = 20
 /**
- * New subduction zones start rarely, a few per 100 Myr on Earth: at most one
- * per this many Myr (random within), and not once plates are 1.5× as many
- * as at the start.
+ * A continent breaks from the floor beside it only if it is bigger than this
+ * share of the surface (5 million km², over half of Australia; tuned);
+ * smaller pieces ride with the ocean floor around them.
  */
-const FOUNDER_EVERY: [number, number] = [20, 50]
+const FOUNDER_CONTINENT = 0.01
+/**
+ * At most one new subduction zone per this many Myr (random within), and none
+ * while there are 1.5× as many plates as at the start. Tuned, so that plates'
+ * number, speeds and ocean floor come out near Earth's. More than a dozen have
+ * started in the last hundred million years (Crameri et al. 2020), most of
+ * them near an older one; here they all begin at a continent's old margin, so
+ * they are fewer.
+ */
+const FOUNDER_EVERY: [number, number] = [10, 20]
 
 interface SimPlate {
   /** Angular velocity: Euler pole × rate, radians per million years (in the mantle's frame). */
@@ -446,6 +467,30 @@ export function step(sim: Sim, dt = STEP_MYR): void {
     reachRef[d] = sim.ref[s]
   }
 
+  // How many cells each one is from where plates converge. Crust pushed under a
+  // neighbour lands that far past the boundary in one step, or further.
+  const fromTrench = new Int32Array(count).fill(-1)
+  const spread: number[] = []
+  for (let c = 0; c < count; c++) {
+    if (sim.boundary[c] !== BOUNDARY.convergent) continue
+    fromTrench[c] = 0
+    spread.push(c)
+  }
+  for (let i = 0; i < spread.length; i++) {
+    for (let k = offsets[spread[i]]; k < offsets[spread[i] + 1]; k++) {
+      const n = neighbors[k]
+      if (fromTrench[n] >= 0) continue
+      fromTrench[n] = fromTrench[spread[i]] + 1
+      spread.push(n)
+    }
+  }
+  const cellArea = (4 * Math.PI * sim.radiusKm ** 2) / count
+  /** Cells two plates can have moved past each other in this step. */
+  const passed = (p: number, q: number) => {
+    const w = plates[p].w.map((v, i) => v - plates[q].w[i])
+    return Math.round((length(w) * sim.radiusKm * dt) / (grid.spacing * sim.radiusKm))
+  }
+
   const plate = new Uint8Array(count)
   const ref = new Int32Array(count)
   /** New ocean floor where plates part: a continent split here keeps thinned margins. */
@@ -510,11 +555,11 @@ export function step(sim: Sim, dt = STEP_MYR): void {
     ref[c] = r
     // Only where plates were converging does the crust underneath go down;
     // elsewhere two plates overlap only by rounding, and both keep their crust.
-    const converging = sim.boundary[c] === BOUNDARY.convergent
     let sank = false
     for (let i = 0; i < claimPlate.length; i++) {
-      if (i === best || !converging) continue
+      if (i === best) continue
       const q = claimPlate[i]
+      if (fromTrench[c] < 0 || fromTrench[c] > passed(p, q)) continue
       const under = plates[q]
       const rq = claimCell[i]
       if (under.crust[rq] === CRUST.oceanic) {
@@ -524,7 +569,7 @@ export function step(sim: Sim, dt = STEP_MYR): void {
         // mountains (whatever passes the ceiling founders into the mantle).
         top.thickness[r] = Math.min(MAX_THICKNESS_KM, top.thickness[r] + under.thickness[rq])
         const key = Math.min(p, q) * 64 + Math.max(p, q)
-        sim.collisions.set(key, (sim.collisions.get(key) ?? 0) + dt)
+        sim.collisions.set(key, (sim.collisions.get(key) ?? 0) + cellArea * dt)
       }
       under.owned[rq] = 0
     }
@@ -594,6 +639,7 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   sim.plate = plate
   sim.ref = ref
   sim.time = now
+  keepPlatesWhole(sim)
   readWorld(sim)
   spreadMountains(sim)
   wearDown(sim, dt)
@@ -604,7 +650,7 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   // Big plates break up as others are consumed or welded, which keeps Earth's
   // mix of plate sizes steady (Bird 2003; Morra et al. 2013): while there are
   // fewer plates than at the start, one rifts every step; otherwise now and then.
-  const alive = plates.filter((p) => p.alive).length
+  const alive = bigPlates(sim)
   const due = sim.time >= sim.nextRift
   if (!sim.stagnant && (alive < sim.targetPlates || (due && alive < 1.5 * sim.targetPlates))) {
     rift(sim)
@@ -619,6 +665,94 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   sim.boundary = classified.boundary
   sim.convergence = classified.convergence
   drivePlates(sim, dt)
+}
+
+/**
+ * A plate is one rigid piece. A part cut off from the rest, by a trench or a
+ * collision, can't go on turning about its old pole: if it is big it is a
+ * plate of its own, and if not it welds to the plate it borders most, as
+ * terranes do.
+ */
+function keepPlatesWhole(sim: Sim) {
+  const { grid, plates, plate, ref } = sim
+  const { offsets, neighbors, count } = grid
+  const piece = new Int32Array(count).fill(-1)
+  const pieces: number[][] = []
+  for (let s = 0; s < count; s++) {
+    if (piece[s] >= 0) continue
+    const cells = [s]
+    piece[s] = pieces.length
+    for (let i = 0; i < cells.length; i++) {
+      for (let k = offsets[cells[i]]; k < offsets[cells[i] + 1]; k++) {
+        const n = neighbors[k]
+        if (piece[n] >= 0 || plate[n] !== plate[s]) continue
+        piece[n] = pieces.length
+        cells.push(n)
+      }
+    }
+    pieces.push(cells)
+  }
+  const main = new Map<number, number[]>()
+  for (const cells of pieces) {
+    const p = plate[cells[0]]
+    if (cells.length > (main.get(p)?.length ?? 0)) main.set(p, cells)
+  }
+  // Smallest first, so that bits of a broken-up plate gather onto bigger ones.
+  const cutOff = pieces.filter((cells) => main.get(plate[cells[0]]) !== cells)
+  cutOff.sort((x, y) => x.length - y.length || x[0] - y[0])
+  for (const cells of cutOff) {
+    const p = plate[cells[0]]
+    let to = -1
+    if (cells.length >= OWN_PLATE * count) {
+      let slot = plates.findIndex((q) => !q.alive)
+      if (slot >= 0 || plates.length < MAX_PLATES) {
+        const from = plates[p]
+        const own: SimPlate = {
+          w: [...from.w],
+          frame: from.frame.slice(),
+          alive: true,
+          owned: new Uint8Array(count),
+          crust: from.crust.slice(),
+          thickness: from.thickness.slice(),
+          born: from.born.slice(),
+          volcanic: from.volcanic.slice(),
+        }
+        if (slot < 0) slot = plates.push(own) - 1
+        else plates[slot] = own
+        for (const c of cells) {
+          own.owned[ref[c]] = 1
+          from.owned[ref[c]] = 0
+          claimFootprint(grid, own, ref[c], c)
+          plate[c] = slot
+        }
+        continue
+      }
+    }
+    const border = new Map<number, number>()
+    for (const c of cells) {
+      for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+        const q = plate[neighbors[k]]
+        if (q !== p) border.set(q, (border.get(q) ?? 0) + 1)
+      }
+    }
+    for (const [q, n] of border) if (to < 0 || n > border.get(to)!) to = q
+    if (to < 0) continue
+    const from = plates[p]
+    const into = plates[to]
+    for (const c of cells) {
+      const a = ref[c]
+      const b = frameCell(grid, into.frame, c, -1)
+      into.owned[b] = 1
+      into.crust[b] = from.crust[a]
+      into.thickness[b] = from.thickness[a]
+      into.born[b] = from.born[a]
+      into.volcanic[b] = from.volcanic[a]
+      from.owned[a] = 0
+      claimFootprint(grid, into, b, c)
+      plate[c] = to
+      ref[c] = b
+    }
+  }
 }
 
 /** Fills the world's per-cell view from each cell's plate and plate-frame cell. */
@@ -690,9 +824,9 @@ const MAX_ACCRETION_SHARE = 0.01
 
 /**
  * Gives back continental crust lost this step: ocean cells next to a
- * continent on the same plate become continental, island arcs and
- * subduction margins first (that's where terranes weld on), then the
- * quietest coasts.
+ * continent on the same plate become continental: floor trapped inside
+ * continents first, then island arcs and subduction margins (that's where
+ * terranes weld on), then the quietest coasts.
  */
 function accrete(sim: Sim) {
   const { offsets, neighbors, count } = sim.grid
@@ -705,6 +839,7 @@ function accrete(sim: Sim) {
   if (deficit <= 0) return
   const coast: number[] = []
   const score = new Float32Array(count)
+  const trapped = trappedFloor(sim)
   for (let c = 0; c < count; c++) {
     if (sim.crust[c] !== CRUST.oceanic) continue
     let touches = false
@@ -714,7 +849,10 @@ function accrete(sim: Sim) {
     }
     if (!touches) continue
     coast.push(c)
-    score[c] = sim.volcanic[c] + (sim.boundary[c] === BOUNDARY.convergent ? 5000 : 0)
+    score[c] =
+      sim.volcanic[c] +
+      (sim.boundary[c] === BOUNDARY.convergent ? 5000 : 0) +
+      (trapped[c] ? TRAPPED_FIRST : 0)
   }
   coast.sort((a, b) => score[b] - score[a] || a - b)
   const [edge] = marginProfile(sim.grid.spacing * sim.radiusKm)
@@ -737,6 +875,38 @@ function accrete(sim: Sim) {
       }
     }
   }
+}
+
+/**
+ * A piece of ocean floor smaller than this share of the surface, with
+ * continent all round it, is trapped: it turns to continent before any arc or
+ * coast does. A simplification, standing in for the last of an ocean being
+ * squeezed and filled as the continents around it close; tuned.
+ */
+const TRAPPED_SHARE = 0.01
+/** Puts trapped floor ahead of any arc, whose score is its volcanoes' height in metres. */
+const TRAPPED_FIRST = 1e6
+
+/** The cells of ocean floor cut off from the rest by continental crust (1 for each). */
+function trappedFloor(sim: Sim): Uint8Array {
+  const { offsets, neighbors, count } = sim.grid
+  const trapped = new Uint8Array(count)
+  const seen = new Uint8Array(count)
+  for (let s = 0; s < count; s++) {
+    if (seen[s] || sim.crust[s] !== CRUST.oceanic) continue
+    const cells = [s]
+    seen[s] = 1
+    for (let i = 0; i < cells.length; i++) {
+      for (let k = offsets[cells[i]]; k < offsets[cells[i] + 1]; k++) {
+        const n = neighbors[k]
+        if (seen[n] || sim.crust[n] !== CRUST.oceanic) continue
+        seen[n] = 1
+        cells.push(n)
+      }
+    }
+    if (cells.length < TRAPPED_SHARE * count) for (const c of cells) trapped[c] = 1
+  }
+  return trapped
 }
 
 /** Cells per plate in the world now. */
@@ -800,24 +970,46 @@ function drivePlates(sim: Sim, dt: number) {
   const target = plates.map((pl, i) =>
     pl.alive && area[i] ? torque[i].map((v) => v / area[i]) : [0, 0, 0],
   )
-  let sum = 0
-  for (let c = 0; c < count; c++) {
-    const w = target[sim.plate[c]]
-    const x = xyz[3 * c]
-    const y = xyz[3 * c + 1]
-    const z = xyz[3 * c + 2]
-    sum += (w[1] * z - w[2] * y) ** 2 + (w[2] * x - w[0] * z) ** 2 + (w[0] * y - w[1] * x) ** 2
-  }
-  const rms = Math.sqrt(sum / count) * sim.radiusKm
+  const rms = rmsSpeed(sim, target)
   if (!rms) return
   const scale = MEAN_SPEED / rms
   const ease = 1 - Math.exp(-dt / DRIVE_RESPONSE_MYR)
   plates.forEach((pl, i) => {
     if (!pl.alive) return
     for (let j = 0; j < 3; j++) pl.w[j] += (target[i][j] * scale - pl.w[j]) * ease
-    const speed = length(pl.w) * sim.radiusKm
-    if (speed > MAX_SPEED) pl.w = pl.w.map((v) => (v * MAX_SPEED) / speed) as typeof pl.w
   })
+  // Easing between two motions that point different ways gives a slower one,
+  // so the pace is set again on the motions the plates end up with.
+  const pace =
+    MEAN_SPEED /
+    rmsSpeed(
+      sim,
+      plates.map((pl) => pl.w),
+    )
+  plates.forEach((pl) => {
+    if (!pl.alive) return
+    const k = Math.min(pace, MAX_SPEED / (length(pl.w) * sim.radiusKm || 1))
+    for (let j = 0; j < 3; j++) pl.w[j] *= k
+  })
+}
+
+/** The surface's root-mean-square speed if its plates turned as `w`, km/Myr. */
+function rmsSpeed(sim: Sim, w: ArrayLike<number>[]): number {
+  const { xyz, count } = sim.grid
+  let sum = 0
+  for (let c = 0; c < count; c++) {
+    const [a, b, d] = [w[sim.plate[c]][0], w[sim.plate[c]][1], w[sim.plate[c]][2]]
+    const x = xyz[3 * c]
+    const y = xyz[3 * c + 1]
+    const z = xyz[3 * c + 2]
+    sum += (b * z - d * y) ** 2 + (d * x - a * z) ** 2 + (a * y - b * x) ** 2
+  }
+  return Math.sqrt(sum / count) * sim.radiusKm
+}
+
+/** Plates big enough to count towards the number the player picked. */
+function bigPlates(sim: Sim): number {
+  return areas(sim).filter((a) => a >= OWN_PLATE * sim.grid.count).length
 }
 
 /** A plate with nothing left on show (all sunk or overridden) is gone. */
@@ -890,76 +1082,169 @@ function transpose(m: Mat3): Mat3 {
 
 /**
  * Where a plate's ocean floor has grown old and dense along its own
- * continent (a passive margin, like the Atlantic coasts), the margin breaks:
- * the plate's ocean floor becomes a plate of its own, set moving towards the
- * continent, so it starts to sink beneath it and slab pull takes over. At
- * most one margin breaks per step.
+ * continent (a passive margin, like the Atlantic coasts), a stretch of the
+ * margin breaks, starting from its oldest floor: the floor in front of it
+ * becomes a plate of its own, set moving towards the continent, so it starts
+ * to sink beneath it and slab pull takes over. The rest of the plate,
+ * including the floor off the continent's other coasts, stays whole, and
+ * smaller pieces of continent go with the side that reaches them. At most
+ * one margin breaks per step.
  */
 function startSubduction(sim: Sim) {
   const { grid, plates } = sim
-  const alive = plates.filter((p) => p.alive).length
+  const alive = bigPlates(sim)
   if (sim.stagnant || sim.time < sim.nextFounder || alive >= 1.5 * sim.targetPlates) return
-  const { xyz, offsets, neighbors, count } = grid
-  const torque = plates.map(() => [0, 0, 0])
-  const cells = new Array<number>(plates.length).fill(0)
-  for (let c = 0; c < count; c++) {
-    if (sim.crust[c] !== CRUST.oceanic || sim.ageMyr[c] < FOUNDER_AGE) continue
-    const p = sim.plate[c]
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      if (sim.plate[n] !== p || sim.crust[n] !== CRUST.continental) continue
-      // Towards the continent, along the surface.
-      const x = xyz[3 * c]
-      const y = xyz[3 * c + 1]
-      const z = xyz[3 * c + 2]
-      let dx = xyz[3 * n] - x
-      let dy = xyz[3 * n + 1] - y
-      let dz = xyz[3 * n + 2] - z
-      const along = dx * x + dy * y + dz * z
-      dx -= along * x
-      dy -= along * y
-      dz -= along * z
-      const t = cross([x, y, z], [dx, dy, dz])
-      const len = length(t) || 1
-      for (let i = 0; i < 3; i++) torque[p][i] += t[i] / len
-      cells[p]++
-      break
-    }
-  }
-  let target = -1
-  cells.forEach((n, i) => {
-    if (n >= FOUNDER_CELLS && plates[i].alive && (target < 0 || n > cells[target])) target = i
-  })
-  if (target < 0) return
   let slot = plates.findIndex((p) => !p.alive)
   if (slot < 0 && plates.length >= MAX_PLATES) return
-  const old = plates[target]
+  const { xyz, offsets, neighbors, count } = grid
+  const cellKm = grid.spacing * sim.radiusKm
+
+  // The stretch of margin with the oldest floor, so the densest, among those
+  // long enough, in its plate's own frame.
+  let found: { plate: SimPlate; stretch: number[]; land: Int32Array; continent: number } | null =
+    null
+  let oldest = 0
+  for (const p of plates) {
+    if (!p.alive) continue
+    const { land, sizes } = continentsOf(grid, p)
+    /** The big continent a margin cell of old floor lies beside, or −1. */
+    const beside = (r: number) => {
+      if (!p.owned[r] || p.crust[r] !== CRUST.oceanic || sim.time - p.born[r] < FOUNDER_AGE) {
+        return -1
+      }
+      for (let k = offsets[r]; k < offsets[r + 1]; k++) {
+        const id = land[neighbors[k]]
+        if (id >= 0 && sizes[id] >= FOUNDER_CONTINENT * count) return id
+      }
+      return -1
+    }
+    const margin = new Map<number, number>()
+    for (let r = 0; r < count; r++) {
+      const id = beside(r)
+      if (id >= 0) margin.set(r, id)
+    }
+    const oldestFirst = [...margin.keys()].sort((x, y) => p.born[x] - p.born[y] || x - y)
+    const taken = new Set<number>()
+    for (const seed of oldestFirst) {
+      if (taken.has(seed)) continue
+      const continent = margin.get(seed)!
+      const stretch = [seed]
+      taken.add(seed)
+      for (let i = 0; i < stretch.length && stretch.length * cellKm < FOUNDER_KM[1]; i++) {
+        for (let k = offsets[stretch[i]]; k < offsets[stretch[i] + 1]; k++) {
+          const n = neighbors[k]
+          if (taken.has(n) || margin.get(n) !== continent) continue
+          taken.add(n)
+          stretch.push(n)
+        }
+      }
+      if (stretch.length * cellKm < FOUNDER_KM[0]) continue
+      const age = sim.time - stretch.reduce((sum, r) => sum + p.born[r], 0) / stretch.length
+      if (age > oldest) {
+        oldest = age
+        found = { plate: p, stretch, land, continent }
+      }
+    }
+  }
+  if (!found) return
+
+  // The plate's cells go to whichever reaches them first over noisy ground,
+  // the continent or the breaking floor, so the new plate's other edges
+  // wander out to sea from the ends of the stretch.
+  const { plate: old, stretch, land, continent } = found
+  const side = new Int8Array(count)
+  const heap = new Heap()
+  for (const r of stretch) heap.push(0, r * 2 + 1)
+  for (let r = 0; r < count; r++) if (land[r] === continent) heap.push(0, r * 2)
+  const take = (r: number, cost: number, floor: number) => {
+    side[r] = floor ? 1 : -1
+    for (let k = offsets[r]; k < offsets[r + 1]; k++) {
+      const n = neighbors[k]
+      if (!old.owned[n] || side[n]) continue
+      const rough =
+        1 + 0.9 * fbm(sim.riftNoise, 3 * xyz[3 * n], 3 * xyz[3 * n + 1], 3 * xyz[3 * n + 2], 3)
+      heap.push(cost + Math.max(0.1, rough), n * 2 + floor)
+    }
+  }
+  const whole = new Map<number, number[]>()
+  land.forEach((id, r) => {
+    if (id >= 0 && id !== continent) whole.set(id, [...(whole.get(id) ?? []), r])
+  })
+  while (heap.size) {
+    const [cost, packed] = heap.pop()
+    const r = packed >> 1
+    if (side[r]) continue
+    // A smaller piece of continent isn't cut in two.
+    const piece = whole.get(land[r])
+    for (const q of piece ?? [r]) take(q, cost, packed & 1)
+  }
+
   const ocean: SimPlate = {
     w: [0, 0, 0],
     frame: old.frame.slice(),
     alive: true,
-    owned: new Uint8Array(old.owned.length),
+    owned: new Uint8Array(count),
     crust: old.crust.slice(),
     thickness: old.thickness.slice(),
     born: old.born.slice(),
     volcanic: old.volcanic.slice(),
   }
-  for (let r = 0; r < old.owned.length; r++) {
-    if (old.owned[r] && old.crust[r] === CRUST.oceanic) {
-      ocean.owned[r] = 1
-      old.owned[r] = 0
-    }
+  for (let r = 0; r < count; r++) {
+    if (side[r] <= 0) continue
+    ocean.owned[r] = 1
+    old.owned[r] = 0
   }
   // Set the floor moving towards the continent at FOUNDER_SPEED.
-  const t = torque[target]
+  const turn = [0, 0, 0]
+  for (const r of stretch) {
+    for (let k = offsets[r]; k < offsets[r + 1]; k++) {
+      const n = neighbors[k]
+      if (land[n] !== continent) continue
+      const t = cross(
+        [xyz[3 * r], xyz[3 * r + 1], xyz[3 * r + 2]],
+        [xyz[3 * n], xyz[3 * n + 1], xyz[3 * n + 2]],
+      )
+      const len = length(t) || 1
+      for (let i = 0; i < 3; i++) turn[i] += t[i] / len
+      break
+    }
+  }
+  const f = old.frame
+  const t = [0, 1, 2].map(
+    (i) => f[3 * i] * turn[0] + f[3 * i + 1] * turn[1] + f[3 * i + 2] * turn[2],
+  )
   const k = FOUNDER_SPEED / sim.radiusKm / (length(t) || 1)
   ocean.w = [old.w[0] + k * t[0], old.w[1] + k * t[1], old.w[2] + k * t[2]]
+  const target = plates.indexOf(old)
   if (slot < 0) slot = plates.push(ocean) - 1
   else plates[slot] = ocean
   for (let c = 0; c < count; c++) {
-    if (sim.plate[c] === target && sim.crust[c] === CRUST.oceanic) sim.plate[c] = slot
+    if (sim.plate[c] === target && ocean.owned[sim.ref[c]]) sim.plate[c] = slot
   }
   sim.nextFounder = sim.time + randomBetween(sim.random, ...FOUNDER_EVERY)
+}
+
+/** A plate's pieces of continent, in its own frame: each cell's piece (−1 for none) and their sizes in cells. */
+function continentsOf(grid: Grid, p: SimPlate): { land: Int32Array; sizes: number[] } {
+  const { offsets, neighbors, count } = grid
+  const land = new Int32Array(count).fill(-1)
+  const sizes: number[] = []
+  const isLand = (r: number) => p.owned[r] === 1 && p.crust[r] === CRUST.continental
+  for (let s = 0; s < count; s++) {
+    if (land[s] >= 0 || !isLand(s)) continue
+    const queue = [s]
+    land[s] = sizes.length
+    for (let i = 0; i < queue.length; i++) {
+      for (let k = offsets[queue[i]]; k < offsets[queue[i] + 1]; k++) {
+        const n = neighbors[k]
+        if (land[n] >= 0 || !isLand(n)) continue
+        land[n] = sizes.length
+        queue.push(n)
+      }
+    }
+    sizes.push(queue.length)
+  }
+  return { land, sizes }
 }
 
 /** Splits a big plate, preferably one carrying continents, along a wandering line. */

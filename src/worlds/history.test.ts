@@ -81,8 +81,65 @@ describe('a world history', () => {
       .map((p) => p.omega * world.radiusKm)
     expect(Math.max(...speeds)).toBeLessThanOrEqual(121)
     expect(Math.max(...speeds)).toBeGreaterThan(30)
-    expect(speeds.length).toBeGreaterThanOrEqual(params.plates / 2)
-    expect(speeds.length).toBeLessThanOrEqual(params.plates * 1.5)
+    // The number picked is of plates over 1% of the surface (Earth has 11);
+    // smaller ones come on top.
+    const area = new Map<number, number>()
+    for (const p of last.plate) area.set(p, (area.get(p) ?? 0) + 1)
+    const big = [...area.values()].filter((a) => a >= grid.count / 100).length
+    expect(big).toBeGreaterThanOrEqual(params.plates / 2)
+    expect(big).toBeLessThanOrEqual(params.plates * 1.5)
+  })
+
+  it('keeps each plate in one piece', () => {
+    const seen = new Uint8Array(grid.count)
+    const largest = new Map<number, number>()
+    for (let s = 0; s < grid.count; s++) {
+      if (seen[s]) continue
+      const cells = [s]
+      seen[s] = 1
+      for (let i = 0; i < cells.length; i++) {
+        for (let k = grid.offsets[cells[i]]; k < grid.offsets[cells[i] + 1]; k++) {
+          const n = grid.neighbors[k]
+          if (seen[n] || last.plate[n] !== last.plate[s]) continue
+          seen[n] = 1
+          cells.push(n)
+        }
+      }
+      largest.set(last.plate[s], Math.max(largest.get(last.plate[s]) ?? 0, cells.length))
+    }
+    const whole = [...largest.values()].reduce((sum, n) => sum + n, 0)
+    expect(1 - whole / grid.count).toBeLessThan(0.02)
+  })
+
+  it('moves continents about as fast as Earth’s, and slower than ocean floor', () => {
+    // Continents: typically ~3 cm a year (root mean square) over the last
+    // 200 Myr; ocean floor 2–3 times as fast (Zahirovic et al. 2015).
+    const recent = frames.filter((f) => f.ma <= 200)
+    const rms = (crust: number) => {
+      let mean = 0
+      for (const f of recent) {
+        let sum = 0
+        let n = 0
+        for (let c = 0; c < grid.count; c++) {
+          if (f.crust[c] !== crust) continue
+          const { pole, omega } = f.plates[f.plate[c]]
+          const [x, y, z] = grid.xyz.subarray(3 * c, 3 * c + 3)
+          const v = Math.hypot(
+            pole[1] * z - pole[2] * y,
+            pole[2] * x - pole[0] * z,
+            pole[0] * y - pole[1] * x,
+          )
+          sum += (v * omega * world.radiusKm) ** 2
+          n++
+        }
+        mean += Math.sqrt(sum / n) / recent.length
+      }
+      return mean
+    }
+    const land = rms(CRUST.continental)
+    expect(land).toBeGreaterThan(30 / 2)
+    expect(land).toBeLessThan(30 * 2)
+    expect(rms(CRUST.oceanic)).toBeGreaterThan(land)
   })
 
   it('gives the land Earth’s spread of heights, as rivers wear down what plates push up', () => {

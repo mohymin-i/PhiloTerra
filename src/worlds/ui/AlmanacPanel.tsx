@@ -212,7 +212,7 @@ function Plates({ a, show, units }: { a: Almanac; show: Show; units: Units }) {
       <h4>Plates</h4>
       <p className="small">
         {a.plates.length} plates cover the planet. Plates with ocean floor sinking at a trench are
-        pulled along by it, and those without one hardly move; Earth’s average about{' '}
+        pulled along by it, and those without one move more slowly; Earth’s average about{' '}
         {formatPlateSpeed(4, units)}.
       </p>
       <ul className="places">
