@@ -58,9 +58,14 @@ const RELIEF: ExpressionSpecification = [
 const tileUrl = (key: string, frame: number, kind: TileKind, climate: string) =>
   `${PROTOCOL}://${key}/${frame}/${kind}/${climate}/{z}/{x}/{y}`
 
-interface LayerSet {
+/** What is on the globe: a frame of the world with that key, under those climate settings. */
+export interface Shown {
   key: string
   frame: number
+  climate: string
+}
+
+interface LayerSet extends Shown {
   sources: string[]
   layers: string[]
   /** Stops waiting for its tiles. */
@@ -72,16 +77,12 @@ export class WorldLayers {
   private pending: LayerSet | null = null
   private count = 0
   private map: MlMap
-  /** Told each time a frame (of the world with that key) is fully on show. */
-  private onShown: (shown: { key: string; frame: number }) => void
+  /** Told each time a frame is fully on show. */
+  private onShown: (shown: Shown) => void
   /** The layer the tiles go under (the first overlay), if any. */
   private below: string | undefined
 
-  constructor(
-    map: MlMap,
-    onShown: (shown: { key: string; frame: number }) => void,
-    below?: string,
-  ) {
+  constructor(map: MlMap, onShown: (shown: Shown) => void, below?: string) {
     this.map = map
     this.onShown = onShown
     this.below = below
@@ -111,7 +112,7 @@ export class WorldLayers {
     if (this.active) this.remove(this.active)
     this.active = set
     this.pending = null
-    this.onShown({ key: set.key, frame: set.frame })
+    this.onShown({ key: set.key, frame: set.frame, climate: set.climate })
   }
 
   private add(
@@ -123,7 +124,7 @@ export class WorldLayers {
   ): LayerSet {
     const map = this.map
     const n = ++this.count
-    const set: LayerSet = { key, frame, sources: [], layers: [] }
+    const set: LayerSet = { key, frame, climate, sources: [], layers: [] }
     const dem = `world-dem-${n}`
     map.addSource(dem, {
       type: 'raster-dem',
