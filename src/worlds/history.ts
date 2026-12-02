@@ -640,8 +640,9 @@ export function step(sim: Sim, dt = STEP_MYR): void {
   sim.ref = ref
   sim.time = now
   keepPlatesWhole(sim)
+  dropHidden(sim)
   readWorld(sim)
-  spreadMountains(sim)
+  spreadMountains(sim, dt)
   wearDown(sim, dt)
   accrete(sim)
   retireVanishedPlates(sim)
@@ -755,6 +756,37 @@ function keepPlatesWhole(sim: Sim) {
   }
 }
 
+/**
+ * Crust more than a cell inside another plate is under it, not on the map.
+ * Ocean floor there has sunk, so it can't come back as old floor, or be where
+ * a rift or a trench starts. Continental crust can't sink: it thickens the
+ * continent above it. (Within a cell of its own plate, crust is only hidden by
+ * rounding.)
+ */
+function dropHidden(sim: Sim) {
+  const { grid, plates, plate, ref } = sim
+  const { offsets, neighbors, count } = grid
+  const shown = plates.map(() => new Uint8Array(count))
+  for (let c = 0; c < count; c++) shown[plate[c]][ref[c]] = 1
+  plates.forEach((p, i) => {
+    if (!p.alive) return
+    for (let r = 0; r < count; r++) {
+      if (!p.owned[r] || shown[i][r]) continue
+      const c = worldCell(grid, p.frame, r, -1)
+      let near = plate[c] === i
+      for (let k = offsets[c]; !near && k < offsets[c + 1]; k++) near = plate[neighbors[k]] === i
+      if (near) continue
+      const over = plates[plate[c]]
+      const top = ref[c]
+      if (p.crust[r] === CRUST.continental) {
+        if (over.crust[top] !== CRUST.continental) continue
+        over.thickness[top] = Math.min(MAX_THICKNESS_KM, over.thickness[top] + p.thickness[r])
+      }
+      p.owned[r] = 0
+    }
+  })
+}
+
 /** Fills the world's per-cell view from each cell's plate and plate-frame cell. */
 function readWorld(sim: Sim) {
   const count = sim.plate.length
@@ -777,11 +809,19 @@ function readWorld(sim: Sim) {
 }
 
 /**
+ * How fast thickened crust spreads sideways, km² per Myr (a diffusivity, so
+ * the same on any grid or planet). Tuned: thickness spreads about 120 km in
+ * 50 Myr (√(2Dt)).
+ */
+const SPREAD_KM2_PER_MYR = 140
+
+/**
  * Thickened crust spreads sideways under its own weight (gravitational
  * collapse), so mountain belts widen rather than stand one cell wide.
  */
-function spreadMountains(sim: Sim) {
+function spreadMountains(sim: Sim, dt: number) {
   const { offsets, neighbors, count } = sim.grid
+  const rate = Math.min(0.5, (SPREAD_KM2_PER_MYR * dt) / (sim.grid.spacing * sim.radiusKm) ** 2)
   const change = new Float32Array(count)
   for (let c = 0; c < count; c++) {
     if (sim.crust[c] !== CRUST.continental) continue
@@ -794,7 +834,7 @@ function spreadMountains(sim: Sim) {
         n++
       }
     }
-    if (n) change[c] = 0.05 * (sum / n - sim.thicknessKm[c])
+    if (n) change[c] = rate * (sum / n - sim.thicknessKm[c])
   }
   for (let c = 0; c < count; c++) {
     if (!change[c]) continue

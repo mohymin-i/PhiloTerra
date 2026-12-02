@@ -49,8 +49,8 @@ export const EARTH_RUNOFF_MM = [
  * 5.2% above 2 km; history.test.ts checks it). Ranges then wear down at a
  * few hundred metres per million years and lowlands at about a metre,
  * within the spread of ¹⁰Be erosion rates (Portenga & Bierman 2011), and
- * rivers carry ~11–13 Gt of sediment a year to the sea, as Earth's did
- * before people (~14 Gt; Syvitski et al. 2005, Science 308).
+ * rivers carry ~9 Gt of sediment a year to the sea; Earth's carried ~14
+ * before people (Syvitski et al. 2005, Science 308).
  */
 export const ERODIBILITY = 3e-10
 /** The shelf break's depth, m: about 133 m worldwide (Encyclopaedia Britannica, “Shelf break”). */
