@@ -110,8 +110,9 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
 - **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
   [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org)
 - **Historical borders:**
-  [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0), cleaned of
-  overlaps and slivers by `scripts/build-borders-data.ts`
+  [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History
+  Databank (CC BY 4.0), cleaned into one map per period by `scripts/build-borders-data.ts`, which
+  tidies the coasts with [Natural Earth](https://www.naturalearthdata.com)'s land (public domain)
 - **Weather:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - **Climate normals:** [TerraClimate](https://www.climatologylab.org/terraclimate.html),
   University of Idaho

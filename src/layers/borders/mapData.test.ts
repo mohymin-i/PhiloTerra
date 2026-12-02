@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LayerSpecification } from 'maplibre-gl'
-import type { BorderSnapshot } from '../../data/borders'
+import type { BorderProps, BorderSnapshot } from '../../data/borders'
 import { borderLabels, borderMapData, isModernBorder, labelText, labelWeight } from './mapData'
 
 const box = (w: number, s: number, e: number, n: number) => [
@@ -13,15 +13,31 @@ const box = (w: number, s: number, e: number, n: number) => [
   ],
 ]
 
+const props = (
+  NAME: string,
+  COLOR: number,
+  LABEL_X: number,
+  LABEL_Y: number,
+  AREA: number,
+): BorderProps => ({
+  NAME,
+  WIKI: NAME,
+  SPAN: [0, 10],
+  FROM: 0,
+  UNTIL: 10,
+  COLOR,
+  LABEL_X,
+  LABEL_Y,
+  AREA,
+})
+
 const snapshot: BorderSnapshot = {
   areas: {
     type: 'FeatureCollection',
     features: [
-      // An empire on both sides of the antimeridian, plus an island; the build gave it a tint and label.
-      { type: 'Feature', properties: { NAME: 'Empire', COLOR: 5, LABEL_X: 120, LABEL_Y: 55, AREA: 1500 }, geometry: { type: 'MultiPolygon', coordinates: [box(100, 40, 180, 70), box(140, 20, 142, 22), box(-180, 60, -170, 70)] } },
-      // From an older file: no label point or size, so they are worked out here.
-      { type: 'Feature', properties: { NAME: 'Small' }, geometry: { type: 'Polygon', coordinates: box(0, 0, 2, 2) } },
-      { type: 'Feature', properties: { NAME: null }, geometry: { type: 'Polygon', coordinates: box(10, 10, 20, 20) } },
+      // An empire on both sides of the antimeridian, plus an island; the build gave each a tint and label.
+      { type: 'Feature', properties: props('Empire', 5, 120, 55, 1500), geometry: { type: 'MultiPolygon', coordinates: [box(100, 40, 180, 70), box(140, 20, 142, 22), box(-180, 60, -170, 70)] } },
+      { type: 'Feature', properties: props('Small', 2, 1, 1, 4), geometry: { type: 'Polygon', coordinates: box(0, 0, 2, 2) } },
     ],
   },
   lines: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: [[[2, 0], [2, 2]]] } },
@@ -30,9 +46,8 @@ const snapshot: BorderSnapshot = {
 describe('borders map data', () => {
   const drawn = borderMapData(snapshot)
 
-  it('tints polities with the tint the build chose, leaving unclaimed land blank', () => {
-    expect(drawn.areas.features).toHaveLength(2)
-    expect(drawn.areas.features[0].properties!.tint).toBe('#3e9aa8')
+  it('tints polities with the tint the build chose', () => {
+    expect(drawn.areas.features.map((f) => f.properties!.tint)).toEqual(['#3e9aa8', '#b5533c'])
     // Borders come as built: each once, no coasts.
     expect(drawn.outlines.features).toEqual([snapshot.lines])
   })
@@ -40,10 +55,10 @@ describe('borders map data', () => {
   it('labels each polity once, at its centre, bigger ones weightier', () => {
     const labels = borderLabels(drawn.polities, null).features
     expect(labels.map((f) => f.properties!.name)).toEqual(['Empire', 'Small'])
-    expect(labels[0].geometry.coordinates).toEqual([120, 55])
-    const [lon, lat] = labels[1].geometry.coordinates
-    expect(lon).toBeCloseTo(1, 1)
-    expect(lat).toBeCloseTo(1, 1)
+    expect(labels.map((f) => f.geometry.coordinates)).toEqual([
+      [120, 55],
+      [1, 1],
+    ])
     expect(labels[0].properties!.weight).toBeGreaterThan(labels[1].properties!.weight)
   })
 
@@ -75,7 +90,7 @@ describe('borders map data', () => {
     expect(labelText('Kingdom of Kongo')).toBe('Kingdom of Kongo')
     // A name with nothing drawable gets no label at all, not an empty one.
     const only = borderMapData({
-      areas: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { NAME: 'ᐊᓂᔑᓈᐯᐗᑭ' }, geometry: { type: 'Polygon', coordinates: box(0, 0, 1, 1) } }] },
+      areas: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: props('ᐊᓂᔑᓈᐯᐗᑭ', 0, 0.5, 0.5, 1), geometry: { type: 'Polygon', coordinates: box(0, 0, 1, 1) } }] },
       lines: snapshot.lines,
     }) // prettier-ignore
     expect(borderLabels(only.polities, null).features).toEqual([])

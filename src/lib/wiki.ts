@@ -192,7 +192,8 @@ export interface TitleQuery {
   }
 }
 
-function articleUrl(title: string, section?: string): string {
+/** A Wikipedia article by its title (an interlanguage title like "de:Berlin" goes to that Wikipedia). */
+export function articleUrl(title: string, section?: string): string {
   const part = (s: string) => encodeURIComponent(s.replace(/ /g, '_'))
   return `${WIKIPEDIA}/wiki/${part(title)}${section ? `#${part(section)}` : ''}`
 }

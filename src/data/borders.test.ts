@@ -1,26 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { colorIndex } from './borderSnapshots'
-import { borderAt, decodeBorders, snapshotFor, snapshotYear, type Borders } from './borders'
-import { threeSquares } from './topojson.fixture'
+import { BORDER_FILES, BORDER_PERIODS } from './borderPeriods'
+import { colorIndex } from './bordersShared'
+import {
+  borderAt,
+  borderFile,
+  BORDERS_END,
+  BORDERS_START,
+  periodFor,
+  readBorderFile,
+  type Borders,
+} from './borders'
+import { twoSquares } from './topojson.fixture'
 
 describe('historical borders', () => {
-  it('picks the latest snapshot at or before a year', () => {
-    expect(snapshotFor(1492)).toBe('1492')
-    expect(snapshotFor(1499.5)).toBe('1492')
-    expect(snapshotFor(-43)).toBe('bc100')
-    expect(snapshotFor(0)).toBe('bc1')
-    expect(snapshotFor(2026)).toBe('2010')
-    expect(snapshotFor(-200_000)).toBeNull()
-    expect(snapshotYear('bc323')).toBe(-322)
+  it('finds the period of unchanged borders a year falls in', () => {
+    expect(BORDERS_START).toBe(-3399) // 3400 BCE
+    expect(periodFor(BORDERS_START - 1)).toBeNull()
+    expect(periodFor(BORDERS_END)).toBeNull() // the base map's borders from here
+    expect(periodFor(BORDERS_START)).toBe(BORDERS_START)
+    for (const year of [-753.5, 0, 500, 1492.8, BORDERS_END - 0.01]) {
+      const period = periodFor(year)!
+      const next = BORDER_PERIODS[BORDER_PERIODS.indexOf(period) + 1] ?? BORDERS_END
+      expect(period).toBeLessThanOrEqual(year)
+      expect(next).toBeGreaterThan(year)
+    }
+  })
+
+  it('names the file holding each period', () => {
+    expect(borderFile(BORDERS_START)).toBe('bc3400')
+    expect(BORDER_FILES[0]).toBe(BORDERS_START)
+    const last = BORDER_PERIODS.at(-1)!
+    expect(borderFile(last)).toBe(String(BORDER_FILES.at(-1)))
+    expect(BORDER_FILES.every((f) => BORDER_PERIODS.includes(f))).toBe(true)
   })
 
   it('finds the polygon containing a point, respecting holes', () => {
+    const props = (NAME: string) => ({ NAME, WIKI: null, SPAN: [0, 1] as [number, number], FROM: 0, UNTIL: 1, COLOR: 0, LABEL_X: 0, LABEL_Y: 0, AREA: 1 }) // prettier-ignore
     const borders: Borders = {
       type: 'FeatureCollection',
       features: [
         {
           type: 'Feature',
-          properties: { NAME: 'Donut' },
+          properties: props('Donut'),
           geometry: {
             type: 'Polygon',
             coordinates: [
@@ -31,7 +52,7 @@ describe('historical borders', () => {
         },
         {
           type: 'Feature',
-          properties: { NAME: 'Islands' },
+          properties: props('Islands'),
           geometry: {
             type: 'MultiPolygon',
             coordinates: [
@@ -53,14 +74,24 @@ describe('historical borders', () => {
     expect(colorIndex('Venice')).toBeLessThan(8)
   })
 
-  it('decodes a snapshot: the mosaic, and borders between different polities once', () => {
-    const { areas, lines } = decodeBorders(threeSquares)
-    expect(borderAt(areas, 0.5, 0.5)?.properties.NAME).toBe('A')
-    expect(borderAt(areas, 0.5, 2.5)?.properties.NAME).toBeNull() // unclaimed land
-    // A|B and B|unclaimed; the coasts (outer edges) are left to the base map.
-    expect(lines.geometry.coordinates).toEqual([
-      [[1, 0], [1, 1]],
-      [[2, 0], [2, 1]],
-    ]) // prettier-ignore
+  it('reads each period of a file: its polities, and the borders between them once', () => {
+    const read = readBorderFile(twoSquares)
+    const early = read(5)
+    expect(early.areas.features.map((f) => f.properties.NAME)).toEqual(['A', 'B'])
+    expect(borderAt(early.areas, 0.5, 0.5)?.properties.NAME).toBe('A')
+    expect(borderAt(early.areas, 0.5, 1.5)?.properties.PARTOF).toEqual([{ name: 'A', wiki: 'A' }])
+    // The A|B border, each end where it meets the coast; the coasts are left to the base map.
+    const [border] = early.lines.geometry.coordinates
+    expect([border[0], border.at(-1)]).toEqual([[1, 0], [1, 1]]) // prettier-ignore
+    const late = read(10)
+    expect(late.areas.features.map((f) => f.properties.NAME)).toEqual(['AB'])
+    expect(late.lines.geometry.coordinates).toEqual([])
+    expect(read(5)).toBe(early) // worked out once
+  })
+
+  it('smooths borders and areas alike, so they stay in step', () => {
+    const { areas, lines } = readBorderFile(twoSquares)(0)
+    const outline = areas.features[0].geometry.coordinates.flat(2).map(String)
+    for (const point of lines.geometry.coordinates[0]) expect(outline).toContain(String(point))
   })
 })

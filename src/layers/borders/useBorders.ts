@@ -1,9 +1,9 @@
-import { loadBorders, snapshotFor } from '../../data/borders'
+import { loadBorders, periodFor } from '../../data/borders'
 import { useQuery } from '../../lib/useQuery'
 
-/** The borders snapshot for a year (shared by the map layer and the panel). */
+/** The borders of the period a year falls in (shared by the map layer and the panel). */
 export function useBorders(year: number) {
-  const snapshot = snapshotFor(year)
-  const query = useQuery(snapshot ? `borders:${snapshot}` : null, () => loadBorders(snapshot!))
-  return { snapshot, ...query }
+  const period = periodFor(year)
+  const query = useQuery(period === null ? null : `borders:${period}`, () => loadBorders(period!))
+  return { period, ...query }
 }

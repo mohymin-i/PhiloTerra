@@ -1,19 +1,18 @@
 /**
  * Geometry clean-up for scripts/build-borders-data.ts, after mapshaper has
- * resolved overlaps: hair-thin slivers out, then each polity's label point
- * and a tint no neighbour shares. Coordinates are GeoJSON [lon, lat].
+ * resolved overlaps: hair-thin slivers out, outlines cut at their necks,
+ * then each polity's label point and a tint no neighbour shares.
+ * Coordinates are GeoJSON [lon, lat].
  */
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
-import { colorIndex, TINT_COUNT } from '../../src/data/borderSnapshots.ts'
+import { colorIndex, TINT_COUNT } from '../../src/data/bordersShared.ts'
 import { labelPoint, partArea, polygonParts } from '../../src/lib/polygons.ts'
 
 type Ring = Position[]
 
 export interface PolityProps {
+  /** The polity, or null for land no polity held. */
   NAME: string | null
-  SUBJECTO?: string | null
-  PARTOF?: string | null
-  BORDERPRECISION?: number | null
   /** Tint index (0–7) that no neighbour shares. */
   COLOR?: number
   /** Where the name goes: the pole of inaccessibility of the largest piece. */
@@ -47,27 +46,38 @@ function doubleArea(ring: Ring): number {
   return s
 }
 
-/** A long, hair-thin piece: what is left where two neighbours' outlines nearly coincided. */
-export function isSliver(ring: Ring): boolean {
+/** A closed ring's area (km²) and outline (km), measured at its mean latitude. */
+function ringSize(ring: Ring): { area: number; perimeter: number } {
   let perimeter = 0
   let lat = 0
   for (let k = 1; k < ring.length; k++) {
     perimeter += km(ring[k - 1], ring[k])
     lat += ring[k][1]
   }
-  if (!(perimeter > 0)) return true
   const scale = Math.cos((lat / (ring.length - 1)) * RAD) * KM_PER_DEGREE ** 2
-  const area = (Math.abs(doubleArea(ring)) / 2) * scale
+  return { area: (Math.abs(doubleArea(ring)) / 2) * scale, perimeter }
+}
+
+/** A closed ring's average width, km (twice its area over its outline): a long strip's is its breadth. */
+export function ringWidth(ring: Ring): number {
+  const { area, perimeter } = ringSize(ring)
+  return perimeter > 0 ? (2 * area) / perimeter : 0
+}
+
+/** A long, hair-thin piece: what is left where two neighbours' outlines nearly coincided. */
+export function isSliver(ring: Ring): boolean {
+  const { area, perimeter } = ringSize(ring)
+  if (!(perimeter > 0)) return true
   const compactness = (4 * Math.PI * area) / perimeter ** 2
   return compactness < SLIVER_COMPACTNESS && (2 * area) / perimeter < SLIVER_WIDTH_KM
 }
 
 /**
- * A closed outer ring cut into pieces at every neck narrower than NECK_KM:
+ * A closed outer ring cut into pieces at every neck narrower than `neckKm`:
  * two points of the outline that are close together but far apart along it,
  * with land on both sides of the cut (an inlet would close the other way).
  */
-export function cutAtNecks(ring: Ring, depth = 0): Ring[] {
+export function cutAtNecks(ring: Ring, neckKm = NECK_KM, depth = 0): Ring[] {
   const n = ring.length - 1
   if (n < 8 || depth > 40) return [ring]
   // Prefix sums of the area terms and of the distance along the outline.
@@ -80,7 +90,7 @@ export function cutAtNecks(ring: Ring, depth = 0): Ring[] {
   const sign = Math.sign(areaTo[n])
   // Points bucketed in cells about NECK_KM across, to find close pairs quickly.
   const maxLat = Math.max(...ring.map((p) => Math.abs(p[1])))
-  const cellY = NECK_KM / KM_PER_DEGREE
+  const cellY = neckKm / KM_PER_DEGREE
   const cellX = cellY / Math.max(Math.cos(maxLat * RAD), 0.01)
   const cells = new Map<string, number[]>()
   const cellOf = (p: Position, dx = 0, dy = 0) =>
@@ -101,7 +111,7 @@ export function cutAtNecks(ring: Ring, depth = 0): Ring[] {
           const d = km(ring[i], ring[j])
           const path = Math.min(along[j] - along[i], along[n] - (along[j] - along[i]))
           // Close only because they are neighbours along the outline: not a neck.
-          if (d >= NECK_KM || path < 20 * Math.max(d, 0.2)) continue
+          if (d >= neckKm || path < 20 * Math.max(d, 0.2)) continue
           const close = (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1])
           const a = areaTo[j] - areaTo[i] + close
           const b = areaTo[n] - a
@@ -115,7 +125,7 @@ export function cutAtNecks(ring: Ring, depth = 0): Ring[] {
   const { i, j } = best
   const a = [...ring.slice(i, j + 1), ring[i]]
   const b = [...ring.slice(j, n), ...ring.slice(0, i + 1), ring[j]]
-  return [...cutAtNecks(a, depth + 1), ...cutAtNecks(b, depth + 1)]
+  return [...cutAtNecks(a, neckKm, depth + 1), ...cutAtNecks(b, neckKm, depth + 1)]
 }
 
 function inRing([x, y]: Position, ring: Ring): boolean {
@@ -165,11 +175,12 @@ export function dropSlivers(polities: Polities): {
 const round = (v: number, digits: number) => Number(v.toFixed(digits))
 
 /**
- * Adds each named polity's label point and size, and a tint: its usual one
- * (colorIndex) unless a neighbour already has it. Bigger polities choose
- * first, so they keep the same colour from one year to the next.
+ * Adds each named polity's label point and size, and a tint: the one it had
+ * before (`previous`, by name), else its usual one (colorIndex), unless a
+ * neighbour already has it. Bigger polities choose first, so a polity keeps
+ * its colour from one period to the next.
  */
-export function annotate(polities: Polities): void {
+export function annotate(polities: Polities, previous: Map<string, number> = new Map()): void {
   const named = polities.features.filter((f) => f.properties.NAME && f.geometry)
   for (const f of named) {
     const largest = polygonParts(f.geometry)
@@ -206,7 +217,8 @@ export function annotate(polities: Polities): void {
     .sort((a, b) => named[b].properties.AREA! - named[a].properties.AREA!)
   const tint: (number | undefined)[] = []
   for (const i of order) {
-    const usual = colorIndex(named[i].properties.NAME!)
+    const name = named[i].properties.NAME!
+    const usual = previous.get(name) ?? colorIndex(name)
     const taken = new Map<number, number>()
     for (const n of neighbours[i]) {
       const t = tint[n]

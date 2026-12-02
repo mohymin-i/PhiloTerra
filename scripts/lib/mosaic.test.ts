@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Position } from 'geojson'
-import { colorIndex } from '../../src/data/borderSnapshots.ts'
-import { annotate, cutAtNecks, dropSlivers, isSliver, type Polities } from './mosaic.ts'
+import { colorIndex } from '../../src/data/bordersShared.ts'
+import { annotate, cutAtNecks, dropSlivers, isSliver, ringWidth, type Polities } from './mosaic.ts'
 
 const square = (x: number, y: number, size: number): Position[] => [
   [x, y],
@@ -36,6 +36,24 @@ describe('border mosaic clean-up', () => {
     const pieces = cutAtNecks(dumbbell)
     expect(pieces).toHaveLength(3)
     expect(pieces.filter(isSliver)).toHaveLength(1)
+  })
+
+  it('cuts at wider necks when asked, and measures a strip by its breadth', () => {
+    // A 1° square with a strip 0.05° (~5.6 km) wide and 3° long along its edge: a coastal fringe.
+    const fringe: Position[] = [
+      [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 0.05], [3, 0.05], [2, 0.05], [1, 0.05], [1, 1], [0, 1], [0, 0],
+    ] // prettier-ignore
+    expect(cutAtNecks(fringe)).toHaveLength(1)
+    // Cut at 10 km necks: the square, and the strip in one or more pieces, each ~5 km wide.
+    const widths = cutAtNecks(fringe, 10)
+      .map(ringWidth)
+      .sort((x, y) => y - x)
+    expect(widths.length).toBeGreaterThan(1)
+    expect(widths[0]).toBeGreaterThan(20)
+    for (const w of widths.slice(1)) {
+      expect(w).toBeGreaterThan(4)
+      expect(w).toBeLessThan(6)
+    }
   })
 
   it("doesn't cut across a narrow inlet", () => {
@@ -80,5 +98,8 @@ describe('border mosaic clean-up', () => {
     expect(pa.LABEL_X).toBeCloseTo(1, 1)
     expect(pb.LABEL_X).toBeCloseTo(2.5, 1)
     expect(pa.AREA).toBeGreaterThan(pb.AREA!)
+    // Next period, the smaller one keeps its tint where it can, even over its usual one.
+    annotate(polities, new Map([[b, pb.COLOR!]]))
+    expect(polities.features[1].properties.COLOR).toBe(pb.COLOR)
   })
 })
