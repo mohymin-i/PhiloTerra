@@ -207,6 +207,8 @@ function Plates({ a, show, units }: { a: Almanac; show: Show; units: Units }) {
       </section>
     )
   }
+  /** To the nearest 1,000 km: the lines follow cells ~110 km across. */
+  const runs = (km: number) => formatDistance(Math.round(km / 1000) * 1000, units)
   return (
     <section>
       <h4>Plates</h4>
@@ -215,6 +217,20 @@ function Plates({ a, show, units }: { a: Almanac; show: Show; units: Units }) {
         pulled along by it, and those without one move more slowly; Earth’s average about{' '}
         {formatPlateSpeed(4, units)}.
       </p>
+      <dl className="facts">
+        <dt>Trenches, where ocean floor sinks</dt>
+        <dd>
+          {runs(a.boundaries.trenches)} (Earth: {runs(EARTH.trenchesKm)})
+        </dd>
+        <dt>Ridges and rifts, where plates part</dt>
+        <dd>
+          {runs(a.boundaries.ridges)} (Earth’s mid-ocean ridges: {runs(EARTH.ridgesKm)})
+        </dd>
+        <dt>Continents colliding</dt>
+        <dd>{runs(a.boundaries.collisions)}</dd>
+        <dt>Plates sliding past each other</dt>
+        <dd>{runs(a.boundaries.transforms)}</dd>
+      </dl>
       <ul className="places">
         {a.plates.map((p) => (
           <Item

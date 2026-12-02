@@ -105,6 +105,11 @@ describe('a world’s almanac', () => {
   const { a, last } = written()
 
   it('adds up', () => {
+    // Trenches and ridges about as long as Earth's (Bird 2003; NOAA), within a factor of two.
+    expect(a.boundaries.trenches).toBeGreaterThan(EARTH.trenchesKm / 2)
+    expect(a.boundaries.trenches).toBeLessThan(EARTH.trenchesKm * 2)
+    expect(a.boundaries.ridges).toBeGreaterThan(EARTH.ridgesKm / 2)
+    expect(a.boundaries.ridges).toBeLessThan(EARTH.ridgesKm * 2)
     expect(sum(a.plates.map((p) => p.share))).toBeCloseTo(1, 6)
     expect(sum(Object.values(a.climate.zones))).toBeCloseTo(1, 6)
     expect(sum(a.continents.map((c) => c.share))).toBeLessThanOrEqual(a.landShare)

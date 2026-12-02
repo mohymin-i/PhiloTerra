@@ -4,10 +4,10 @@ import { icosphere } from './grid'
 import { history, MAX_PLATES } from './history'
 import { DEFAULT_PARAMS } from './params'
 import { Gazetteer, plateRegions } from './regions'
-import { buildWorld } from './tectonics'
+import { BOUNDARY, buildWorld } from './tectonics'
 import { computeClimate } from './climate'
 import { hydrology } from './hydrology'
-import { RIVER_MIN, riverLines, worldVectors } from './vectors'
+import { boundaryLengths, RIVER_MIN, riverLines, worldVectors } from './vectors'
 
 const grid = icosphere(5)
 const world = buildWorld({ seed: 'Cthonia', ...DEFAULT_PARAMS }, grid)
@@ -83,6 +83,30 @@ describe('rivers', () => {
         expect(distanceKm(a[1], a[0], b[1], b[0])).toBeLessThan(250)
         expect(Math.abs(a[0] - b[0])).toBeLessThanOrEqual(180)
       }
+    }
+  })
+})
+
+describe('boundary lengths', () => {
+  it('measure a great circle’s true length, whichever way it runs', () => {
+    // Two plates split by a plane, their boundary all of one kind.
+    const g = icosphere(6)
+    for (const n of [
+      [0, 0, 1],
+      [1, 0, 0],
+      [0.6, 0.64, 0.48],
+      [0.3, -0.5, 0.812],
+    ]) {
+      const plate = new Uint8Array(g.count)
+      for (let c = 0; c < g.count; c++) {
+        const d = n[0] * g.xyz[3 * c] + n[1] * g.xyz[3 * c + 1] + n[2] * g.xyz[3 * c + 2]
+        plate[c] = d > 0 ? 1 : 0
+      }
+      const boundary = new Uint8Array(g.count).fill(BOUNDARY.transform)
+      const km = boundaryLengths(g, { ...last, plate, boundary }, 6371)
+      expect(km.transforms / (2 * Math.PI * 6371)).toBeGreaterThan(0.95)
+      expect(km.transforms / (2 * Math.PI * 6371)).toBeLessThan(1.05)
+      expect(km.trenches + km.collisions + km.ridges).toBe(0)
     }
   })
 })

@@ -9,7 +9,7 @@ import { icosphere, nearestCell, vectorToLatLon, type Grid } from './grid'
 import type { Frame } from './history'
 import type { Hydrology } from './hydrology'
 import type { Region, RegionKind } from './regions'
-import { BOUNDARY, plateVelocity } from './tectonics'
+import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 
 export interface WorldVectors {
   boundaries: FeatureCollection<MultiLineString, { kind: BoundaryKind }>
@@ -43,21 +43,28 @@ function segment(a: Lonlat, b: Lonlat): Lonlat[] {
   return [a, [lon, b[1]]]
 }
 
-const mid = (xyz: Float64Array, a: number, b: number) =>
-  toLonLat(
-    (xyz[3 * a] + xyz[3 * b]) / 2,
-    (xyz[3 * a + 1] + xyz[3 * b + 1]) / 2,
-    (xyz[3 * a + 2] + xyz[3 * b + 2]) / 2,
-  )
+type Vec3 = [number, number, number]
+
+/** The middle of the edge between two cells (not of unit length). */
+const mid = (xyz: Float64Array, a: number, b: number): Vec3 => [
+  (xyz[3 * a] + xyz[3 * b]) / 2,
+  (xyz[3 * a + 1] + xyz[3 * b + 1]) / 2,
+  (xyz[3 * a + 2] + xyz[3 * b + 2]) / 2,
+]
 
 /**
  * The lines between plates: through each triangle whose corners lie on
  * different plates, joining the middles of the edges that cross a boundary
- * (via the triangle's centre where three plates meet).
+ * (via the triangle's centre where three plates meet). Each piece goes to
+ * `emit` with its kind, its ends (directions, not of unit length) and the two
+ * cells it runs between.
  */
-function boundaryLines(grid: Grid, frame: Frame): WorldVectors['boundaries'] {
+function traceBoundaries(
+  grid: Grid,
+  frame: Frame,
+  emit: (kind: BoundaryKind, a: Vec3, b: Vec3, between: [number, number]) => void,
+) {
   const { xyz, triangles } = grid
-  const lines: Record<BoundaryKind, Lonlat[][]> = { convergent: [], divergent: [], transform: [] }
   // The kind of a crossing edge: the more telling of its two ends.
   const kindOf = (a: number, b: number): BoundaryKind | undefined => {
     const ka = frame.boundary[a]
@@ -77,20 +84,27 @@ function boundaryLines(grid: Grid, frame: Frame): WorldVectors['boundaries'] {
       if (frame.plate[a] !== frame.plate[b]) crossing.push([a, b])
     }
     if (crossing.length === 2) {
-      const kind = kindOf(...crossing[0]) ?? kindOf(...crossing[1])
-      if (kind) lines[kind].push(segment(mid(xyz, ...crossing[0]), mid(xyz, ...crossing[1])))
+      const first = kindOf(...crossing[0])
+      const kind = first ?? kindOf(...crossing[1])
+      const ends = [mid(xyz, ...crossing[0]), mid(xyz, ...crossing[1])] as const
+      if (kind) emit(kind, ...ends, crossing[first ? 0 : 1])
     } else {
-      const centre = toLonLat(
-        xyz[3 * v[0]] + xyz[3 * v[1]] + xyz[3 * v[2]],
-        xyz[3 * v[0] + 1] + xyz[3 * v[1] + 1] + xyz[3 * v[2] + 1],
-        xyz[3 * v[0] + 2] + xyz[3 * v[1] + 2] + xyz[3 * v[2] + 2],
-      )
+      const centre: Vec3 = [0, 1, 2].map(
+        (i) => xyz[3 * v[0] + i] + xyz[3 * v[1] + i] + xyz[3 * v[2] + i],
+      ) as Vec3
       for (const edge of crossing) {
         const kind = kindOf(...edge)
-        if (kind) lines[kind].push(segment(mid(xyz, ...edge), centre))
+        if (kind) emit(kind, mid(xyz, ...edge), centre, edge)
       }
     }
   }
+}
+
+function boundaryLines(grid: Grid, frame: Frame): WorldVectors['boundaries'] {
+  const lines: Record<BoundaryKind, Lonlat[][]> = { convergent: [], divergent: [], transform: [] }
+  traceBoundaries(grid, frame, (kind, a, b) =>
+    lines[kind].push(segment(toLonLat(...a), toLonLat(...b))),
+  )
   return {
     type: 'FeatureCollection',
     features: (Object.keys(lines) as BoundaryKind[]).map((kind) => ({
@@ -99,6 +113,38 @@ function boundaryLines(grid: Grid, frame: Frame): WorldVectors['boundaries'] {
       geometry: { type: 'MultiLineString', coordinates: lines[kind] },
     })),
   }
+}
+
+/** How far each kind of plate boundary runs, km. */
+export interface BoundaryLengths {
+  /** Ocean floor sinking under another plate. */
+  trenches: number
+  /** Continents meeting, where neither sinks. */
+  collisions: number
+  /** Plates parting: mid-ocean ridges and rifts. */
+  ridges: number
+  /** Plates sliding past each other. */
+  transforms: number
+}
+
+/**
+ * The lines on the map step between cells, so they run this much longer than
+ * the boundary they follow: measured on great circles (vectors.test.ts).
+ */
+const RAGGEDNESS = 1.095
+
+export function boundaryLengths(grid: Grid, frame: Frame, radiusKm: number): BoundaryLengths {
+  const km: BoundaryLengths = { trenches: 0, collisions: 0, ridges: 0, transforms: 0 }
+  traceBoundaries(grid, frame, (kind, [ax, ay, az], [bx, by, bz], [c, d]) => {
+    const cross = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+    const length = (Math.atan2(cross, ax * bx + ay * by + az * bz) * radiusKm) / RAGGEDNESS
+    if (kind === 'divergent') km.ridges += length
+    else if (kind === 'transform') km.transforms += length
+    else if (frame.crust[c] === CRUST.continental && frame.crust[d] === CRUST.continental)
+      km.collisions += length
+    else km.trenches += length
+  })
+  return km
 }
 
 /** Where arrows start: the 162 corners of a coarse icosphere, spread evenly. */

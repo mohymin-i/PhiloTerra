@@ -14,6 +14,7 @@ import { openSea, type Hydrology } from './hydrology'
 import { landformAt, type LandformKind } from './landforms'
 import { plateRegions, regionNear, SEA_MIN, type FrameRegions, type Region } from './regions'
 import { CRUST, plateVelocity } from './tectonics'
+import { boundaryLengths, type BoundaryLengths } from './vectors'
 import { RIVER_MIN } from './vectors'
 
 /** A spot to show on the map, and the named regions it lies in. */
@@ -118,6 +119,7 @@ export interface Almanac {
   deepest: Peak
   /** Biggest first. */
   plates: PlateFact[]
+  boundaries: BoundaryLengths
   climate: AlmanacClimate
   water: AlmanacWater
 }
@@ -133,6 +135,10 @@ export const EARTH = {
   highestM: 5350,
   deepestM: -7290,
   everestM: 8849,
+  /** Subduction zones, km (Bird 2003, Geochem. Geophys. Geosyst., as EarthByte quotes it). */
+  trenchesKm: 61_900,
+  /** The mid-ocean ridge system, km (NOAA Ocean Exploration: “nearly 65,000”). */
+  ridgesKm: 65_000,
   zones: { A: 0.19, B: 0.302, C: 0.134, D: 0.246, E: 0.128 } as Record<KoppenGroup, number>,
 }
 
@@ -224,6 +230,7 @@ export function almanac(
     highest: extremeOf(byHeight.slice(0, CANDIDATES), 1),
     deepest: extremeOf(byHeight.slice(-CANDIDATES), -1),
     plates: plateFacts(grid, frame, radiusKm, seed),
+    boundaries: boundaryLengths(grid, frame, radiusKm),
     climate: climateFacts(grid, elevation, climate, place),
     water: waterFacts(grid, frame, water, cellKm2, regions, place),
   }
