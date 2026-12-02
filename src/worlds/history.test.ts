@@ -49,8 +49,8 @@ describe('a world history', () => {
   })
 
   it('recycles ocean floor about as fast as Earth does', () => {
-    // Earth's ocean floor averages ~64 Myr old, and very little is over 200
-    // (Müller et al. 2008): it forms at ridges and sinks at trenches.
+    // Earth's ocean floor averages 64 Myr old (Seton et al. 2020), and very little
+    // is over 200 (Müller et al. 2008): it forms at ridges and sinks at trenches.
     const ages: number[] = []
     for (let i = 0; i < grid.count; i++) {
       if (last.crust[i] === CRUST.oceanic) ages.push(last.ageMyr[i])

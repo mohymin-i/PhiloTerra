@@ -168,7 +168,12 @@ const RIFT_SPEED = 15
 /**
  * Ocean floor this old (Myr) along a plate's own continent is dense enough
  * to founder: the margin breaks and a new subduction zone starts (the
- * Wilson cycle; Stern 2004). Earth has almost no floor older than ~200 Myr.
+ * Wilson cycle; Stern 2004). Earth's 76 ancient passive margins of known
+ * lifespan lasted 181 Myr on average, and today's are at most 180 Myr old
+ * (Bradley 2008). Here too many wait longer: over a world's last 200 Myr their
+ * floor averages ~167 Myr against 104 on Earth today, a third of it over 180.
+ * Starting trenches twice as often brings the ocean floor's mean age down by
+ * only ~13 Myr and makes trenches, already too long, a fifth longer.
  */
 const FOUNDER_AGE = 180
 /**
