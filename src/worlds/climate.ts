@@ -30,7 +30,7 @@
 import { icosphere, locate, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
 import { evaporatedShare } from './hydrology'
-import { derive, GREENHOUSE_K, type WorldParams } from './params'
+import { derive, GREENHOUSE_K, type Derived, type WorldParams } from './params'
 
 /** The Sun's output at 1 AU, W/m² (Kopp & Lean 2011). */
 const SOLAR_CONSTANT = 1361
@@ -66,6 +66,29 @@ const LAND_HEAT = 1.0e7
 export const LAPSE_RATE = 6.5
 /** Sea water freezes at about −1.8 °C. */
 const SEA_FREEZES = -1.8
+/**
+ * Sea ice, as in Wagner & Eisenman (2015, J. Climate 28), after Maykut &
+ * Untersteiner's (1971) column model: the sea holds one store of heat, the
+ * mixed layer's warmth above freezing while open water and, once it
+ * freezes, the latent heat its ice would need to melt (L_f per metre of
+ * ice). Heat comes up through the ice from the water below by conduction,
+ * k (T_freeze − T)/h, so its surface settles where that balances what it
+ * loses: far colder than the water in winter, and at the melting point
+ * while it melts in summer. Pure ice's conductivity and latent heat (2
+ * W/m/K, 9.5 W yr m⁻³), as they use.
+ */
+const ICE_CONDUCTIVITY = 2
+const ICE_LATENT_HEAT = 9.5 * 365.25 * 86400
+const ICE_MELTS = 0
+/** Ice 2 m thick where the starting state is frozen (Arctic pack ice is ~2–3 m; the years of seasons then set it). */
+const STARTING_ICE_M = 2
+/**
+ * Open water absorbs 0.3 more of the sunlight than sea ice (co-albedos of
+ * 0.7 − 0.1 sin² latitude against 0.4: North 1975, as used by Wagner &
+ * Eisenman 2015). As with snow on land, the sea keeps North et al.'s
+ * yearly average over its own year.
+ */
+const SEA_ICE_CONTRAST = 0.3
 /**
  * Steps per year (half a day each; each cell's own terms are taken
  * implicitly, so the steps stay stable however fast heat spreads), sweeps
@@ -223,6 +246,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   // each coarse cell's share of land.
   const blend = new Int32Array(3 * grid.count)
   const weights = new Float32Array(3 * grid.count)
+  const home = new Int32Array(grid.count)
   const land = new Float32Array(n)
   const cells = new Float32Array(n)
   let hint = -1
@@ -231,6 +255,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     const y = grid.xyz[3 * c + 1]
     const z = grid.xyz[3 * c + 2]
     hint = nearestCell(cg, x, y, z, hint)
+    home[c] = hint
     cells[hint]++
     if (frame.elevation[c] > 0) land[hint]++
     const b = locate(cg, x, y, z, hint)
@@ -279,6 +304,12 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   const mean = new Float32Array(n)
   const monthlyLand = new Float32Array(12 * n)
   const monthlySea = new Float32Array(12 * n)
+  // The share of each month the sea is frozen over.
+  const monthlyIce = new Float32Array(12 * n)
+  // The sea's store of heat, J/m²: above freezing while open (≥ 0), the
+  // latent heat of its ice once frozen (< 0).
+  let seaHeat = new Float64Array(n)
+  let nextHeat = new Float64Array(n)
   // Sunlight the sea absorbs each month of the last year, W/m² (for evaporation).
   const absorbed = new Float32Array(12 * n)
   const energy = new Float32Array(n)
@@ -298,6 +329,10 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   const snowShare = new Float32Array(n)
   const snowSun = new Float64Array(n)
   const openSun = new Float64Array(n)
+  // The same for sea ice at sea.
+  const iceShare = new Float32Array(n)
+  const iceSun = new Float64Array(n)
+  const seaSun = new Float64Array(n)
   /** One step: land and sea gain sunlight, lose heat to space and share it (records into a month unless −1). */
   const advance = (sun: Float32Array, at: number, dt: number, month: number) => {
     for (let i = 0; i < n; i++) {
@@ -322,7 +357,17 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
         )
       }
       const absorbedLand = sunlight * landCoalbedo
-      const absorbedSea = sunlight * (tSea[i] < ICE_BELOW ? ICE_COALBEDO : coalbedo[i])
+      const frozen = seaHeat[i] < 0
+      let seaCoalbedo = ICE_COALBEDO
+      if (tSea[i] >= ICE_BELOW) {
+        seaSun[i] += sunlight
+        if (frozen) iceSun[i] += sunlight
+        seaCoalbedo = Math.max(
+          ICE_COALBEDO,
+          Math.min(1, coalbedo[i] + SEA_ICE_CONTRAST * (iceShare[i] - (frozen ? 1 : 0))),
+        )
+      }
+      const absorbedSea = sunlight * seaCoalbedo
       if (month >= 0) absorbed[month * n + i] += (12 * absorbedSea) / steps
       // How fast each one's own heating falls as it warms, taken implicitly
       // so long steps stay stable.
@@ -339,17 +384,38 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
         tLand[i] +
         (dt * (absorbedLand - (olrA + OLR_B * tLand[i]) + transport + (1 - f) * gap)) /
           (LAND_HEAT + dt * selfLand)
-      nextSea[i] =
-        tSea[i] +
-        (dt * (absorbedSea - (olrA + OLR_B * tSea[i]) + transport - f * gap)) /
-          (OCEAN_HEAT + dt * selfSea)
+      // The sea's heating at its present surface temperature (falling by
+      // selfSea per kelvin as that warms).
+      const heating = absorbedSea - (olrA + OLR_B * tSea[i]) + transport - f * gap
+      if (!frozen) {
+        // Open water warms or cools its mixed layer; below freezing, ice forms.
+        const heat =
+          (seaHeat[i] + dt * (heating + selfSea * (tSea[i] - SEA_FREEZES))) /
+          (1 + (dt * selfSea) / OCEAN_HEAT)
+        nextHeat[i] = heat
+        nextSea[i] = SEA_FREEZES + Math.max(0, heat) / OCEAN_HEAT
+      } else {
+        // Ice: its top settles where the heat conducted up through it
+        // balances the surface's losses (no warmer than melting), and the
+        // surface's net gain melts it or its loss freezes more below.
+        const conduct = (ICE_CONDUCTIVITY * ICE_LATENT_HEAT) / -seaHeat[i]
+        const top = Math.min(
+          ICE_MELTS,
+          (conduct * SEA_FREEZES + heating + selfSea * tSea[i]) / (conduct + selfSea),
+        )
+        const heat = seaHeat[i] + dt * (heating - selfSea * (top - tSea[i]))
+        nextHeat[i] = heat
+        nextSea[i] = heat >= 0 ? SEA_FREEZES + heat / OCEAN_HEAT : top
+      }
     }
     ;[tLand, nextLand] = [nextLand, tLand]
     ;[tSea, nextSea] = [nextSea, tSea]
+    ;[seaHeat, nextHeat] = [nextHeat, seaHeat]
     if (month >= 0) {
       for (let i = 0; i < n; i++) {
         monthlyLand[month * n + i] += tLand[i] / (steps / 12)
         monthlySea[month * n + i] += tSea[i] / (steps / 12)
+        if (seaHeat[i] < 0) monthlyIce[month * n + i] += 1 / (steps / 12)
       }
     }
   }
@@ -380,11 +446,22 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     for (let i = 0; i < n; i++) steady[i] = nextLand[i] + imbalance / OLR_B / 2
   }
   tSea.set(steady)
+  for (let i = 0; i < n; i++) {
+    seaHeat[i] =
+      steady[i] >= SEA_FREEZES
+        ? OCEAN_HEAT * (steady[i] - SEA_FREEZES)
+        : -ICE_LATENT_HEAT * STARTING_ICE_M
+  }
   for (let step = 0; step < steps * SEASON_YEARS; step++) {
     if (step % steps === 0 && step > 0) {
-      for (let i = 0; i < n; i++) snowShare[i] = openSun[i] ? snowSun[i] / openSun[i] : 0
+      for (let i = 0; i < n; i++) {
+        snowShare[i] = openSun[i] ? snowSun[i] / openSun[i] : 0
+        iceShare[i] = seaSun[i] ? iceSun[i] / seaSun[i] : 0
+      }
       snowSun.fill(0)
       openSun.fill(0)
+      iceSun.fill(0)
+      seaSun.fill(0)
     }
     // Step 0 is the March equinox (northern spring): that month is about
     // March, so shift by two to put January first.
@@ -394,6 +471,21 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
 
   // Down to the fine grid: land cells from the land temperatures, sea cells
   // from the sea's, blended between coarse cells, and cooled with height.
+  // A coarse cell's land temperature is that of its land on average; each
+  // land cell moves from it towards the sea's as it gets more sea air than
+  // the coarse cell's land does on average, or away from it with less, so
+  // coasts the wind blows onto stay mild and interiors take the land's
+  // extremes (keeping each coarse cell's mean).
+  const winds = surfaceWinds(grid, d)
+  const air = seaAir(frame, grid, d, spin, winds.vector)
+  const airMean = new Float32Array(n)
+  const landCells = new Float32Array(n)
+  for (let c = 0; c < grid.count; c++) {
+    if (frame.elevation[c] <= 0) continue
+    airMean[home[c]] += air[c]
+    landCells[home[c]]++
+  }
+  for (let i = 0; i < n; i++) if (landCells[i]) airMean[i] /= landCells[i]
   const fine = new Float32Array(12 * grid.count)
   const annual = new Float32Array(grid.count)
   const ice = new Uint8Array(grid.count)
@@ -402,22 +494,61 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     const onLand = frame.elevation[c] > 0
     const own = onLand ? monthlyLand : monthlySea
     const lapse = (LAPSE_RATE * Math.max(0, frame.elevation[c])) / 1000
+    // How much more sea air this cell gets than the land around it, as a
+    // share of the way from the land's temperature to the sea's.
+    let shift = 0
+    if (onLand) {
+      let average = 0
+      let weight = 0
+      for (let q = 0; q < 3; q++) {
+        const a = blend[3 * c + q]
+        if (!landCells[a]) continue
+        average += weights[3 * c + q] * airMean[a]
+        weight += weights[3 * c + q]
+      }
+      average = weight ? average / weight : air[c]
+      // (No further from the sea's than as far again as the coarse cell's
+      // land is: the coarse model doesn't say how cold land with no sea air
+      // at all gets, so a cell of mostly coast doesn't stretch its few
+      // inland cells beyond that.)
+      if (average < 0.999) shift = Math.max(-1, (air[c] - average) / (1 - average))
+    }
     let warmest = -Infinity
     for (let m = 0; m < 12; m++) {
       let v = 0
+      let sea = 0
       for (let q = 0; q < 3; q++) {
         const a = blend[3 * c + q]
+        const w = weights[3 * c + q]
         // A coarse cell with none of this surface lends its other one.
         const has = onLand ? land[a] > 0 : land[a] < 1
-        v += weights[3 * c + q] * (has ? own : onLand ? monthlySea : monthlyLand)[m * n + a]
+        v += w * (has ? own : onLand ? monthlySea : monthlyLand)[m * n + a]
+        sea += w * (land[a] < 1 ? monthlySea : monthlyLand)[m * n + a]
       }
-      v -= lapse
+      v += shift * (sea - v) - lapse
       fine[m * grid.count + c] = v
       annual[c] += v / 12
       warmest = Math.max(warmest, v)
     }
     meanT += annual[c] / grid.count
-    ice[c] = onLand ? (warmest < 0 ? 1 : 0) : annual[c] < SEA_FREEZES ? 1 : 0
+    if (onLand) ice[c] = warmest < 0 ? 1 : 0
+    else {
+      // Sea ice all year: frozen over most of every month, by the coarse
+      // cells around that have sea.
+      let least = Infinity
+      for (let m = 0; m < 12; m++) {
+        let frozen = 0
+        let total = 0
+        for (let q = 0; q < 3; q++) {
+          const a = blend[3 * c + q]
+          if (land[a] >= 1) continue
+          frozen += weights[3 * c + q] * monthlyIce[m * n + a]
+          total += weights[3 * c + q]
+        }
+        least = Math.min(least, total ? frozen / total : annual[c] < SEA_FREEZES ? 1 : 0)
+      }
+      ice[c] = least > 0.5 ? 1 : 0
+    }
   }
 
   // Nearer the star than the runaway greenhouse limit, the oceans boil away
@@ -451,15 +582,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     }
     evaporation[c] = (moist.evaporationScale * sum * YEAR_SECONDS) / 12
   }
-  const { rain, windEast, windNorth } = precipitation(
-    frame,
-    grid,
-    annual,
-    evaporation,
-    d,
-    moist,
-    spin,
-  )
+  const rain = precipitation(frame, grid, annual, evaporation, d, moist, spin, winds)
   if (runaway) {
     rain.fill(0)
     evaporation.fill(0)
@@ -476,8 +599,8 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     rain,
     evaporation,
     ice,
-    windEast,
-    windNorth,
+    windEast: winds.east,
+    windNorth: winds.north,
     meanTemperature: meanT,
     meanRain,
     regime: runaway ? 'runaway' : iced > 0.95 * grid.count ? 'snowball' : 'temperate',
@@ -493,6 +616,136 @@ function prevailingWind(latDeg: number, cellsPerHemisphere: number): [number, nu
   // blow towards the equator, turned west (easterlies, the trades); the next
   // blow polewards, turned east (westerlies).
   return k % 2 === 0 ? [-0.85, -0.5 * pole] : [0.85, 0.5 * pole]
+}
+
+/** For each link from a cell to a neighbour, where the neighbour's link back is. */
+function reverseLinks(grid: Grid): Int32Array {
+  const { count, offsets, neighbors } = grid
+  const back = new Int32Array(neighbors.length)
+  for (let c = 0; c < count; c++) {
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      for (let j = offsets[n]; j < offsets[n + 1]; j++) {
+        if (neighbors[j] === c) back[k] = j
+      }
+    }
+  }
+  return back
+}
+
+interface Winds {
+  east: Float32Array
+  north: Float32Array
+  vector: Float32Array
+}
+
+/**
+ * The prevailing surface wind at each cell: its east and north components
+ * and the same as a 3D unit vector. The belts' winds (trades, westerlies,
+ * polar easterlies), or on a locked planet air flowing in towards the
+ * point under the star, where it rises.
+ */
+function surfaceWinds(grid: Grid, d: Derived): Winds {
+  const { xyz, count } = grid
+  const east = new Float32Array(count)
+  const north = new Float32Array(count)
+  const vector = new Float32Array(3 * count)
+  for (let c = 0; c < count; c++) {
+    const x = xyz[3 * c]
+    const y = xyz[3 * c + 1]
+    const z = xyz[3 * c + 2]
+    const lon = Math.atan2(y, x)
+    const toEast = [-Math.sin(lon), Math.cos(lon), 0]
+    const toNorth = [-z * Math.cos(lon), -z * Math.sin(lon), Math.sqrt(Math.max(0, 1 - z * z))]
+    let we: number
+    let wn: number
+    if (d.tidallyLocked) {
+      const across = Math.max(0.05, Math.sqrt(1 - x * x))
+      const up = [(1 - x * x) / across, (-x * y) / across, (-x * z) / across]
+      we = up[0] * toEast[0] + up[1] * toEast[1]
+      wn = up[0] * toNorth[0] + up[1] * toNorth[1] + up[2] * toNorth[2]
+      const l = Math.hypot(we, wn) || 1
+      we /= l
+      wn /= l
+    } else {
+      const latDeg = (Math.asin(Math.max(-1, Math.min(1, z))) * 180) / Math.PI
+      ;[we, wn] = prevailingWind(latDeg, d.circulationCells)
+    }
+    east[c] = we
+    north[c] = wn
+    for (let i = 0; i < 3; i++) vector[3 * c + i] = we * toEast[i] + wn * toNorth[i]
+  }
+  return { east, north, vector }
+}
+
+/**
+ * How long air from the sea takes to take on the land's temperature, s:
+ * about a day, the time a ~1 km boundary layer (~1.2 MJ/m²/K) needs to
+ * reach the ground's temperature through ~15 W/m²/K of turbulent and
+ * radiative exchange (Garratt 1992, The Atmospheric Boundary Layer;
+ * Stull 1988). At Earth's 5 m/s that is ~400 km of wind.
+ */
+const SEA_AIR_SECONDS = 86400
+
+/**
+ * How much of each cell's air is still sea air, 0–1 (1 at sea): carried
+ * inland by the prevailing wind and the eddies, and taking on the land's
+ * temperature as it goes. So a coast the westerlies blow onto keeps a mild
+ * sea climate far inland (as western Europe does), and one they blow off
+ * gets the continent's (Labrador, the Sea of Okhotsk): the main reason
+ * Earth's zones are so far from its circles of latitude (Seager et al.
+ * 2002, Q. J. R. Meteorol. Soc. 128).
+ */
+function seaAir(
+  frame: Frame,
+  grid: Grid,
+  d: Derived,
+  spin: number,
+  wind: Float32Array,
+): Float32Array {
+  const { xyz, offsets, neighbors, count } = grid
+  const spacing = grid.spacing * d.radiusKm * 1000
+  const toDiffuse = (MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing * spacing)
+  const toDrift = (2 * WIND_SPEED) / (3 * spacing)
+  const out = new Float32Array(neighbors.length)
+  const outSum = new Float32Array(count)
+  for (let c = 0; c < count; c++) {
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      const ex = xyz[3 * n] - xyz[3 * c]
+      const ey = xyz[3 * n + 1] - xyz[3 * c + 1]
+      const ez = xyz[3 * n + 2] - xyz[3 * c + 2]
+      const along =
+        (wind[3 * c] * ex + wind[3 * c + 1] * ey + wind[3 * c + 2] * ez) / Math.hypot(ex, ey, ez)
+      out[k] = toDiffuse + toDrift * Math.max(0, along)
+      outSum[c] += out[k]
+    }
+  }
+  const back = reverseLinks(grid)
+  // Steady state inland (inflow = outflow + what turns into land air), by
+  // over-relaxed Gauss–Seidel sweeps.
+  const share = new Float32Array(count)
+  const inland: number[] = []
+  for (let c = 0; c < count; c++) {
+    if (frame.elevation[c] > 0) inland.push(c)
+    else share[c] = 1
+  }
+  const decay = 1 / SEA_AIR_SECONDS
+  for (let sweep = 0; sweep < 500; sweep++) {
+    let change = 0
+    for (const c of inland) {
+      let inflow = 0
+      for (let k = offsets[c]; k < offsets[c + 1]; k++) inflow += out[back[k]] * share[neighbors[k]]
+      const next = Math.min(
+        1,
+        Math.max(0, share[c] + 1.4 * (inflow / (outSum[c] + decay) - share[c])),
+      )
+      change = Math.max(change, Math.abs(next - share[c]))
+      share[c] = next
+    }
+    if (change < 1e-4) break
+  }
+  return share
 }
 
 /** The air's vapour as the moist energy-balance model counts it, (p/g)·q, kg/m², at 80% humidity. */
@@ -749,17 +1002,15 @@ function precipitation(
   d: ReturnType<typeof derive>,
   moist: MoistBands,
   spin: number,
-) {
+  winds: Winds,
+): Float32Array {
   const { xyz, offsets, neighbors, count } = grid
   const locked = d.tidallyLocked
   const g = d.gravity
   const a = d.radiusKm * 1000
   const spacing = grid.spacing * a
   const dx = 2 / BANDS
-  const windEast = new Float32Array(count)
-  const windNorth = new Float32Array(count)
-  // The prevailing wind (unit, 3D) and the vapour's drift (m/s, 3D).
-  const wind = new Float32Array(3 * count)
+  // The vapour's drift (m/s, 3D).
   const drift = new Float32Array(3 * count)
   const rate = new Float32Array(count)
   const eddy = new Float32Array(count)
@@ -767,10 +1018,8 @@ function precipitation(
     const x = xyz[3 * c]
     const y = xyz[3 * c + 1]
     const z = xyz[3 * c + 2]
-    const latDeg = (Math.asin(Math.max(-1, Math.min(1, z))) * 180) / Math.PI
     const lon = Math.atan2(y, x)
     const east = [-Math.sin(lon), Math.cos(lon), 0]
-    const north = [-z * Math.cos(lon), -z * Math.sin(lon), Math.cos(Math.asin(z))]
     const s = axisOf(locked, x, z)
     // The band's rain rate and the Hadley transport here, interpolated.
     const [b0, f] = bandOf(s)
@@ -784,27 +1033,10 @@ function precipitation(
     const axis = locked ? [1, 0, 0] : [0, 0, 1]
     const up = [0, 1, 2].map((i) => (axis[i] - s * xyz[3 * c + i]) / across)
     const hadleyDrift = (-psi * g) / (2 * Math.PI * a * across * SURFACE_PRESSURE)
-    let we: number
-    let wn: number
-    let zonal = 0
-    if (locked) {
-      // Surface air flows towards the point under the star and rises there.
-      we = up[0] * east[0] + up[1] * east[1]
-      wn = up[0] * north[0] + up[1] * north[1] + up[2] * north[2]
-      const l = Math.hypot(we, wn) || 1
-      we /= l
-      wn /= l
-    } else {
-      ;[we, wn] = prevailingWind(latDeg, d.circulationCells)
-      // The trades and westerlies carry the column's vapour with them.
-      zonal = Math.sign(we) * WIND_SPEED * COLUMN_SHARE
-    }
-    windEast[c] = we
-    windNorth[c] = wn
-    for (let i = 0; i < 3; i++) {
-      wind[3 * c + i] = we * east[i] + wn * north[i]
-      drift[3 * c + i] = zonal * east[i] + hadleyDrift * up[i]
-    }
+    // The trades and westerlies carry the column's vapour with them (on a
+    // locked planet, the inflow towards the star is the Hadley drift).
+    const zonal = locked ? 0 : Math.sign(winds.east[c]) * WIND_SPEED * COLUMN_SHARE
+    for (let i = 0; i < 3; i++) drift[3 * c + i] = zonal * east[i] + hadleyDrift * up[i]
   }
 
   // What the air at each cell could hold, saturated, at the temperature it
@@ -842,16 +1074,7 @@ function precipitation(
       outSum[c] += out[k]
     }
   }
-  // Where each link's reverse is (the neighbour's link back to the cell).
-  const back = new Int32Array(neighbors.length)
-  for (let c = 0; c < count; c++) {
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      for (let j = offsets[n]; j < offsets[n + 1]; j++) {
-        if (neighbors[j] === c) back[k] = j
-      }
-    }
-  }
+  const back = reverseLinks(grid)
 
   // The sea holds its vapour fixed; inland, solve for the steady state
   // (inflow = outflow + rain not evaporated again) by over-relaxed
@@ -924,5 +1147,5 @@ function precipitation(
       frame.elevation[c] > 0 ? above[c] * rate[c] * vapour[c] + slopeRain(c) : rate[c] * vapour[c]
     rain[c] = r * YEAR_SECONDS // kg/m² = mm
   }
-  return { rain, windEast, windNorth }
+  return rain
 }

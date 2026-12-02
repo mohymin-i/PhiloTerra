@@ -8,7 +8,9 @@
  * Southeast Asia come out at about a third of their rain) and no
  * subtropical highs over the continents, so interiors and plateaus at
  * 30–50° are about twice as wet as Earth's and deserts too few; high
- * ground is a few degrees too cold. So the rivers of Siberia and Central
+ * ground is a few degrees too cold. Winters at 50–80° are ~6 °C too cold:
+ * no currents keep seas such as the Norwegian Sea open, so they freeze over
+ * and the coasts beside them take the ice's cold. So the rivers of Siberia and Central
  * Asia come out several times too big. At this grid's ~110 km, the low
  * sills of flat basins are averaged away, so the Amazon and Congo basins
  * hold lakes where Earth has floodplains and swamps.
@@ -150,11 +152,62 @@ describe('the climate model on Earth’s geography', () => {
 
   it('puts the treeline about where Earth’s is (warmest month 10 °C, 50–80°)', () => {
     // Earth: 1,216 of these cells beyond the treeline. Seasonal snow moved
-    // the model's from 2,333 to about 2,000 (agreement 67% to 75%).
+    // the model's from 2,333 to about 2,000 (agreement 67% to 75%), sea ice
+    // and sea air to ~1,600 (85%).
     const high = pairs.filter((p) => Math.abs(lat[p.cell]) >= 50 && Math.abs(lat[p.cell]) < 80)
     const tundra = (months: number[]) => Math.max(...months) < 10
     const same = high.filter((p) => tundra(p.model.months) === tundra(p.earth.months)).length
-    expect(same / high.length).toBeGreaterThan(0.72)
+    expect(same / high.length).toBeGreaterThan(0.82)
+  })
+
+  it('warms summers inland from the coasts about as much as Earth does (50–80° N)', () => {
+    // Steps from the sea, cell by cell.
+    const steps = new Int32Array(grid.count).fill(-1)
+    let ring: number[] = []
+    for (let c = 0; c < grid.count; c++) {
+      if (elevation[c] > 0) continue
+      steps[c] = 0
+      ring.push(c)
+    }
+    while (ring.length) {
+      const next: number[] = []
+      for (const c of ring) {
+        for (let k = grid.offsets[c]; k < grid.offsets[c + 1]; k++) {
+          const n = grid.neighbors[k]
+          if (steps[n] >= 0) continue
+          steps[n] = steps[c] + 1
+          next.push(n)
+        }
+      }
+      ring = next
+    }
+    const north = pairs.filter((p) => lat[p.cell] >= 50 && lat[p.cell] < 80)
+    const warmest = (from: number, to: number, side: 'model' | 'earth') =>
+      mean(
+        north
+          .filter((p) => steps[p.cell] >= from && steps[p.cell] <= to)
+          .map((p) => Math.max(...p[side].months)),
+      )
+    // Earth: ~10 °C on the coasts, ~17 °C 8–15 cells (900–1,700 km) inland.
+    const earth = warmest(8, 15, 'earth') - warmest(1, 1, 'earth')
+    const model = warmest(8, 15, 'model') - warmest(1, 1, 'model')
+    expect(model).toBeGreaterThan(earth / 1.5)
+    expect(model).toBeLessThan(earth * 1.5)
+  })
+
+  it('keeps the polar sea at its melting point in summer, and far colder in winter, as sea ice does', () => {
+    // Earth's central Arctic: about 0 °C in July, −30 °C or colder in
+    // January. Open water couldn't fall below −1.8 °C.
+    const months = (c: number) =>
+      Array.from({ length: 12 }, (_, m) => climate.monthly[m * grid.count + c])
+    const polar = Array.from({ length: grid.count }, (_, c) => c).filter(
+      (c) => lat[c] >= 80 && elevation[c] <= 0,
+    )
+    expect(polar.length).toBeGreaterThan(100)
+    const summer = mean(polar.map((c) => Math.max(...months(c))))
+    const winter = mean(polar.map((c) => Math.min(...months(c))))
+    expect(Math.abs(summer)).toBeLessThan(2)
+    expect(winter).toBeLessThan(-25)
   })
 
   it('gives most land the same Köppen group as Earth’s', () => {
