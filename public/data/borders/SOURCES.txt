@@ -1,5 +1,9 @@
-Derived from historical-basemaps by Andre Ourednik and contributors
-(https://github.com/aourednik/historical-basemaps), GPL-3.0.
-Changes (scripts/build-borders-data.ts): overlaps given to the smaller polity, each
-polity's pieces merged, slivers removed and their cracks filled, label points and
-neighbour-aware tints added, converted to TopoJSON.
+Cliopatria v0.2.2, Seshat Global History Databank
+(https://github.com/Seshat-Global-History-Databank/cliopatria; Bennett et al. 2025,
+Scientific Data, https://doi.org/10.1038/s41597-025-04516-9), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
+Changes (scripts/build-borders-data.ts): split into periods of unchanged borders;
+overlaps given to the smaller polity; slivers removed; coastal strips narrower than
+10 km that no polity was drawn over given to the polity they touch (found with
+Natural Earth's public-domain 1:50m land); borders with unclaimed land drawn;
+label points, tints and group names added; converted to TopoJSON.

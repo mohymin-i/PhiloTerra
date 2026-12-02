@@ -1,7 +1,6 @@
 import type { Feature, FeatureCollection, MultiLineString, Point, Position } from 'geojson'
 import type { LayerSpecification } from 'maplibre-gl'
 import type { BorderSnapshot } from '../../data/borders'
-import { colorIndex } from '../../data/borderSnapshots'
 import {
   bbox,
   boxesOverlap,
@@ -48,13 +47,13 @@ export interface BorderMapData {
 }
 
 /**
- * Map data already worked out, per snapshot. The fetcher hands back the same
- * object while it holds a snapshot in memory, so sliding back to a year
- * already seen costs nothing.
+ * Map data already worked out, per snapshot. Loading a period hands back the
+ * same snapshot while the fetcher holds its file in memory, so sliding back
+ * to a year already seen costs nothing.
  */
 const computed = new WeakMap<BorderSnapshot, BorderMapData>()
 
-/** What the map draws for a borders snapshot. Unclaimed land (no polity) is left blank. */
+/** What the map draws for a borders snapshot. Land no polity held is left blank. */
 export function borderMapData(snapshot: BorderSnapshot): BorderMapData {
   const cached = computed.get(snapshot)
   if (cached) return cached
@@ -68,34 +67,23 @@ function computeBorderMapData({ areas, lines }: BorderSnapshot): BorderMapData {
   const polities: Polity[] = []
   for (const f of areas.features) {
     const p = f.properties
-    if (!p?.NAME || !f.geometry) continue
+    if (!f.geometry) continue
     tinted.push({
       type: 'Feature',
       geometry: f.geometry,
-      properties: { tint: TINTS[p.COLOR ?? colorIndex(p.NAME)] },
+      properties: { tint: TINTS[p.COLOR] },
     })
     const parts = polygonParts(f.geometry)
       .filter((rings) => rings[0]?.length >= 4)
       .map((rings) => ({ rings, box: bbox(rings[0]) }))
     if (!parts.length) continue
-    // The build works out the label point and size; older files may lack them.
-    let label: Position | undefined =
-      p.LABEL_X !== undefined && p.LABEL_Y !== undefined ? [p.LABEL_X, p.LABEL_Y] : undefined
-    let area = p.AREA
-    if (!label || area === undefined) {
-      const largest = parts
-        .map((part) => ({ part, area: partArea(part.rings) }))
-        .reduce((a, b) => (b.area > a.area ? b : a))
-      label ??= labelPoint(largest.part.rings)
-      area ??= largest.area
-    }
     const box: Box = [
       Math.min(...parts.map((q) => q.box[0])),
       Math.min(...parts.map((q) => q.box[1])),
       Math.max(...parts.map((q) => q.box[2])),
       Math.max(...parts.map((q) => q.box[3])),
     ]
-    polities.push({ name: p.NAME, area, label, box, parts })
+    polities.push({ name: p.NAME, area: p.AREA, label: [p.LABEL_X, p.LABEL_Y], box, parts })
   }
   return {
     areas: { type: 'FeatureCollection', features: tinted },

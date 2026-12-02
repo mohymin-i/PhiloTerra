@@ -1,9 +1,10 @@
 /**
- * Historical world borders, self-hosted in public/data/borders/: the
- * historical-basemaps maps (github.com/aourednik/historical-basemaps,
- * GPL-3.0) cleaned into a mosaic without overlaps or slivers by
- * scripts/build-borders-data.ts. Snapshots exist for selected years; the
- * slider shows the latest snapshot at or before its year.
+ * Historical world borders, self-hosted in public/data/borders/: Cliopatria,
+ * the Seshat Global History Databank's map of the world's states from
+ * 3400 BCE (Bennett et al. 2025, CC BY 4.0), cleaned by
+ * scripts/build-borders-data.ts into one mosaic for each period in which no
+ * border changes. Each file holds a run of consecutive periods
+ * (borderPeriods.ts, written by the build).
  */
 import type {
   Feature,
@@ -14,81 +15,122 @@ import type {
   Position,
 } from 'geojson'
 import { DAY, fetchJson } from '../lib/fetcher'
+import { inRing } from '../lib/polygons'
 import { dataUrl } from '../lib/selfHosted'
-import { BORDER_SNAPSHOTS, snapshotYear } from './borderSnapshots'
-import { topoFeatures, topoSharedEdges, type Topology } from './topojson'
+import { BORDER_FILES, BORDER_PERIODS, BORDERS_END } from './borderPeriods'
+import { borderFileName } from './bordersShared'
+import { decodeArcs, smoothPath, topoFeatures, topoLines, type Topology } from './topojson'
 
-export { snapshotYear }
+/** The first year with border maps (3400 BCE). */
+export const BORDERS_START = BORDER_PERIODS[0]
+export { BORDERS_END }
 
-/** The snapshot to show for a year, or null before the earliest one. */
-export function snapshotFor(year: number): string | null {
-  let best: string | null = null
-  for (const s of BORDER_SNAPSHOTS) if (snapshotYear(s) <= year) best = s
-  return best
+/** The last of the sorted `starts` at or before `year` (the list's first is at or before it). */
+function lastAtOrBefore(starts: readonly number[], year: number): number {
+  let lo = 0
+  let hi = starts.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (starts[mid] <= year) lo = mid
+    else hi = mid - 1
+  }
+  return starts[lo]
 }
 
-export interface BorderProps {
-  /** The polity, or null for land no polity held. */
-  NAME: string | null
-  SUBJECTO?: string | null
-  PARTOF?: string | null
-  /** 1 = approximate, 2 = moderately precise, 3 = precise (per the dataset). */
-  BORDERPRECISION?: number | null
+/**
+ * The period of unchanged borders a year falls in (the year it starts), or
+ * null before the first map and from BORDERS_END, when the base map's
+ * modern borders take over.
+ */
+export function periodFor(year: number): number | null {
+  if (!(year >= BORDERS_START && year < BORDERS_END)) return null
+  return lastAtOrBefore(BORDER_PERIODS, year)
+}
+
+/** The file a period is in. */
+export function borderFile(period: number): string {
+  return borderFileName(lastAtOrBefore(BORDER_FILES, period))
+}
+
+/** The years (astronomical) a feature holds for: from FROM to just before UNTIL. */
+interface Span {
+  FROM: number
+  UNTIL: number
+}
+
+export interface BorderProps extends Span {
+  NAME: string
+  /** Its English Wikipedia article's title. */
+  WIKI: string | null
+  /** The empires, kingdoms or confederations it was part of: its own first, then theirs. */
+  PARTOF?: { name: string; wiki: string | null }[]
+  /** Its alliances and nominal overlords, e.g. "Seleucid Empire nominally subject to Roman Republic". */
+  TIES?: string[]
+  /** The years Cliopatria gives these borders for (astronomical; the second is the year after). */
+  SPAN: [number, number]
   /** Tint index (0–7) that no neighbour shares. */
-  COLOR?: number
+  COLOR: number
   /** Where the name goes: the pole of inaccessibility of the largest piece. */
-  LABEL_X?: number
-  LABEL_Y?: number
+  LABEL_X: number
+  LABEL_Y: number
   /** Size of the largest piece (square degrees at its latitude), to rank labels. */
-  AREA?: number
+  AREA: number
 }
 
 export type Borders = FeatureCollection<Polygon | MultiPolygon, BorderProps>
 
 export interface BorderSnapshot {
-  /** One feature per polity (and one for unclaimed land), fitting together without overlaps. */
+  /** One feature per polity, fitting together without overlaps; land no polity held is left out. */
   areas: Borders
   /**
-   * Every border between two different polities (or a polity and unclaimed
-   * land), each drawn once. Coasts are left to the base map's water.
+   * Every border between two polities, or a polity and land no polity held,
+   * each once. Coasts are left to the base map's water.
    */
   lines: Feature<MultiLineString>
 }
 
-/** The polities' layer in each file. */
-const LAYER = 'polities'
+/** The polities' layer holds BorderProps, the lines' layer only their years. */
+export type BorderTopology = Topology<BorderProps | Span>
 
-/** A snapshot from its TopoJSON. */
-export function decodeBorders(topology: Topology<BorderProps>): BorderSnapshot {
-  return {
-    areas: topoFeatures(topology, LAYER),
-    lines: topoSharedEdges(topology, LAYER, (a, b) => (a.NAME ?? null) !== (b.NAME ?? null)),
+/**
+ * Rounds of corner cutting for each border. Cliopatria's borders are traced
+ * from ~7 km pixels and keep their steps; two rounds round them off, only
+ * cutting corners, so a border never moves outside its traced line's bends.
+ */
+const SMOOTHING = 2
+
+/** A file's reader: the borders of any period it holds, each worked out once. */
+export function readBorderFile(topology: BorderTopology): (period: number) => BorderSnapshot {
+  // Polities and lines share the arcs, so they stay in step after smoothing.
+  const arcs = decodeArcs(topology).map((arc) => smoothPath(arc, SMOOTHING))
+  const periods = new Map<number, BorderSnapshot>()
+  return (period) => {
+    let snapshot = periods.get(period)
+    if (!snapshot) {
+      const keep = (p: Span) => p.FROM <= period && period < p.UNTIL
+      snapshot = {
+        areas: topoFeatures(topology, 'polities', { arcs, keep }) as Borders,
+        lines: topoLines(topology, 'lines', { arcs, keep }),
+      }
+      periods.set(period, snapshot)
+    }
+    return snapshot
   }
 }
 
-/** Decoded once per file the fetcher holds, so the panel and the map share one copy. */
-const decoded = new WeakMap<Topology<BorderProps>, BorderSnapshot>()
+/** Read once per file the fetcher holds, so the panel and the map share one copy. */
+const readers = new WeakMap<BorderTopology, (period: number) => BorderSnapshot>()
 
-export async function loadBorders(snapshot: string): Promise<BorderSnapshot> {
-  const topology = await fetchJson<Topology<BorderProps>>(dataUrl(`borders/${snapshot}.json`), {
+export async function loadBorders(period: number): Promise<BorderSnapshot> {
+  const topology = await fetchJson<BorderTopology>(dataUrl(`borders/${borderFile(period)}.json`), {
     ttlMs: 30 * DAY,
   })
-  let result = decoded.get(topology)
-  if (!result) {
-    result = decodeBorders(topology)
-    decoded.set(topology, result)
+  let read = readers.get(topology)
+  if (!read) {
+    read = readBorderFile(topology)
+    readers.set(topology, read)
   }
-  return result
-}
-
-function inRing(lon: number, lat: number, ring: Position[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return read(period)
 }
 
 function inPolygon(lon: number, lat: number, rings: Position[][]): boolean {

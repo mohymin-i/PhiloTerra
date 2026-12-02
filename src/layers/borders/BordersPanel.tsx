@@ -1,49 +1,67 @@
+import { Fragment } from 'react'
 import { ExternalLink, QueryStatus } from '../../components/ui'
-import { borderAt, snapshotYear } from '../../data/borders'
-import { searchUrl } from '../../lib/wiki'
+import { borderAt } from '../../data/borders'
+import { articleUrl, searchUrl } from '../../lib/wiki'
 import { formatCalendarYear } from '../../time/time'
 import type { PanelProps } from '../types'
 import { useBorders } from './useBorders'
 
-/** The dataset's BORDERPRECISION codes. */
-const PRECISION: Record<number, string> = {
-  1: 'approximate borders',
-  2: 'moderately precise borders',
-  3: 'precise borders',
+const CLIOPATRIA = 'https://github.com/Seshat-Global-History-Databank/cliopatria'
+
+/** A polity's name, linked to its Wikipedia article (or a search, where Cliopatria gives none). */
+function PolityLink({ name, wiki }: { name: string; wiki: string | null }) {
+  return <ExternalLink href={wiki ? articleUrl(wiki) : searchUrl(name)}>{name}</ExternalLink>
+}
+
+/** Years as a range, "480–522", from a span whose end is the year after. */
+function yearRange([from, until]: [number, number]): string {
+  const last = until - 1
+  return last > from
+    ? `${formatCalendarYear(from)}–${formatCalendarYear(last)}`
+    : formatCalendarYear(from)
 }
 
 export function BordersPanel({ place, year }: PanelProps) {
-  const { snapshot, ...query } = useBorders(year)
-  if (!snapshot) return <p className="muted small">No border maps this far back.</p>
-  const mapYear = formatCalendarYear(snapshotYear(snapshot))
+  const { period, ...query } = useBorders(year)
+  if (period === null) return <p className="muted small">No border maps for this year.</p>
   return (
     <QueryStatus query={query} empty="">
       {(borders) => {
         const p = borderAt(borders.areas, place.lat, place.lon)?.properties
-        const name = p?.NAME
-        const ruler = p?.SUBJECTO && p.SUBJECTO !== name ? p.SUBJECTO : null
-        const precision = p?.BORDERPRECISION ? PRECISION[p.BORDERPRECISION] : undefined
         return (
           <>
             <p>
-              In {mapYear}, this place was{' '}
-              {name ? (
+              In {formatCalendarYear(year)}, this place was{' '}
+              {p ? (
                 <>
                   in{' '}
-                  <ExternalLink href={searchUrl(name)}>
-                    <strong>{name}</strong>
-                  </ExternalLink>
-                  {ruler && <> (under {ruler})</>}
+                  <strong>
+                    <PolityLink name={p.NAME} wiki={p.WIKI} />
+                  </strong>
+                  {p.PARTOF && (
+                    <>
+                      , part of{' '}
+                      {p.PARTOF.map((g, i) => (
+                        <Fragment key={g.name}>
+                          {i > 0 && (i === p.PARTOF!.length - 1 ? ' and ' : ', ')}
+                          <PolityLink name={g.name} wiki={g.wiki} />
+                        </Fragment>
+                      ))}
+                    </>
+                  )}
                 </>
               ) : (
                 'outside any mapped state'
               )}
               .
             </p>
+            {p?.TIES && <p className="small">{p.TIES.map((tie) => `${tie}.`).join(' ')}</p>}
             <p className="muted small">
-              Map from the nearest snapshot ({mapYear}){precision && `, ${precision}`}. Source:
-              historical-basemaps (GPL-3.0), with overlapping claims resolved so each place shows
-              one polity.
+              {p && (
+                <>Borders as mapped for {yearRange(p.SPAN)}, traced from historical atlases. </>
+              )}
+              Source: <ExternalLink href={CLIOPATRIA}>Cliopatria</ExternalLink>, Seshat Global
+              History Databank (CC BY 4.0).
             </p>
           </>
         )

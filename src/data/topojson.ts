@@ -1,8 +1,8 @@
 /**
  * Just enough TopoJSON for the borders (scripts/build-borders-data.ts writes
- * it): a layer's polygons as GeoJSON, and its shared edges, each once.
- * TopoJSON stores every edge a polygon shares with its neighbour once, as an
- * "arc", and polygons as lists of arcs; see github.com/topojson/topojson-specification.
+ * it): a layer's polygons or lines as GeoJSON. TopoJSON stores every edge
+ * that shapes share once, as an "arc", and shapes as lists of arcs; see
+ * github.com/topojson/topojson-specification.
  */
 import type {
   Feature,
@@ -13,17 +13,13 @@ import type {
   Position,
 } from 'geojson'
 
-interface TopoPolygon<P> {
-  type: 'Polygon'
-  arcs: number[][]
-  properties?: P
-}
-interface TopoMultiPolygon<P> {
-  type: 'MultiPolygon'
-  arcs: number[][][]
-  properties?: P
-}
-type TopoGeometry<P> = TopoPolygon<P> | TopoMultiPolygon<P> | { type: null; properties?: P }
+type TopoGeometry<P> = { properties?: P } & (
+  | { type: 'Polygon'; arcs: number[][] }
+  | { type: 'MultiPolygon'; arcs: number[][][] }
+  | { type: 'LineString'; arcs: number[] }
+  | { type: 'MultiLineString'; arcs: number[][] }
+  | { type: null }
+)
 
 export interface Topology<P> {
   type: 'Topology'
@@ -34,7 +30,7 @@ export interface Topology<P> {
 }
 
 /** The arcs as absolute coordinates. */
-function decodeArcs(topology: Topology<unknown>): Position[][] {
+export function decodeArcs(topology: Topology<unknown>): Position[][] {
   const t = topology.transform
   if (!t) return topology.arcs
   const [sx, sy] = t.scale
@@ -59,27 +55,35 @@ function layer<P>(topology: Topology<P>, name: string) {
   return object.geometries
 }
 
-/** An arc index from a ring: negative ones (~i) mean arc i backwards. */
-const arcOf = (i: number) => (i < 0 ? ~i : i)
+/** Arcs joined end to start into one path; negative indexes (~i) mean arc i backwards. */
+function joinArcs(arcs: Position[][], indexes: number[]): Position[] {
+  const points: Position[] = []
+  indexes.forEach((i, k) => {
+    const arc = i < 0 ? [...arcs[~i]].reverse() : arcs[i]
+    // Consecutive arcs share their end and start point.
+    points.push(...(k === 0 ? arc : arc.slice(1)))
+  })
+  return points
+}
+
+interface Options<P> {
+  /** Arcs already decoded (and perhaps smoothed), shared by every call on this topology. */
+  arcs?: Position[][]
+  /** Which geometries to read, by their properties. */
+  keep?: (properties: P) => boolean
+}
 
 /** The polygons of one layer, with their properties. Geometries without shape are left out. */
 export function topoFeatures<P>(
   topology: Topology<P>,
   name: string,
+  { arcs = decodeArcs(topology), keep = () => true }: Options<P> = {},
 ): FeatureCollection<Polygon | MultiPolygon, P> {
-  const arcs = decodeArcs(topology)
-  const ring = (indexes: number[]): Position[] => {
-    const points: Position[] = []
-    indexes.forEach((i, k) => {
-      const arc = i < 0 ? [...arcs[~i]].reverse() : arcs[i]
-      // Consecutive arcs share their end and start point.
-      points.push(...(k === 0 ? arc : arc.slice(1)))
-    })
-    return points
-  }
+  const ring = (indexes: number[]) => joinArcs(arcs, indexes)
   const features: Feature<Polygon | MultiPolygon, P>[] = []
   for (const g of layer(topology, name)) {
     const properties = (g.properties ?? {}) as P
+    if (!keep(properties)) continue
     if (g.type === 'Polygon') {
       features.push({
         type: 'Feature',
@@ -98,32 +102,44 @@ export function topoFeatures<P>(
   return { type: 'FeatureCollection', features }
 }
 
-/**
- * The edges two different geometries of a layer share, each once, where
- * `keep(a, b)` (their properties) says so. Outer edges (coasts) are left out.
- */
-export function topoSharedEdges<P>(
+/** The lines of one layer (those `keep` picks), together as one feature. */
+export function topoLines<P>(
   topology: Topology<P>,
   name: string,
-  keep: (a: P, b: P) => boolean,
+  { arcs = decodeArcs(topology), keep = () => true }: Options<P> = {},
 ): Feature<MultiLineString> {
-  const arcs = decodeArcs(topology)
-  const geometries = layer(topology, name)
-  const users: number[][] = arcs.map(() => [])
-  geometries.forEach((g, gi) => {
-    if (g.type === null) return
-    const rings = g.type === 'Polygon' ? g.arcs : g.arcs.flat()
-    for (const r of rings) for (const i of r) users[arcOf(i)].push(gi)
-  })
   const lines: Position[][] = []
-  users.forEach((u, i) => {
-    if (u.length !== 2 || u[0] === u[1]) return
-    const [a, b] = u.map((gi) => (geometries[gi].properties ?? {}) as P)
-    if (keep(a, b)) lines.push(arcs[i])
-  })
+  for (const g of layer(topology, name)) {
+    if (!keep((g.properties ?? {}) as P)) continue
+    if (g.type === 'LineString') lines.push(joinArcs(arcs, g.arcs))
+    else if (g.type === 'MultiLineString') for (const l of g.arcs) lines.push(joinArcs(arcs, l))
+  }
   return {
     type: 'Feature',
     properties: {},
     geometry: { type: 'MultiLineString', coordinates: lines },
   }
+}
+
+/**
+ * A path with its corners cut (Chaikin 1974): each round puts two points on
+ * every segment, a quarter of the way in from each end, which converges on a
+ * smooth curve through the middle of the original's segments. The ends stay
+ * put, even where a path loops back to its start: that is where it meets
+ * the paths next to it.
+ */
+export function smoothPath(points: Position[], rounds: number): Position[] {
+  let path = points
+  for (let r = 0; r < rounds && path.length > 2; r++) {
+    const next: Position[] = [path[0]]
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [ax, ay] = path[i]
+      const [bx, by] = path[i + 1]
+      next.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by])
+      next.push([0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by])
+    }
+    next.push(path.at(-1)!)
+    path = next
+  }
+  return path
 }
