@@ -1,6 +1,7 @@
 /**
- * Polygon helpers for drawing areas on the map: where to put one label, how
- * big a part is, and clipping to the view. Coordinates are GeoJSON [lon, lat] in degrees.
+ * Polygon helpers for drawing areas on the map: whether a point is inside,
+ * where to put one label, how big a part is, and clipping to the view.
+ * Coordinates are GeoJSON [lon, lat] in degrees.
  */
 import type { MultiPolygon, Polygon, Position } from 'geojson'
 
@@ -9,6 +10,17 @@ const RAD = Math.PI / 180
 /** The parts of a Polygon or MultiPolygon, each as rings (outer ring first). */
 export function polygonParts(g: Polygon | MultiPolygon): Position[][][] {
   return g.type === 'Polygon' ? [g.coordinates] : g.coordinates
+}
+
+/** Whether a point is inside a ring (even–odd rule, so the ring's winding doesn't matter). */
+export function inRing(lon: number, lat: number, ring: Position[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
 }
 
 /** [west, south, east, north] in degrees. */
