@@ -90,14 +90,16 @@ const STARTING_ICE_M = 2
  */
 const SEA_ICE_CONTRAST = 0.3
 /**
- * Steps per year (half a day each; each cell's own terms are taken
- * implicitly, so the steps stay stable however fast heat spreads), sweeps
- * towards the steady state of the year's mean sunlight to start from, and
- * years of seasons run from there to settle into a repeating cycle (the
- * ocean mixed layer takes ~3 years to respond; after 6 the planet's mean is
- * within 0.1 K of a 40-year run).
+ * Steps per year (half a day each, and a multiple of 12 so every month
+ * averages as many; each cell's own terms are taken implicitly, so the steps
+ * stay stable however fast heat spreads), sweeps towards the steady state of
+ * the year's mean sunlight to start from, and years of seasons run from there
+ * to settle into a repeating cycle (the ocean mixed layer takes ~3 years to
+ * respond; after 6 the planet's mean is within ~0.15 K of a 60-year run).
+ * Cells at an ice edge can take longer: without tilt, 3 worlds of 12 still had
+ * up to 31 cells in 10,242 drifting by 1–4 K over the last year.
  */
-const STEPS_PER_YEAR = 730
+const STEPS_PER_YEAR = 732
 const STEADY_SWEEPS = 200
 const SEASON_YEARS = 6
 /**
@@ -451,6 +453,10 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
       steady[i] >= SEA_FREEZES
         ? OCEAN_HEAT * (steady[i] - SEA_FREEZES)
         : -ICE_LATENT_HEAT * STARTING_ICE_M
+    // Ice and snow there from the start are what the yearly averages expect
+    // (counted as new, they would cost the first year's sunlight).
+    iceShare[i] = seaHeat[i] < 0 ? 1 : 0
+    snowShare[i] = steady[i] < SNOW_BELOW ? 1 : 0
   }
   for (let step = 0; step < steps * SEASON_YEARS; step++) {
     if (step % steps === 0 && step > 0) {
