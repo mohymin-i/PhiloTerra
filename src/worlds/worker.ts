@@ -7,7 +7,8 @@
  * here. Only the current world is kept; a request for an older one (by key)
  * is refused.
  */
-import { GRID_LEVEL, icosphere, type Grid } from './grid'
+import { almanac } from './almanac'
+import { cellLatLon, GRID_LEVEL, icosphere, type Grid } from './grid'
 import { FRAME_COUNT, FRAME_MYR, type Frame } from './history'
 import type {
   Connect,
@@ -23,7 +24,15 @@ import { probe } from './probe'
 import { seededRandom } from './random'
 import { plateRegions, type FrameRegions } from './regions'
 import { rasterPlan, rasterizeNearest, rasterizeSmooth, type RasterPlan } from './raster'
-import { CLIMATE_KINDS, renderTile, TILE_SIZE, type ClimateRaster, type WorldRaster } from './tiles'
+import {
+  CLIMATE_KINDS,
+  PROBE_OCTAVES,
+  renderTile,
+  surfaceHeight,
+  TILE_SIZE,
+  type ClimateRaster,
+  type WorldRaster,
+} from './tiles'
 import { riverLines, worldVectors } from './vectors'
 import { koppen, ZONE_CODES } from './biomes'
 import { computeClimate, type Climate } from './climate'
@@ -282,6 +291,31 @@ scope.onmessage = (e) => {
           meanTemperature: climate.meanTemperature,
           meanRain: climate.meanRain,
         },
+      })
+    } else if (request.type === 'almanac') {
+      const c = currentWorld(request.key, request.frame)
+      const { climate, water } = climateOf(c, request.frame, request.climate)
+      const raster = rasterOf(c, request.frame)
+      const { xyz } = grid!
+      // As the probe reads it, so a place picked in the Almanac has the same height in the panel.
+      const drawnHeight = (cell: number) => {
+        const { lat, lon } = cellLatLon(grid!, cell)
+        const at = 3 * cell
+        return surfaceHeight(raster, lat, lon, xyz[at], xyz[at + 1], xyz[at + 2], PROBE_OCTAVES)
+      }
+      scope.postMessage({
+        id: request.id,
+        type: 'almanac',
+        almanac: almanac(
+          grid!,
+          c.frames[request.frame],
+          c.radiusKm,
+          c.regions[request.frame],
+          c.params.seed,
+          climate,
+          water,
+          drawnHeight,
+        ),
       })
     } else if (request.type === 'rivers') {
       const c = currentWorld(request.key, request.frame)

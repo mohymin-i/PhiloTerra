@@ -5,6 +5,7 @@
  * or it crashed), pending requests reject and the next build starts fresh
  * workers, so "Try again" really retries.
  */
+import type { Almanac } from './almanac'
 import type {
   ClimateSummary,
   Connect,
@@ -150,6 +151,13 @@ export class WorldClient {
     const r = await this.send({ type: 'climate', key, frame, climate })
     if (r.type !== 'climate') throw new Error(`Unexpected reply: ${r.type}`)
     return r.summary
+  }
+
+  /** The world's facts at a moment, for climate settings. */
+  async almanac(key: string, frame: number, climate: string): Promise<Almanac> {
+    const r = await this.send({ type: 'almanac', key, frame, climate })
+    if (r.type !== 'almanac') throw new Error(`Unexpected reply: ${r.type}`)
+    return r.almanac
   }
 
   dispose() {

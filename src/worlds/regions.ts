@@ -61,7 +61,7 @@ const ISLAND_MIN = 0.0005
  */
 const OCEAN_MIN = 0.015
 /** Smallest sea named: the Black Sea and the Red Sea are ~0.09% of Earth's surface. */
-const SEA_MIN = 0.001
+export const SEA_MIN = 0.001
 /** Smallest range named: the Alps cover ~0.04% of Earth's surface. */
 const RANGE_MIN = 0.0003
 /**

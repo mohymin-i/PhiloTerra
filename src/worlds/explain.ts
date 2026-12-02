@@ -294,7 +294,7 @@ export const EARTH_ANALOGS: Record<LandformKind, Analog[]> = {
   ],
 }
 
-const TITLES: Record<LandformKind, string> = {
+export const LANDFORM_TITLES: Record<LandformKind, string> = {
   collision: 'Where continents collide',
   'continental-arc': 'A volcanic range above a sinking plate',
   'island-arc': 'An island arc',
@@ -443,7 +443,7 @@ export function explain(
       `${volcano} high, far bigger than a hotspot volcano on a moving plate: Olympus Mons on ` +
       'Mars is about 22 km. Earth’s nearest match is Mauna Loa.',
   }
-  return { title: TITLES[l.kind], text: texts[l.kind]() }
+  return { title: LANDFORM_TITLES[l.kind], text: texts[l.kind]() }
 }
 
 /** Where the main map goes for a look-alike: there, now, with its layers on. */

@@ -15,9 +15,11 @@ import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery, type QueryResult } from '../../lib/useQuery'
 import { formatFlow, formatPrecipitation, formatTemperature } from '../../lib/units'
 import { useSettledValue } from '../../lib/useSettledValue'
+import { flightMs } from '../../map/flight'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
 import { writeUrlState } from '../../state/url'
+import type { Place } from '../almanac'
 import { WorldClient } from '../client'
 import type { ClimateSummary } from '../messages'
 import { climateKey, geologyKey, type WorldParams } from '../params'
@@ -25,6 +27,7 @@ import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
 import { RIVER_MIN } from '../vectors'
+import { AlmanacPanel } from './AlmanacPanel'
 import { HowItWorks } from './HowItWorks'
 import {
   addOverlays,
@@ -117,6 +120,9 @@ function fittingZoom(width: number, height: number): number {
   return Math.max(0.5, Math.min(3, Math.log2(across / 143)))
 }
 
+/** The panels on the left, one open at a time. */
+type Side = 'planet' | 'almanac' | 'about'
+
 function OpenWorld({ params }: { params: WorldParams }) {
   const { close, openNew, open } = useWorldStore.getState()
   const [client] = useState(() => new WorldClient())
@@ -188,8 +194,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [spot, setSpot] = useState<{ key: string; lat: number; lon: number } | null>(null)
   const shown = spot && spot.key === key ? spot : null
   const [note, setNote] = useState('')
-  const [side, setSide] = useState<'planet' | 'about' | null>(null)
-  const toggleSide = (which: 'planet' | 'about') => setSide(side === which ? null : which)
+  const [side, setSide] = useState<Side | null>(null)
+  const toggleSide = (which: Side) => setSide(side === which ? null : which)
   const [overlays, setOverlays] = useState<Record<Overlay, boolean>>({
     rivers: true,
     boundaries: true,
@@ -303,6 +309,35 @@ function OpenWorld({ params }: { params: WorldParams }) {
     () => client.probe(shown!.key, frame, climate, shown!.lat, shown!.lon),
   )
 
+  // The whole world's facts, worked out while the Almanac is open.
+  const almanac = useQuery(
+    side === 'almanac' && shownKey ? `almanac:${shownKey}:${frame}:${climate}` : null,
+    () => client.almanac(shownKey!, frame, climate),
+  )
+  /** Flies to a place picked in the Almanac and opens its panel. */
+  function showPlace(place: Place, zoom: number) {
+    if (!map || !shownKey) return
+    const c = map.getCenter()
+    const { clientWidth, clientHeight } = map.getContainer()
+    const to = { lat: place.lat, lon: place.lon, zoom }
+    const phone = window.matchMedia('(max-width: 700px)').matches
+    map.flyTo({
+      center: [place.lon, place.lat],
+      zoom,
+      // On phones the spot's panel covers the lower 55% of the map: put the
+      // place in the middle of what is left.
+      offset: [0, phone ? -0.275 * clientHeight : 0],
+      duration: flightMs(
+        { lat: c.lat, lon: c.lng, zoom: map.getZoom() },
+        to,
+        Math.max(clientWidth, clientHeight),
+      ),
+    })
+    setSpot({ key: shownKey, lat: place.lat, lon: place.lon })
+    // On phones the Almanac would cover the place and its panel.
+    if (phone) setSide(null)
+  }
+
   async function shareWorld() {
     const hash = writeUrlState(useAppStore.getState()) + `&w=${encodeWorld(params)}`
     setNote(await share(`${params.seed}, an invented world`, shareUrl(hash)))
@@ -324,6 +359,9 @@ function OpenWorld({ params }: { params: WorldParams }) {
         </label>
         <button aria-pressed={side === 'planet'} onClick={() => toggleSide('planet')}>
           Planet
+        </button>
+        <button aria-pressed={side === 'almanac'} onClick={() => toggleSide('almanac')}>
+          Almanac
         </button>
         <button aria-pressed={side === 'about'} onClick={() => toggleSide('about')}>
           How this works
@@ -366,7 +404,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
           </div>
         )}
         {summary && shownKey && (
-          <div className="world-bottom">
+          <div className={side ? 'world-bottom beside' : 'world-bottom'}>
             <div className="world-legend panel small">
               <p>{MODES.find((m) => m.value === mode)!.legend}</p>
               {CLIMATE_MODES.includes(mode) && <ClimateNote summary={climateSummary} />}
@@ -432,6 +470,14 @@ function OpenWorld({ params }: { params: WorldParams }) {
           </div>
         )}
         {side === 'about' && <HowItWorks onClose={() => setSide(null)} />}
+        {side === 'almanac' && (
+          <AlmanacPanel
+            params={settled}
+            query={almanac}
+            onShow={showPlace}
+            onClose={() => setSide(null)}
+          />
+        )}
         {side === 'planet' && (
           <WorldControls params={params} onChange={open} onClose={() => setSide(null)} />
         )}

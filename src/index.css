@@ -1005,6 +1005,10 @@ button.primary {
   gap: 8px;
   pointer-events: none;
 }
+/* Clear of the side panel (.world-about), which is as tall as the map. */
+.world-bottom.beside {
+  left: calc(380px + var(--gutter) * 2);
+}
 .world-bottom > * {
   pointer-events: auto;
 }
@@ -1080,7 +1084,8 @@ button.primary {
   max-height: calc(100% - 2 * var(--gutter));
   overflow: auto;
   padding: 12px;
-  z-index: 1;
+  /* Over the map's zoom buttons (2), which on phones sit on its Close button. */
+  z-index: 3;
 }
 .world-about header {
   display: flex;
@@ -1102,6 +1107,32 @@ button.primary {
 }
 .world-about p {
   margin: 4px 0;
+}
+.world-about .places {
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 0;
+}
+.world-about .places .menu-item {
+  min-height: 40px;
+}
+.almanac-zones {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+.almanac-zones caption {
+  text-align: left;
+}
+.almanac-zones th,
+.almanac-zones td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-weight: normal;
+  text-align: right;
+}
+.almanac-zones th:first-child {
+  text-align: left;
 }
 .world-control {
   display: flex;
@@ -1170,7 +1201,9 @@ button.primary {
     width: auto;
     max-height: 55%;
   }
-  .world-bottom {
+  .world-bottom,
+  .world-bottom.beside {
+    left: var(--gutter);
     right: var(--gutter);
   }
   .world-legend {

@@ -2,6 +2,7 @@
  * Messages between the page and the drawing worker (src/worlds/worker.ts),
  * and between that and the history worker (historyWorker.ts).
  */
+import type { Almanac } from './almanac'
 import type { Frame } from './history'
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
@@ -52,6 +53,7 @@ export type WorkerRequest =
   | { id: number; type: 'vectors'; key: string; frame: number }
   | { id: number; type: 'rivers'; key: string; frame: number; climate: string }
   | { id: number; type: 'climate'; key: string; frame: number; climate: string }
+  | { id: number; type: 'almanac'; key: string; frame: number; climate: string }
   /** A tile no longer needed (by its request's id): dropped if not yet drawn, with no reply. */
   | { id: number; type: 'cancel' }
 
@@ -62,6 +64,7 @@ export type WorkerResponse =
   | { id: number; type: 'vectors'; vectors: WorldVectors }
   | { id: number; type: 'rivers'; rivers: Rivers }
   | { id: number; type: 'climate'; summary: ClimateSummary }
+  | { id: number; type: 'almanac'; almanac: Almanac }
   | { id: number; type: 'error'; message: string }
   /**
    * Unrequested (id 0): another frame of a build's history is ready, or the
