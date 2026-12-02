@@ -133,6 +133,9 @@ See [about.md](about.md) for the original idea. Coming later:
 
 - **Deep time:** the continents through hundreds of millions of years (built, held back for a
   future update)
+- **Invented worlds:** make up a planet (its star, orbit, size and more) and watch plates,
+  climate and rivers shape it, with links to the places on Earth that formed the same way (in
+  progress)
 - **Guided tours** through places and moments
 - Native iOS and Android apps
 

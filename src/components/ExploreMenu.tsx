@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
+import { WORLDS_RELEASED } from '../features'
+import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
 import { DESTINATIONS, destinationTarget } from '../explore/destinations'
 import { surprise } from '../explore/random'
+import { useWorldStore } from '../worlds/store'
 import {
   addBookmark,
   loadBookmarks,
@@ -13,22 +16,6 @@ import {
   shareUrl,
   type Bookmark,
 } from '../explore/bookmarks'
-
-/** Share via the system sheet on phones, else copy the link. Returns a note for the user. */
-async function share(title: string, url: string): Promise<string> {
-  try {
-    if (navigator.share) {
-      await navigator.share({ title, url })
-      return ''
-    }
-    await navigator.clipboard.writeText(url)
-    return 'Link copied'
-  } catch (err) {
-    // Closing the share sheet is not a failure.
-    if (err instanceof DOMException && err.name === 'AbortError') return ''
-    return `Couldn't share automatically; copy this link: ${url}`
-  }
-}
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
@@ -93,6 +80,20 @@ export function ExploreMenu() {
               <p className="muted small" role="alert">
                 Couldn't load a random event. Check your connection and try again.
               </p>
+            )}
+            {WORLDS_RELEASED && (
+              <button
+                className="menu-item"
+                onClick={() => {
+                  useWorldStore.getState().openNew()
+                  setOpen(false)
+                }}
+              >
+                <span>Invent a planet</span>
+                <span className="muted small">
+                  A made-up world: see how plates, crust and the ocean floor shape it.
+                </span>
+              </button>
             )}
 
             <h3>Highlights</h3>

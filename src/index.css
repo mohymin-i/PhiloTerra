@@ -933,6 +933,284 @@ button.primary {
   margin-left: auto;
 }
 
+/* Invented worlds (src/worlds/ui): a full-screen view over the app. */
+.world-view {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.world-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: var(--gutter) var(--gutter) 0;
+}
+.world-bar h2 {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: normal;
+  margin-right: auto;
+}
+.world-mode select {
+  height: var(--control-h);
+}
+.world-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.world-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--gutter);
+}
+.world-map > .map-canvas {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+.world-message {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 2 * var(--gutter));
+  margin: 0;
+  padding: 12px 16px;
+  text-align: center;
+}
+.world-message p {
+  margin: 0 0 10px;
+}
+.world-message progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+/* Legend and time slider, stacked at the bottom (clear of the map controls). */
+.world-bottom {
+  position: absolute;
+  left: var(--gutter);
+  right: calc(var(--gutter) + 52px);
+  bottom: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+/* Clear of the side panel (.world-about), which is as tall as the map. */
+.world-bottom.beside {
+  left: calc(380px + var(--gutter) * 2);
+}
+.world-bottom > * {
+  pointer-events: auto;
+}
+.world-legend {
+  max-width: min(460px, 100%);
+  margin: 0;
+}
+.world-legend p {
+  margin: 0 0 6px;
+}
+.world-overlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.world-overlays label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.world-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.world-key span {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+/* Transforms are dashed on the map too, so the key doesn't rely on colour alone. */
+.world-key span.dashed {
+  background: repeating-linear-gradient(to right, currentColor 0 5px, transparent 5px 8px);
+}
+@media (pointer: coarse) {
+  .world-overlays label {
+    min-height: 40px;
+  }
+}
+.world-time {
+  align-self: stretch;
+  max-width: 760px;
+  padding: 8px 12px;
+}
+.world-panel {
+  position: absolute;
+  top: var(--gutter);
+  right: var(--gutter);
+  width: min(340px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--gutter));
+  overflow: auto;
+  padding: 12px;
+}
+.world-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+/* The models and their sources, on the left (the tap panel is on the right). */
+.world-about {
+  position: absolute;
+  top: var(--gutter);
+  left: var(--gutter);
+  width: min(380px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--gutter));
+  overflow: auto;
+  padding: 12px;
+  /* Over the map's zoom buttons (2), which on phones sit on its Close button. */
+  z-index: 3;
+}
+.world-about header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.world-about h3 {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  margin: 0;
+}
+.world-about h4 {
+  margin: 12px 0 2px;
+  font-size: 0.9rem;
+}
+.world-about p {
+  margin: 4px 0;
+}
+.world-about .places {
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 0;
+}
+.world-about .places .menu-item {
+  min-height: 40px;
+}
+.almanac-zones {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+.almanac-zones caption {
+  text-align: left;
+}
+.almanac-zones th,
+.almanac-zones td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-weight: normal;
+  text-align: right;
+}
+.almanac-zones th:first-child {
+  text-align: left;
+}
+.world-control {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 10px;
+}
+.world-control > span:first-child {
+  font-size: 0.88rem;
+}
+.world-control input[type='range'] {
+  width: 100%;
+}
+.world-control input:not([type]) {
+  width: 100%;
+}
+/* The distance slider shades the star's habitable zone along its track. */
+.world-control input.with-zone {
+  --zone-fill: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.world-control input.with-zone::-webkit-slider-runnable-track {
+  background:
+    var(--zone),
+    linear-gradient(
+      to right,
+      var(--accent) calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--p, 0)),
+      var(--track) 0
+    );
+}
+.world-control input.with-zone::-moz-range-track {
+  background: var(--zone), var(--track);
+}
+.world-panel header h3 {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  margin: 0 0 2px;
+}
+.world-panel .coords {
+  margin: 0;
+  font-family: var(--mono);
+}
+.world-panel p {
+  margin: 8px 0 0;
+}
+.world-panel .analogs {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.world-panel .analogs .menu-item {
+  min-height: 40px;
+}
+@media (max-width: 700px) {
+  .world-bar h2 {
+    flex-basis: 100%;
+  }
+  /* On phones the panel is a sheet at the bottom, over the legend and slider. */
+  .world-panel {
+    top: auto;
+    left: var(--gutter);
+    bottom: var(--gutter);
+    width: auto;
+    max-height: 55%;
+  }
+  .world-bottom,
+  .world-bottom.beside {
+    left: var(--gutter);
+    right: var(--gutter);
+  }
+  .world-legend {
+    display: none;
+  }
+}
+
 .map-status,
 .map-status-stack {
   position: absolute;

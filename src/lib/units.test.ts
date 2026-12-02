@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_UNITS,
   UNIT_SYSTEMS,
+  formatArea,
   formatDistance,
   formatHeight,
   formatPrecipitation,
   formatSnowfall,
+  formatFlow,
+  formatPlateSpeed,
   formatSpeed,
   formatTemperature,
   formatTemperatureChange,
@@ -51,13 +54,23 @@ describe('units', () => {
     expect(formatDistance(10, imperial)).toBe('6.2 mi')
   })
 
-  it('shows heights without their sign, and speeds', () => {
+  it('shows heights without their sign, speeds and flows', () => {
     expect(formatHeight(-3, metric)).toBe('3.0 m')
     expect(formatHeight(1234, imperial)).toBe(`${(4049).toLocaleString()} ft`)
     expect(formatSpeed(36, metric)).toBe('36 km/h')
     expect(formatSpeed(36, si)).toBe('10 m/s')
     expect(formatSpeed(36, imperial)).toBe('22 mph')
     expect(formatSpeed(37.04, { ...metric, speed: 'kn' })).toBe('20 kn')
+    expect(formatPlateSpeed(4.2, metric)).toBe('4.2 cm/yr')
+    expect(formatPlateSpeed(2.54, imperial)).toBe('1.0 in/yr')
+    expect(formatFlow(2330, metric)).toBe(`${(2300).toLocaleString()} m³/s`)
+    expect(formatFlow(100, imperial)).toBe(`${(3500).toLocaleString()} ft³/s`)
+  })
+
+  it('shows areas in the distance unit squared, in millions when large', () => {
+    expect(formatArea(82_103, metric)).toBe(`${(82_000).toLocaleString()} km²`)
+    expect(formatArea(44_579_000, metric)).toBe('44.6 million km²')
+    expect(formatArea(2_589_988, imperial)).toBe('1.0 million mi²')
   })
 
   it('recognises the systems, and a mix of them', () => {

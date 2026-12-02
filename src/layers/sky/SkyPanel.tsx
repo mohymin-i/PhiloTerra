@@ -2,7 +2,6 @@ import { Suspense, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   astroTimeForYear,
-  compass,
   formatSolarDate,
   formatSolarTime,
   localSolarDay,
@@ -13,6 +12,7 @@ import {
   tonight,
   visiblePlanets,
 } from '../../sky/astro'
+import { compass } from '../../lib/geo'
 import type { PanelProps } from '../types'
 import { BORTLE_LABELS, artificialLightFactor, bortleInYear } from '../../sky/skyglow'
 import { QueryStatus, Toggle } from '../../components/ui'

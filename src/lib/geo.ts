@@ -21,6 +21,12 @@ export const formatLatitude = (lat: number, digits: number) => hemisphere(lat, '
 /** "12.500° E", with `digits` decimals. */
 export const formatLongitude = (lon: number, digits: number) => hemisphere(lon, 'E', 'W', digits)
 
+/** 16-point compass direction for a bearing or azimuth in degrees: 93 → "E". */
+export function compass(degrees: number): string {
+  const dirs = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ')
+  return dirs[Math.round(mod(degrees, 360) / 22.5) % 16]
+}
+
 /** "41.90,12.50": a point rounded for request keys, so nearby clicks share a request. */
 export function coordKey(p: LatLon, digits: number): string {
   return `${p.lat.toFixed(digits)},${p.lon.toFixed(digits)}`

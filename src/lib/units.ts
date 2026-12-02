@@ -188,9 +188,36 @@ export function formatDistance(km: number, units: Units): string {
   return km < 1 ? `${Math.round(km * 1000)} m` : withUnit(amount(km), 'km')
 }
 
+/** An area, in the distance unit squared: "82,000 km²", "44.6 million km²", or mi² with miles. */
+export function formatArea(km2: number, units: Units): string {
+  const unit = units.distance === 'mi' ? 'mi²' : 'km²'
+  const v = units.distance === 'mi' ? km2 / 1.609344 ** 2 : km2
+  const rounded = Number(v.toPrecision(2))
+  if (rounded >= 1e6) return `${(v / 1e6).toFixed(1)} million ${unit}`
+  return `${rounded.toLocaleString()} ${unit}`
+}
+
 /** A height or depth, without its sign (the sentence says above or below). */
 export function formatHeight(m: number, units: Units): string {
   return withUnit(amount(Math.abs(convertHeight(m, units.height))), units.height)
+}
+
+/**
+ * The slow speed of a tectonic plate, in the distance unit's small
+ * counterpart: "4.2 cm/yr", or "1.7 in/yr" with miles.
+ */
+export function formatPlateSpeed(cmPerYear: number, units: Units): string {
+  return units.distance === 'mi'
+    ? `${(cmPerYear / 2.54).toFixed(1)} in/yr`
+    : `${cmPerYear.toFixed(1)} cm/yr`
+}
+
+/** A river's flow, in the height unit's cube: "2,300 m³/s", or ft³/s with feet. */
+export function formatFlow(m3PerSecond: number, units: Units): string {
+  const feet = units.height === 'ft'
+  const v = feet ? m3PerSecond * 35.3147 : m3PerSecond
+  const rounded = Number(v.toPrecision(2))
+  return `${rounded.toLocaleString()} ${feet ? 'ft³/s' : 'm³/s'}`
 }
 
 export function formatSpeed(kmh: number, units: Units): string {

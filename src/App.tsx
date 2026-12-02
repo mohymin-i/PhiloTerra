@@ -9,6 +9,7 @@ import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
 import { preloadLayers } from './layers/preload'
 import { useAppStore } from './state/store'
+import { WorldsHost } from './worlds/ui/WorldsHost'
 
 export default function App() {
   useEffect(() => startUrlSync(), [])
@@ -32,6 +33,7 @@ export default function App() {
         <PlacePanel />
         <TimeSlider />
       </div>
+      <WorldsHost />
     </div>
   )
 }
