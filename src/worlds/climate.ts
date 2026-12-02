@@ -44,6 +44,16 @@ const OLR_B = 2.09
 const COALBEDO_A0 = 0.681
 const COALBEDO_A2 = -0.202
 const ICE_COALBEDO = 0.38
+/**
+ * Seasonal snow on land: it lies where the land is below freezing and
+ * absorbs 0.3 less of the sunlight than bare ground (planetary albedos of
+ * 0.59 against 0.29: Oerlemans & van den Dool 1978, as used by Bowman 1982,
+ * J. Geophys. Res. 87). North et al.'s co-albedos are a year's average, snow
+ * and all, so the land absorbs more than they give while it is bare and
+ * less while snow lies, keeping their average over its own year.
+ */
+const SNOW_BELOW = 0
+const SNOW_CONTRAST = 0.3
 /** Ice and snow cover where it is colder than this, °C (Budyko's threshold). */
 const ICE_BELOW = -10
 /**
@@ -283,6 +293,11 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
         : dailyInsolation(solar, lat[i], dec)
     }
   }
+  // The share of each land's sunlight (outside the ice) that fell while
+  // snow lay, over the last year, and its running sums for this one.
+  const snowShare = new Float32Array(n)
+  const snowSun = new Float64Array(n)
+  const openSun = new Float64Array(n)
   /** One step: land and sea gain sunlight, lose heat to space and share it (records into a month unless −1). */
   const advance = (sun: Float32Array, at: number, dt: number, month: number) => {
     for (let i = 0; i < n; i++) {
@@ -296,7 +311,17 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
       for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += energy[neighbors[j]] - energy[i]
       const transport = k * spread
       const f = land[i]
-      const absorbedLand = sunlight * (tLand[i] < ICE_BELOW ? ICE_COALBEDO : coalbedo[i])
+      let landCoalbedo = ICE_COALBEDO
+      if (tLand[i] >= ICE_BELOW) {
+        const snow = tLand[i] < SNOW_BELOW
+        openSun[i] += sunlight
+        if (snow) snowSun[i] += sunlight
+        landCoalbedo = Math.max(
+          ICE_COALBEDO,
+          Math.min(1, coalbedo[i] + SNOW_CONTRAST * (snowShare[i] - (snow ? 1 : 0))),
+        )
+      }
+      const absorbedLand = sunlight * landCoalbedo
       const absorbedSea = sunlight * (tSea[i] < ICE_BELOW ? ICE_COALBEDO : coalbedo[i])
       if (month >= 0) absorbed[month * n + i] += (12 * absorbedSea) / steps
       // How fast each one's own heating falls as it warms, taken implicitly
@@ -356,6 +381,11 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   }
   tSea.set(steady)
   for (let step = 0; step < steps * SEASON_YEARS; step++) {
+    if (step % steps === 0 && step > 0) {
+      for (let i = 0; i < n; i++) snowShare[i] = openSun[i] ? snowSun[i] / openSun[i] : 0
+      snowSun.fill(0)
+      openSun.fill(0)
+    }
     // Step 0 is the March equinox (northern spring): that month is about
     // March, so shift by two to put January first.
     const m = (Math.floor(((step % steps) * 12) / steps) + 2) % 12

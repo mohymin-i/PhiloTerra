@@ -148,6 +148,15 @@ describe('the climate model on Earth’s geography', () => {
     expect(sxy / Math.sqrt(sxx * syy)).toBeGreaterThan(0.4)
   })
 
+  it('puts the treeline about where Earth’s is (warmest month 10 °C, 50–80°)', () => {
+    // Earth: 1,216 of these cells beyond the treeline. Seasonal snow moved
+    // the model's from 2,333 to about 2,000 (agreement 67% to 75%).
+    const high = pairs.filter((p) => Math.abs(lat[p.cell]) >= 50 && Math.abs(lat[p.cell]) < 80)
+    const tundra = (months: number[]) => Math.max(...months) < 10
+    const same = high.filter((p) => tundra(p.model.months) === tundra(p.earth.months)).length
+    expect(same / high.length).toBeGreaterThan(0.72)
+  })
+
   it('gives most land the same Köppen group as Earth’s', () => {
     const same = pairs.filter(
       (p) =>
