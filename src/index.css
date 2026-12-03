@@ -573,6 +573,16 @@ h3 {
     max-width: none;
     z-index: 1;
   }
+  /* The date, its box and Now stay on one row. */
+  .time-input {
+    flex-basis: 80px;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  /* The credits stay on one line (12px from 387px up), clear of the slider's years. */
+  .map-root .maplibregl-ctrl-attrib-inner {
+    font-size: min(12px, 3.1vw);
+  }
 }
 
 /* Touch devices: bigger hit targets. */
