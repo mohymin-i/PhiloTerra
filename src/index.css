@@ -781,17 +781,27 @@ a:hover {
   white-space: nowrap;
 }
 
-/* Map popups and controls in the app's dark, square style. */
-.maplibregl-popup-content {
+/* Map popups and controls in the app's theme, square. MapLibre's CSS loads
+   later, so these need the extra class to win. */
+.maplibregl-map .maplibregl-popup-content {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--panel-border);
   border-radius: 0;
-  box-shadow: none;
-  padding: 8px 28px 8px 10px;
+  box-shadow: 0 2px 8px var(--shadow);
+  padding: 8px 40px 8px 10px;
+  font: 0.9rem/1.4 var(--sans);
 }
-.map-root .maplibregl-popup-close-button {
+.maplibregl-map .maplibregl-popup-close-button {
+  width: 40px;
+  height: 40px;
   border-radius: 0;
+  color: var(--muted);
+  font-size: 20px;
+}
+.maplibregl-map .maplibregl-popup-close-button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 .map-root .maplibregl-ctrl-group {
   background: var(--panel);
@@ -850,12 +860,6 @@ a:hover {
 }
 .maplibregl-popup-tip {
   display: none;
-}
-.maplibregl-popup-close-button {
-  color: var(--muted);
-  font-size: 18px;
-  width: 28px;
-  height: 28px;
 }
 .place-panel h4 {
   margin: 10px 0 4px;
