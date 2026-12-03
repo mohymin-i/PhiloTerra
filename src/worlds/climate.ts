@@ -27,7 +27,7 @@
  * slope cools until it is saturated and rains what it can no longer hold,
  * so the land beyond lies in a rain shadow.
  */
-import { icosphere, locate, nearestCell, type Grid } from './grid'
+import { borders, icosphere, locate, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
 import { evaporatedShare } from './hydrology'
 import { derive, GREENHOUSE_K, type Derived, type WorldParams } from './params'
@@ -262,6 +262,7 @@ function getClimateGrid(): Grid {
 export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): Climate {
   const d = derive(params)
   const cg = getClimateGrid()
+  const edges = borders(cg)
   const n = cg.count
   const { xyz, offsets, neighbors } = cg
 
@@ -298,14 +299,20 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   // planet keeps a strong day–night contrast in climate models; tuned.)
   const spin = Math.min(3, Math.max(0.1, (dayHours / 24) ** 2))
   // Heat carried per unit difference in moist static energy (J/kg) between
-  // neighbours, kg/m²/s: the air's mass (p/g) times the diffusivity, through
-  // the discrete Laplacian on the grid, (2 / 3h²) Σ (neighbour − cell).
-  const spacing = cg.spacing * d.radiusKm * 1000
-  const k = ((SURFACE_PRESSURE / d.gravity) * MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing ** 2)
+  // neighbours, kg/m²/s: the air's mass (p/g) times the diffusivity, across
+  // the border the cells share.
+  const radius = d.radiusKm * 1000
+  const carry = ((SURFACE_PRESSURE / d.gravity) * MOIST_DIFFUSIVITY * spin) / radius ** 2
+  const links = edges.mixing.map((m) => carry * m)
+  const linkSum = new Float64Array(n)
+  for (let i = 0; i < n; i++) {
+    for (let j = offsets[i]; j < offsets[i + 1]; j++) linkSum[i] += links[j]
+  }
   // Land and sea in a coarse cell keep their own temperatures (an 8° cell
   // averaged into one would let the ocean's ~20× heat capacity smother the
   // continents' seasons), exchanging heat as if across a cell's width.
-  const exchange = k
+  // (2/3 over its square: what a regular hexagon passes each neighbour).
+  const exchange = (carry * 2) / (3 * cg.spacing ** 2)
   const steps = STEPS_PER_YEAR
   const dt = YEAR_SECONDS / steps
 
@@ -365,9 +372,10 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     }
     for (let i = 0; i < n; i++) {
       const sunlight = sun[at + i]
-      let spread = 0
-      for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += energy[neighbors[j]] - energy[i]
-      const transport = k * spread
+      let transport = 0
+      for (let j = offsets[i]; j < offsets[i + 1]; j++) {
+        transport += links[j] * (energy[neighbors[j]] - energy[i])
+      }
       const f = land[i]
       let landCoalbedo = ICE_COALBEDO
       if (tLand[i] >= ICE_BELOW) {
@@ -394,7 +402,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
       if (month >= 0) absorbed[month * n + i] += (12 * absorbedSea) / steps
       // How fast each one's own heating falls as it warms, taken implicitly
       // so long steps stay stable.
-      const linked = (offsets[i + 1] - offsets[i]) * k * slope[i]
+      const linked = linkSum[i] * slope[i]
       let selfLand = OLR_B + f * linked
       let selfSea = OLR_B + (1 - f) * linked
       let gap = 0
@@ -457,13 +465,14 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     }
     let imbalance = 0
     for (let i = 0; i < n; i++) {
-      let spread = 0
-      for (let j = offsets[i]; j < offsets[i + 1]; j++) spread += energy[neighbors[j]] - energy[i]
+      let transport = 0
+      for (let j = offsets[i]; j < offsets[i + 1]; j++) {
+        transport += links[j] * (energy[neighbors[j]] - energy[i])
+      }
       const t = steady[i]
       const heating = yearly[i] * (t < ICE_BELOW ? ICE_COALBEDO : coalbedo[i]) - (olrA + OLR_B * t)
-      imbalance += heating / n
-      nextLand[i] =
-        t + (heating + k * spread) / (OLR_B + (offsets[i + 1] - offsets[i]) * k * slope[i])
+      imbalance += (heating * edges.area[i]) / (4 * Math.PI)
+      nextLand[i] = t + (heating + transport) / (OLR_B + linkSum[i] * slope[i])
     }
     // Half the correction each sweep, so the ice's feedback can't overshoot it.
     for (let i = 0; i < n; i++) steady[i] = nextLand[i] + imbalance / OLR_B / 2
@@ -645,19 +654,24 @@ function prevailingWind(latDeg: number, cellsPerHemisphere: number): [number, nu
   return k % 2 === 0 ? [-0.85, -0.5 * pole] : [0.85, 0.5 * pole]
 }
 
-/** For each link from a cell to a neighbour, where the neighbour's link back is. */
-function reverseLinks(grid: Grid): Int32Array {
-  const { count, offsets, neighbors } = grid
-  const back = new Int32Array(neighbors.length)
+/** How fast a field of 3D vectors flows along each link, from its cell to its neighbour, halfway between them. */
+function alongLinks(grid: Grid, field: Float32Array): Float32Array {
+  const { count, xyz, offsets, neighbors } = grid
+  const along = new Float32Array(neighbors.length)
   for (let c = 0; c < count; c++) {
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
       const n = neighbors[k]
-      for (let j = offsets[n]; j < offsets[n + 1]; j++) {
-        if (neighbors[j] === c) back[k] = j
+      let sum = 0
+      let square = 0
+      for (let i = 0; i < 3; i++) {
+        const e = xyz[3 * n + i] - xyz[3 * c + i]
+        sum += (e * (field[3 * c + i] + field[3 * n + i])) / 2
+        square += e * e
       }
+      along[k] = sum / Math.sqrt(square)
     }
   }
-  return back
+  return along
 }
 
 interface Winds {
@@ -730,25 +744,22 @@ function seaAir(
   spin: number,
   wind: Float32Array,
 ): Float32Array {
-  const { xyz, offsets, neighbors, count } = grid
-  const spacing = grid.spacing * d.radiusKm * 1000
-  const toDiffuse = (MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing * spacing)
-  const toDrift = (2 * WIND_SPEED) / (3 * spacing)
-  const out = new Float32Array(neighbors.length)
+  const { offsets, neighbors, count } = grid
+  const edges = borders(grid)
+  const radius = d.radiusKm * 1000
+  const toDiffuse = (MOIST_DIFFUSIVITY * spin) / radius ** 2
+  const along = alongLinks(grid, wind)
+  // What comes in from each neighbour per unit of its sea air, 1/s, and what goes out.
+  const into = new Float32Array(neighbors.length)
   const outSum = new Float32Array(count)
   for (let c = 0; c < count; c++) {
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const n = neighbors[k]
-      const ex = xyz[3 * n] - xyz[3 * c]
-      const ey = xyz[3 * n + 1] - xyz[3 * c + 1]
-      const ez = xyz[3 * n + 2] - xyz[3 * c + 2]
-      const along =
-        (wind[3 * c] * ex + wind[3 * c + 1] * ey + wind[3 * c + 2] * ez) / Math.hypot(ex, ey, ez)
-      out[k] = toDiffuse + toDrift * Math.max(0, along)
-      outSum[c] += out[k]
+      const mixed = toDiffuse * edges.mixing[k]
+      const toDrift = (WIND_SPEED / radius) * edges.flow[k]
+      into[k] = mixed + toDrift * Math.max(0, -along[k])
+      outSum[c] += mixed + toDrift * Math.max(0, along[k])
     }
   }
-  const back = reverseLinks(grid)
   // Steady state inland (inflow = outflow + what turns into land air), by
   // over-relaxed Gauss–Seidel sweeps.
   const share = new Float32Array(count)
@@ -762,7 +773,7 @@ function seaAir(
     let change = 0
     for (const c of inland) {
       let inflow = 0
-      for (let k = offsets[c]; k < offsets[c + 1]; k++) inflow += out[back[k]] * share[neighbors[k]]
+      for (let k = offsets[c]; k < offsets[c + 1]; k++) inflow += into[k] * share[neighbors[k]]
       const next = Math.min(
         1,
         Math.max(0, share[c] + 1.4 * (inflow / (outSum[c] + decay) - share[c])),
@@ -1032,10 +1043,10 @@ function precipitation(
   winds: Winds,
 ): Float32Array {
   const { xyz, offsets, neighbors, count } = grid
+  const edges = borders(grid)
   const locked = d.tidallyLocked
   const g = d.gravity
   const a = d.radiusKm * 1000
-  const spacing = grid.spacing * a
   const dx = 2 / BANDS
   // The vapour's drift (m/s, 3D).
   const drift = new Float32Array(3 * count)
@@ -1074,18 +1085,18 @@ function precipitation(
     capacity[c] = vapourMass(seaLevel, g) / RELATIVE_HUMIDITY
   }
 
-  // What each cell passes to each neighbour per unit of its vapour, 1/s:
-  // eddy diffusion, and the drift downwind (finite volumes on the
-  // hexagonal cells, upwind).
-  const out = new Float32Array(neighbors.length)
+  // What comes to each cell from each neighbour per unit of the neighbour's
+  // vapour, 1/s, and what goes out per unit of its own: eddy diffusion, and
+  // the drift downwind (finite volumes over the cells' borders, upwind).
+  const into = new Float32Array(neighbors.length)
   const carried = new Float32Array(neighbors.length) // the drift's part
   // For each link up a slope, where its classes of wind start in `kept`, the
   // share of vapour each leaves in the air it lifts.
   const lift = new Int32Array(neighbors.length).fill(-1)
   const kept: number[] = []
   const outSum = new Float32Array(count)
-  const toDiffuse = (MOIST_DIFFUSIVITY * spin * 2) / (3 * spacing * spacing)
-  const toDrift = 2 / (3 * spacing)
+  const toDiffuse = (MOIST_DIFFUSIVITY * spin) / a ** 2
+  const along = alongLinks(grid, drift)
   // How far the wind climbs before the air goes round: less where gravity is
   // stronger, taking the air's lapse rate, and so N, to grow in step with it.
   const climb = WIND_SPEED / ((EARTH_STABILITY * g) / 9.81)
@@ -1093,28 +1104,23 @@ function precipitation(
   for (let c = 0; c < count; c++) {
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
       const n = neighbors[k]
-      const ex = xyz[3 * n] - xyz[3 * c]
-      const ey = xyz[3 * n + 1] - xyz[3 * c + 1]
-      const ez = xyz[3 * n + 2] - xyz[3 * c + 2]
-      const l = Math.hypot(ex, ey, ez)
-      const along = (drift[3 * c] * ex + drift[3 * c + 1] * ey + drift[3 * c + 2] * ez) / l
-      carried[k] = toDrift * Math.max(0, along)
+      carried[k] = (edges.flow[k] / a) * Math.max(0, -along[k])
       // Wind blowing up a slope by Δz lifts the air in its lowest Δz, which
       // holds 1 − e^(−Δz/H) of the column's vapour (H: vapour's ~2 km scale
       // height), and cools it until it holds e^(−Δz/H) as much, up to the
       // height it can climb.
-      const rise = Math.max(0, frame.elevation[n]) - Math.max(0, frame.elevation[c])
+      const rise = Math.max(0, frame.elevation[c]) - Math.max(0, frame.elevation[n])
       if (rise > 0 && carried[k] > 0) {
         lift[k] = kept.length
         for (const w of WIND_CLASSES) {
           kept.push(Math.exp(-Math.min(w * climb, rise) / VAPOUR_SCALE_HEIGHT))
         }
       }
-      out[k] = (toDiffuse * (eddy[c] + eddy[n])) / 2 + carried[k]
-      outSum[c] += out[k]
+      const mixed = (toDiffuse * edges.mixing[k] * (eddy[c] + eddy[n])) / 2
+      into[k] = mixed + carried[k]
+      outSum[c] += mixed + (edges.flow[k] / a) * Math.max(0, along[k])
     }
   }
-  const back = reverseLinks(grid)
 
   // The sea holds its vapour fixed; inland, solve for the steady state
   // (inflow = outflow + rain not evaporated again) by over-relaxed
@@ -1127,21 +1133,20 @@ function precipitation(
   }
   const inflowTo = (c: number) => {
     let sum = 0
-    for (let k = offsets[c]; k < offsets[c + 1]; k++) sum += out[back[k]] * vapour[neighbors[k]]
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) sum += into[k] * vapour[neighbors[k]]
     return sum
   }
   /** Rain from air the wind lifts up the slope to here, beyond what it can then hold. */
   const slopeRain = (c: number) => {
     let sum = 0
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const j = back[k]
-      if (lift[j] < 0) continue
+      if (lift[k] < 0) continue
       const n = neighbors[k]
       for (let w = 0; w < WIND_CLASSES.length; w++) {
-        const e = kept[lift[j] + w]
+        const e = kept[lift[k] + w]
         // Stronger winds carry more of the vapour.
         const share = WIND_CLASSES[w] / windSum
-        sum += share * carried[j] * (1 - e) * Math.max(0, vapour[n] - e * capacity[n])
+        sum += share * carried[k] * (1 - e) * Math.max(0, vapour[n] - e * capacity[n])
       }
     }
     return sum
@@ -1157,9 +1162,8 @@ function precipitation(
     let drop = 0
     let weight = 0
     for (let k = offsets[c]; k < offsets[c + 1]; k++) {
-      const j = back[k]
-      drop += carried[j] * Math.max(0, frame.elevation[neighbors[k]] - frame.elevation[c])
-      weight += carried[j]
+      drop += carried[k] * Math.max(0, frame.elevation[neighbors[k]] - frame.elevation[c])
+      weight += carried[k]
     }
     const descent = weight ? drop / weight : 0
     above[c] = Math.exp(-(frame.elevation[c] + descent) / VAPOUR_SCALE_HEIGHT)

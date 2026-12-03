@@ -5,18 +5,18 @@
  * self-hosts for the real Earth.
  *
  * Known gaps, from these numbers: the model has no monsoons (India and
- * Southeast Asia come out at about a third of their rain) and no
+ * Southeast Asia come out at a quarter to two fifths of their rain) and no
  * subtropical highs over the continents, so interiors and plateaus at
  * 30–50° are about twice as wet as Earth's and deserts too few; high
  * ground is a few degrees too cold. Rain up slopes is uneven: inland slopes
- * rising over 600 m get 1.4–1.9 times Earth's share of the rain upwind, the
- * Andes by the equator up to 16 m a year where Earth has 1–4 m, yet coasts
- * in the westerlies (Norway, Patagonia) a third to two thirds of theirs. Winters at 50–80° are ~6 °C too cold:
- * no currents keep seas such as the Norwegian Sea open, so they freeze over
- * and the coasts beside them take the ice's cold. So the rivers of Siberia and Central
- * Asia come out several times too big. At this grid's ~110 km, the low
- * sills of flat basins are averaged away, so the Amazon and Congo basins
- * hold lakes where Earth has floodplains and swamps.
+ * rising over 600 m get 1.4–1.6 times Earth's share of the rain upwind, yet
+ * coasts in the westerlies (Norway, British Columbia, Patagonia) 54–60% of
+ * theirs. Winters at 50–80° are ~6 °C too cold: no currents keep seas such
+ * as the Norwegian Sea open, so they freeze over and the coasts beside them
+ * take the ice's cold. The rivers of Siberia and Central Asia come out
+ * several times too big. At this grid's ~110 km, the low sills of flat
+ * basins are averaged away, so the Amazon and Congo basins hold lakes where
+ * Earth has floodplains and swamps.
  */
 import { describe, expect, it } from 'vitest'
 import { koppen } from './biomes'
@@ -148,6 +148,23 @@ describe('the climate model on Earth’s geography', () => {
     const wettest = (side: 'model' | 'earth') =>
       pairs.map((p) => p[side].rain).sort((a, b) => b - a)[Math.floor(pairs.length / 100)]
     expect(Math.abs(wettest('model') / wettest('earth') - 1)).toBeLessThan(0.15)
+  })
+
+  it('rains on the Andes by the equator about as much as Earth does', () => {
+    // Taking the cells as regular hexagons piled vapour up along the equator:
+    // these slopes got up to 16,098 mm a year, 1.5 times Earth's on average.
+    const andes = pairs.filter(
+      ({ cell: c }) =>
+        lat[c] >= -10 && lat[c] < 5 && lon[c] >= -80 && lon[c] < -70 && elevation[c] >= 500,
+    )
+    expect(andes.length).toBeGreaterThan(40)
+    const ratio = mean(andes.map((p) => p.model.rain)) / mean(andes.map((p) => p.earth.rain))
+    expect(ratio).toBeGreaterThan(0.67)
+    expect(ratio).toBeLessThan(1.5)
+    // Nor is any land wetter than Earth's wettest (7,726 mm).
+    expect(Math.max(...pairs.map((p) => p.model.rain))).toBeLessThan(
+      Math.max(...pairs.map((p) => p.earth.rain)),
+    )
   })
 
   it('rains on coasts the wind climbs about as much as Earth does', () => {

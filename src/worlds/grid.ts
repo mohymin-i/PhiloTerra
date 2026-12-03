@@ -152,6 +152,84 @@ export function icosphere(level: number): Grid {
 const dot = (xyz: Float64Array, a: number, b: number) =>
   xyz[3 * a] * xyz[3 * b] + xyz[3 * a + 1] * xyz[3 * b + 1] + xyz[3 * a + 2] * xyz[3 * b + 2]
 
+/**
+ * How cells border each other, for moving things between them (finite
+ * volumes): each cell is the ground nearest its centre, so it meets a
+ * neighbour along a straight edge halfway to it. The icosphere's hexagons
+ * are not regular (least so along the edges of the 20 triangles it grew
+ * from, two of which lie on the equator), and taking them as regular makes
+ * a steady wind pile air up there, more so the finer the grid.
+ */
+export interface Borders {
+  /** Per link, the border's length over the cell's area, 1/radians: times a speed towards the neighbour, what it carries away a second. */
+  flow: Float64Array
+  /** Per link, that over the distance between the two centres, 1/radians²: times a diffusivity, what mixing carries away a second. */
+  mixing: Float64Array
+  /** Per cell, steradians. */
+  area: Float64Array
+}
+
+const known = new WeakMap<Grid, Borders>()
+
+/** A grid's borders, worked out the first time they are asked for. */
+export function borders(grid: Grid): Borders {
+  let found = known.get(grid)
+  if (!found) {
+    found = measureBorders(grid)
+    known.set(grid, found)
+  }
+  return found
+}
+
+function measureBorders(grid: Grid): Borders {
+  const { count, xyz, offsets, neighbors, triangles, triangleOffsets, cellTriangles } = grid
+  // Each triangle's circumcentre, where three cells meet.
+  const corners = new Float64Array(triangles.length)
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [3 * triangles[t], 3 * triangles[t + 1], 3 * triangles[t + 2]]
+    const [ux, uy, uz] = [xyz[b] - xyz[a], xyz[b + 1] - xyz[a + 1], xyz[b + 2] - xyz[a + 2]]
+    const [vx, vy, vz] = [xyz[c] - xyz[a], xyz[c + 1] - xyz[a + 1], xyz[c + 2] - xyz[a + 2]]
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+    const l = Math.hypot(x, y, z)
+    corners[t] = x / l
+    corners[t + 1] = y / l
+    corners[t + 2] = z / l
+  }
+  const flow = new Float64Array(neighbors.length)
+  const mixing = new Float64Array(neighbors.length)
+  const area = new Float64Array(count)
+  for (let c = 0; c < count; c++) {
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const n = neighbors[k]
+      // The two triangles on either side of the link hold the border's ends.
+      const ends: number[] = []
+      for (let i = triangleOffsets[c]; i < triangleOffsets[c + 1]; i++) {
+        const t = 3 * cellTriangles[i]
+        if (triangles[t] === n || triangles[t + 1] === n || triangles[t + 2] === n) ends.push(t)
+      }
+      const [p, q] = ends
+      const edge = Math.hypot(
+        corners[p] - corners[q],
+        corners[p + 1] - corners[q + 1],
+        corners[p + 2] - corners[q + 2],
+      )
+      const apart = Math.hypot(
+        xyz[3 * n] - xyz[3 * c],
+        xyz[3 * n + 1] - xyz[3 * c + 1],
+        xyz[3 * n + 2] - xyz[3 * c + 2],
+      )
+      flow[k] = edge
+      mixing[k] = edge / apart
+      area[c] += (edge * apart) / 4
+    }
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      flow[k] /= area[c]
+      mixing[k] /= area[c]
+    }
+  }
+  return { flow, mixing, area }
+}
+
 export function latLonToVector(lat: number, lon: number): [number, number, number] {
   const phi = (lat * Math.PI) / 180
   const lambda = (lon * Math.PI) / 180
