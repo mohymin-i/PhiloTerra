@@ -85,7 +85,7 @@ export function ExploreMenu() {
               <button
                 className="menu-item"
                 onClick={() => {
-                  useWorldStore.getState().openNew()
+                  useWorldStore.getState().openFromExplore()
                   setOpen(false)
                 }}
               >
