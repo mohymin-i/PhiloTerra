@@ -618,7 +618,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     }
     evaporation[c] = (moist.evaporationScale * sum * YEAR_SECONDS) / 12
   }
-  const rain = precipitation(frame, grid, annual, evaporation, d, moist, spin, winds)
+  const rain = precipitation(frame, grid, fine, evaporation, d, moist, spin, winds)
   if (runaway) {
     rain.fill(0)
     evaporation.fill(0)
@@ -991,10 +991,12 @@ function moistBands(
   const flux = new Float64Array(BANDS + 1) // vapour carried towards higher x, kg/s
   const hadley = new Float64Array(BANDS + 1)
   const rain = new Float64Array(BANDS)
+  const held = new Float64Array(BANDS) // the year's mean vapour
   for (let m = 0; m < 12; m++) {
     let hMax = -Infinity
     for (let b = 0; b < BANDS; b++) {
       vapour[b] = vapourMass(t[m * BANDS + b], g)
+      held[b] += vapour[b] / 12
       q[b] = (vapour[b] * g) / SURFACE_PRESSURE
       h[b] = AIR_HEAT * (t[m * BANDS + b] + 273.15) + LATENT_HEAT * q[b]
       hMax = Math.max(hMax, h[b])
@@ -1020,7 +1022,7 @@ function moistBands(
     }
   }
   const rainRate = new Float64Array(BANDS)
-  for (let b = 0; b < BANDS; b++) rainRate[b] = rain[b] / vapourMass(mean[b], g)
+  for (let b = 0; b < BANDS; b++) rainRate[b] = rain[b] / held[b]
   return { rainRate, evaporationScale: scale, sun, hadley, width }
 }
 
@@ -1035,7 +1037,7 @@ function moistBands(
 function precipitation(
   frame: Frame,
   grid: Grid,
-  annual: Float32Array,
+  monthly: Float32Array,
   evaporation: Float32Array,
   d: ReturnType<typeof derive>,
   moist: MoistBands,
@@ -1078,11 +1080,16 @@ function precipitation(
   }
 
   // What the air at each cell could hold, saturated, at the temperature it
-  // would have at sea level (the air over high ground forms its own layer).
+  // would have at sea level (the air over high ground forms its own layer),
+  // averaged over the months: warm air holds so much more that a continent's
+  // summer counts for far more than its winter, and at the year's average
+  // temperature its air would seem full.
   const capacity = new Float32Array(count)
   for (let c = 0; c < count; c++) {
-    const seaLevel = annual[c] + (LAPSE_RATE * Math.max(0, frame.elevation[c])) / 1000
-    capacity[c] = vapourMass(seaLevel, g) / RELATIVE_HUMIDITY
+    const below = (LAPSE_RATE * Math.max(0, frame.elevation[c])) / 1000
+    for (let m = 0; m < 12; m++) {
+      capacity[c] += vapourMass(monthly[m * count + c] + below, g) / RELATIVE_HUMIDITY / 12
+    }
   }
 
   // What comes to each cell from each neighbour per unit of the neighbour's
@@ -1128,7 +1135,7 @@ function precipitation(
   const vapour = new Float32Array(count)
   const inland: number[] = []
   for (let c = 0; c < count; c++) {
-    vapour[c] = vapourMass(annual[c], g)
+    vapour[c] = RELATIVE_HUMIDITY * capacity[c]
     if (frame.elevation[c] > 0) inland.push(c)
   }
   const inflowTo = (c: number) => {

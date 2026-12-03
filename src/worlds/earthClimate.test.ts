@@ -6,11 +6,11 @@
  *
  * Known gaps, from these numbers: the model has no monsoons (India and
  * Southeast Asia come out at a quarter to two fifths of their rain) and no
- * subtropical highs over the continents, so interiors and plateaus at
- * 30–50° are about twice as wet as Earth's and deserts too few; high
+ * subtropical highs over the continents, so land at 30–60° is 1.4–1.6 times
+ * as wet as Earth's (Central Asia four times) and deserts too few; high
  * ground is a few degrees too cold. Rain up slopes is uneven: inland slopes
- * rising over 600 m get 1.4–1.6 times Earth's share of the rain upwind, yet
- * coasts in the westerlies (Norway, British Columbia, Patagonia) 54–60% of
+ * rising over 600 m get 1.2–1.5 times Earth's share of the rain upwind, yet
+ * coasts in the westerlies (Norway, British Columbia, Patagonia) 47–58% of
  * theirs. Winters at 50–80° are ~6 °C too cold: no currents keep seas such
  * as the Norwegian Sea open, so they freeze over and the coasts beside them
  * take the ice's cold. The rivers of Siberia and Central Asia come out
@@ -130,6 +130,15 @@ describe('the climate model on Earth’s geography', () => {
     expect(rain[8]).toBeLessThan(rain[5])
   })
 
+  it('gives land about as much rain as Earth’s gets', () => {
+    // 784 mm a year against 720. Judged by the year's average temperature,
+    // a continent's air held less than it does over its seasons and rained
+    // too much (814 mm, and 402 on high ground against Earth's 349).
+    const ratio = mean(pairs.map((p) => p.model.rain)) / mean(pairs.map((p) => p.earth.rain))
+    expect(ratio).toBeGreaterThan(0.88)
+    expect(ratio).toBeLessThan(1.12)
+  })
+
   it('keeps high latitudes as wet as Earth’s, within a factor of two', () => {
     for (const { model, earth } of bands((s) => s.rain).slice(6)) {
       expect(model / earth).toBeGreaterThan(0.5)
@@ -143,8 +152,8 @@ describe('the climate model on Earth’s geography', () => {
     // and the wettest 1% of land at least 5,366 mm against 3,357.
     const high = pairs.filter((p) => elevation[p.cell] > 1500)
     const ratio = mean(high.map((p) => p.model.rain)) / mean(high.map((p) => p.earth.rain))
-    expect(ratio).toBeGreaterThan(0.7)
-    expect(ratio).toBeLessThan(1.35)
+    expect(ratio).toBeGreaterThan(0.85)
+    expect(ratio).toBeLessThan(1.15)
     const wettest = (side: 'model' | 'earth') =>
       pairs.map((p) => p[side].rain).sort((a, b) => b - a)[Math.floor(pairs.length / 100)]
     expect(Math.abs(wettest('model') / wettest('earth') - 1)).toBeLessThan(0.15)
