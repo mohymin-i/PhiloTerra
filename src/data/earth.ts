@@ -69,15 +69,20 @@ export async function quakesForYear(year: number): Promise<Quake[]> {
   return toQuakes(c)
 }
 
-/** The strongest earthquakes within `radiusKm` since 1900. */
+/**
+ * The strongest earthquakes within `radiusKm` from 1900 to the end of the
+ * calendar year `until` (astronomical), or to now if `until` is null.
+ */
 export async function strongestQuakesNear(
   lat: number,
   lon: number,
+  until: number | null,
   radiusKm = 300,
 ): Promise<Quake[]> {
   const url =
     `${USGS}/fdsnws/event/1/query?format=geojson&latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}` +
-    `&maxradiuskm=${radiusKm}&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=8`
+    `&maxradiuskm=${radiusKm}&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=8` +
+    (until === null ? '' : `&endtime=${until + 1}-01-01`)
   return toQuakes(await fetchJson<UsgsCollection>(url, { ttlMs: 30 * DAY }))
 }
 
