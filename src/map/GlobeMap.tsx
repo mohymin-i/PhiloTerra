@@ -8,6 +8,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
+import { panelPadding } from './freeArea'
 import { placeMarker } from './placeMarker'
 import { layerSupports } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
@@ -37,6 +38,15 @@ export function GlobeMap() {
       attributionControl: { compact: true },
     })
     const stopMovingControls = addControls(m)
+    // The view's centre is the middle of what the panels leave free, so a link
+    // centres its place on any screen. It is set on load and by each flight,
+    // not when the panel opens or closes: the map would jump.
+    m.setPadding(panelPadding(m.getContainer()))
+    m.on('resize', () => {
+      if (Object.values(m.getPadding()).some((side) => side > 0)) {
+        m.setPadding(panelPadding(m.getContainer()))
+      }
+    })
 
     mapRef.current = m
     let styleLoaded = false
@@ -141,6 +151,7 @@ function MapChildren({
     map.flyTo({
       center: [flyRequest.lon, flyRequest.lat],
       zoom: flyRequest.zoom,
+      padding: panelPadding(map.getContainer()),
       // Capped, so a long flight doesn't hold up the new place's map for seconds.
       duration: flightMs(
         { lat: c.lat, lon: c.lng, zoom: map.getZoom() },
