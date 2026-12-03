@@ -627,6 +627,15 @@ h3 {
     width: 40px;
     height: 40px;
   }
+  .place-panel summary {
+    padding: 11px 0;
+  }
+  /* The credits' button keeps its 24px look in a bigger hit area. */
+  .map-root .maplibregl-ctrl-attrib-button::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
   /* iOS Safari zooms the page into any input under 16px when it gets focus. */
   input:not([type]),
   input[type='search'] {
@@ -1033,9 +1042,6 @@ button.primary {
   font-weight: normal;
   margin-right: auto;
 }
-.world-mode select {
-  height: var(--control-h);
-}
 .world-note {
   flex-basis: 100%;
   margin: 0;
@@ -1403,7 +1409,7 @@ button.primary {
   overflow-wrap: anywhere;
 }
 select {
-  height: 36px;
+  height: var(--control-h);
   padding: 0 8px;
   font: inherit;
   color: inherit;
