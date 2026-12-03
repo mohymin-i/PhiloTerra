@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { LatLon } from '../lib/geo'
 import { readJson, writeJson } from '../lib/storage'
-import { parseUnits, type Units } from '../lib/units'
+import { DEFAULT_UNITS, parseUnits, type Units } from '../lib/units'
 import { loadThemes, saveThemes, withTheme } from '../theme/importedThemes'
 import { SYSTEM_THEME_ID, type Theme, type ThemeChoice } from '../theme/themes'
 import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
@@ -47,6 +47,8 @@ export interface AppState {
   /** Removes an imported theme, going back to the device's light or dark if it was on. */
   removeTheme(id: string): void
   setUnits(units: Units): void
+  /** Theme, units and clock back to their first-visit values (imported themes stay). */
+  resetPreferences(): void
   /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
   goTo(target: Target): void
 }
@@ -78,6 +80,9 @@ export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
 const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)
 
+/** The theme for first-time visitors (Settings can switch to the device's). */
+export const DEFAULT_THEME = 'dark'
+
 const CLOCK_KEY = 'philoterra.clock.v1'
 const THEME_KEY = 'philoterra.theme.v1'
 const UNITS_KEY = 'philoterra.units.v1'
@@ -94,8 +99,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   flyRequest: null,
   clock: readJson<unknown>(CLOCK_KEY, '24h') === '12h' ? '12h' : '24h',
   theme: (() => {
-    const saved = readJson<unknown>(THEME_KEY, 'dark')
-    return typeof saved === 'string' ? saved : 'dark'
+    const saved = readJson<unknown>(THEME_KEY, DEFAULT_THEME)
+    return typeof saved === 'string' ? saved : DEFAULT_THEME
   })(),
   importedThemes: loadThemes(),
   units: parseUnits(readJson<unknown>(UNITS_KEY, null)),
@@ -134,6 +139,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setUnits: (units) => {
     writeJson(UNITS_KEY, units)
     set({ units })
+  },
+  resetPreferences: () => {
+    get().setTheme(DEFAULT_THEME)
+    get().setUnits(DEFAULT_UNITS)
+    get().setClock('24h')
   },
   goTo: (t) =>
     set((s) => ({

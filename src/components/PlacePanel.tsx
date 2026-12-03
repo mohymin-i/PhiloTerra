@@ -1,6 +1,7 @@
 import { memo, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from './ErrorBoundary'
+import { CloseIcon } from './icons'
 import { SectionLoading, useReportLoading } from './sectionLoading'
 import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
@@ -49,8 +50,8 @@ export function PlacePanel() {
             </p>
           )}
         </div>
-        <button aria-label="Close" onClick={() => setPlace(null)}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={() => setPlace(null)}>
+          <CloseIcon />
         </button>
       </header>
       {panels.length === 0 ? (

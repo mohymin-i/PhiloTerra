@@ -8,7 +8,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
-import { panelPadding } from './freeArea'
+import { panelPadding, revealOffset } from './freeArea'
 import { placeMarker } from './placeMarker'
 import { layerSupports } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
@@ -77,6 +77,16 @@ export function GlobeMap() {
       }
       const { lat, lng } = e.lngLat.wrap()
       useAppStore.getState().setPlace({ lat, lon: lng })
+      // Once the place panel has opened, move the place out from under it (or the slider).
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const at = m.project(e.lngLat)
+          const { clientWidth: width, clientHeight: height } = m.getContainer()
+          const covered = panelPadding(m.getContainer())
+          const [dx, dy] = revealOffset(at, { width, height }, covered)
+          if (dx || dy) m.panBy([dx, dy], { duration: 300 })
+        }),
+      )
     })
 
     return () => {

@@ -6,7 +6,15 @@
  *  - a minimum interval per host, to respect free APIs' fair-use limits
  *  - the Api-User-Agent header that Wikimedia asks clients to send
  */
-import { createStore, delMany, entries, get as idbGet, keys, set as idbSet } from 'idb-keyval'
+import {
+  clear as idbClear,
+  createStore,
+  delMany,
+  entries,
+  get as idbGet,
+  keys,
+  set as idbSet,
+} from 'idb-keyval'
 
 export interface CacheEntry {
   expires: number
@@ -22,6 +30,8 @@ export interface PersistentCache {
    * tidying never has to load the responses themselves.
    */
   prune?(isStale: (key: string, expires: number | undefined) => boolean): Promise<void>
+  /** Remove every entry (Settings › Clear stored data). */
+  clear?(): Promise<void>
 }
 
 /**
@@ -163,6 +173,9 @@ function idbCache(): PersistentCache | null {
         if (stale.length) await delMany(stale, store)
         if (stale.length || orphans.length) await delMany([...stale, ...orphans], expiry)
       },
+      clear: async () => {
+        await Promise.all([idbClear(store), idbClear(expiry)])
+      },
     }
   } catch (e) {
     cacheTrouble('open', e)
@@ -300,11 +313,20 @@ export function createFetcher(deps: FetcherDeps = {}) {
     )
   }
 
-  return { fetchJson, prune }
+  /**
+   * Forget every stored response, in memory and on the device; requests in
+   * flight still finish. Rejects if the device's storage refuses.
+   */
+  async function clear(): Promise<void> {
+    memory.clear()
+    await persistent?.clear?.()
+  }
+
+  return { fetchJson, prune, clear }
 }
 
 const shared = createFetcher()
-export const { fetchJson } = shared
+export const { fetchJson, clear: clearCache } = shared
 
 /**
  * Fetches a binary file (an image, a grid) and fails on HTTP errors. These

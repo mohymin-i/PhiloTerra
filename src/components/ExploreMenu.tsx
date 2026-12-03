@@ -16,6 +16,7 @@ import {
   shareUrl,
   type Bookmark,
 } from '../explore/bookmarks'
+import { CloseIcon, CompassIcon } from './icons'
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
@@ -46,7 +47,8 @@ export function ExploreMenu() {
       goTo(target)
       setBanner(title)
       setOpen(false)
-    } catch {
+    } catch (e) {
+      console.warn('PhiloTerra: no random event', e)
       setSurpriseFailed(true)
     } finally {
       setBusy(false)
@@ -68,8 +70,9 @@ export function ExploreMenu() {
   return (
     <>
       <div className="explore-menu panel" ref={menu}>
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          Explore
+        <button className="menu-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <CompassIcon />
+          <span className="menu-label">Explore</span>
         </button>
         {open && (
           <div className="menu-list explore-list">
@@ -96,6 +99,38 @@ export function ExploreMenu() {
               </button>
             )}
 
+            <h3>Saved views</h3>
+            <button onClick={saveCurrent}>Save this view</button>
+            {note && <p className="muted small">{note}</p>}
+            {bookmarks.length === 0 ? (
+              <p className="muted small">
+                Keeps the place, moment and layers on this device, to come back to.
+              </p>
+            ) : (
+              <ul>
+                {bookmarks.map((b) => (
+                  <li key={b.id} className="bookmark">
+                    <button className="menu-item" onClick={() => openBookmark(b)}>
+                      {b.name}
+                    </button>
+                    <button
+                      aria-label={`Share ${b.name}`}
+                      onClick={async () => setNote(await share(b.name, shareUrl(b.hash)))}
+                    >
+                      Share
+                    </button>
+                    <button
+                      className="icon-button"
+                      aria-label={`Delete ${b.name}`}
+                      onClick={() => update(removeBookmark(bookmarks, b.id))}
+                    >
+                      <CloseIcon />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <h3>Highlights</h3>
             <ul>
               {DESTINATIONS.map((d) => (
@@ -114,35 +149,6 @@ export function ExploreMenu() {
                 </li>
               ))}
             </ul>
-
-            <h3>Saved views</h3>
-            <button onClick={saveCurrent}>Save this view</button>
-            {note && <p className="muted small">{note}</p>}
-            {bookmarks.length === 0 ? (
-              <p className="muted small">Nothing saved yet.</p>
-            ) : (
-              <ul>
-                {bookmarks.map((b) => (
-                  <li key={b.id} className="bookmark">
-                    <button className="menu-item" onClick={() => openBookmark(b)}>
-                      {b.name}
-                    </button>
-                    <button
-                      aria-label={`Share ${b.name}`}
-                      onClick={async () => setNote(await share(b.name, shareUrl(b.hash)))}
-                    >
-                      Share
-                    </button>
-                    <button
-                      aria-label={`Delete ${b.name}`}
-                      onClick={() => update(removeBookmark(bookmarks, b.id))}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         )}
       </div>

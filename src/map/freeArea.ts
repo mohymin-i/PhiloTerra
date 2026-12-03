@@ -39,3 +39,23 @@ export function panelPadding(container: HTMLElement): Required<PaddingOptions> {
     position === 'fixed' ? null : parseFloat(maxHeight),
   )
 }
+
+/**
+ * How far to pan the map, in pixels, so the point at `p` lies in the part
+ * the panels leave free, at least `margin` from its edges; [0, 0] if it
+ * already does. Used after a click, since the place panel then opens over
+ * part of the map and could cover the place just picked.
+ */
+export function revealOffset(
+  p: { x: number; y: number },
+  map: { width: number; height: number },
+  covered: Required<PaddingOptions>,
+  margin = 48,
+): [number, number] {
+  const shift = (at: number, low: number, high: number) =>
+    high < low ? 0 : at < low ? at - low : at > high ? at - high : 0
+  return [
+    shift(p.x, covered.left + margin, map.width - covered.right - margin),
+    shift(p.y, covered.top + margin, map.height - covered.bottom - margin),
+  ]
+}

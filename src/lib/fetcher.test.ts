@@ -214,4 +214,17 @@ describe('fetcher memory limits', () => {
     await createFetcher({ cache, now: () => 10, appOrigin: 'https://app.example' }).prune()
     expect([...store.keys()]).toEqual(['https://example.com/fresh'])
   })
+
+  it('clears memory and on-device copies, so the next request goes to the network', async () => {
+    const cache = { ...memoryCache(), clear: async () => cache.entries.clear() }
+    const fetchImpl = vi.fn(async () => jsonResponse({ a: 1 }))
+    const fetcher = createFetcher({ fetchImpl, cache })
+    await fetcher.fetchJson('https://example.com/x')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(cache.entries.size).toBe(1)
+    await fetcher.clear()
+    expect(cache.entries.size).toBe(0)
+    await fetcher.fetchJson('https://example.com/x')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
 })

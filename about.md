@@ -31,7 +31,8 @@ A map you can read through time. At any spot on the globe you should be able to:
   every view.
 - **Settings:** light, dark or the device's theme, in a look borrowed from VS Code and Wikipedia, or
   a theme imported from a file, such as a VS Code colour theme; metric, SI or imperial units, or
-  each quantity on its own; a 12- or 24-hour clock.
+  each quantity on its own; a 12- or 24-hour clock; clearing the data kept on the device; and the
+  sources it is all built on.
 
 ## Principles
 

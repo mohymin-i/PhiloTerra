@@ -15,7 +15,7 @@ import {
 import { compass } from '../../lib/geo'
 import type { PanelProps } from '../types'
 import { BORTLE_LABELS, artificialLightFactor, bortleInYear } from '../../sky/skyglow'
-import { QueryStatus, Toggle } from '../../components/ui'
+import { QueryStatus } from '../../components/ui'
 import { useAppStore } from '../../state/store'
 import { lazyNamed } from '../lazy'
 import { useBortle } from './useBortle'
@@ -26,7 +26,6 @@ const SkyView = lazyNamed(() => import('./SkyView'), 'SkyView')
 export function SkyPanel({ place, year }: PanelProps) {
   const [open, setOpen] = useState(false)
   const clock = useAppStore((s) => s.clock)
-  const setClock = useAppStore((s) => s.setClock)
   const t = astroTimeForYear(year)
   const bortle = useBortle(place)
   const lightFactor = artificialLightFactor(year)
@@ -126,18 +125,9 @@ export function SkyPanel({ place, year }: PanelProps) {
           {lunar.visible ? ', visible here' : ', not visible here'}
         </dd>
       </dl>
-      <Toggle
-        label="Clock"
-        value={clock}
-        onChange={setClock}
-        options={[
-          { value: '24h', label: '24-hour' },
-          { value: '12h', label: '12-hour' },
-        ]}
-      />
       <p className="muted small">
-        Times are local solar time, which can differ from clock time by an hour or more. Dates are
-        Gregorian, extended back before 1582.
+        Times are local solar time, which can differ from clock time by an hour or more (12- or
+        24-hour clock: Settings). Dates are Gregorian, extended back before 1582.
       </p>
       {open &&
         createPortal(
