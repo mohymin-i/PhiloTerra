@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Map as MlMap } from 'maplibre-gl'
 import { MapLayerStatus } from '../../components/ui'
-import { eventsAround, eventsInBBox } from '../../data/history'
+import { eventsAround, eventsInBBox, formatHistoricDate } from '../../data/history'
 import { bboxFromBounds, type BBox } from '../../lib/geo'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery } from '../../lib/useQuery'
@@ -13,7 +13,6 @@ import {
   useGeoJsonLayer,
 } from '../../map/useGeoJsonLayer'
 import { wikidataArticleUrl } from '../../lib/wiki'
-import { formatCalendarYear } from '../../time/time'
 import type { MapLayerProps } from '../types'
 
 const SOURCE = 'events'
@@ -54,7 +53,7 @@ export function EventsMapLayer({ map, year }: MapLayerProps) {
     const visible = events && eventsAround(events, year).slice(0, MAX_SHOWN)
     return pointFeatures(visible, (e) => ({
       id: e.id,
-      label: `${e.name} (${formatCalendarYear(e.year)})`,
+      label: `${e.name} (${formatHistoricDate(e.date)})`,
       founded: e.kind === 'founded',
       rank: e.sitelinks,
     }))

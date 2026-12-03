@@ -27,33 +27,57 @@ const MIN_EVENT_SITELINKS = 8
 
 const PREFIXES = `PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
+PREFIX psn: <http://www.wikidata.org/prop/statement/value-normalized/>
+PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 `
 
-const PEOPLE_QUERY = `${PREFIXES}
-SELECT ?item ?label ?birth ?death ?bcoord ?dcoord ?links WHERE {
-  ?item wdt:P31 wd:Q5 .
-  ?item wikibase:sitelinks ?links .
+/** Humans, without those whose existence is disputed, mythical characters, heroes and kings, deities and figures of scripture known from nothing else. */
+const PEOPLE = `?item wdt:P31 wd:Q5 ; wikibase:sitelinks ?links .
   FILTER(?links >= ${MIN_PEOPLE_SITELINKS})
+  MINUS {
+    VALUES ?legend { wd:Q21070568 wd:Q4271324 wd:Q12334344 wd:Q6949213 wd:Q22988604 wd:Q979507 wd:Q18563354 }
+    ?item wdt:P31 ?legend
+  }`
+
+const PEOPLE_QUERY = `${PREFIXES}
+SELECT ?item ?label ?bp ?bcoord ?dp ?dcoord ?links WHERE {
+  ${PEOPLE}
   ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
-  OPTIONAL { ?item wdt:P569 ?birth }
-  OPTIONAL { ?item wdt:P570 ?death }
   OPTIONAL { ?item wdt:P19 ?bp . ?bp wdt:P625 ?bcoord }
   OPTIONAL { ?item wdt:P20 ?dp . ?dp wdt:P625 ?dcoord }
 }`
 
-/** kind 0 = point in time / start time (an event), 1 = inception (founded, built). */
+const EVENTS = `?item wikibase:sitelinks ?links ; wdt:P625 ?coord .
+  FILTER(?links >= ${MIN_EVENT_SITELINKS})`
+
 const EVENTS_QUERY = `${PREFIXES}
-SELECT ?item ?label ?date ?kind ?coord ?links WHERE {
-  { ?item wdt:P585 ?date . BIND(0 AS ?kind) }
-  UNION { ?item wdt:P580 ?date . BIND(0 AS ?kind) }
-  UNION { ?item wdt:P571 ?date . BIND(1 AS ?kind) }
-  ?item wikibase:sitelinks ?links .
-  FILTER(?links >= ${MIN_EVENT_SITELINKS})
-  ?item wdt:P625 ?coord .
+SELECT ?item ?label ?coord ?links WHERE {
+  ${EVENTS}
   ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
+  { ?item p:P585 ?s } UNION { ?item p:P580 ?s } UNION { ?item p:P571 ?s }
 }`
+
+/** The dates Wikidata ranks best for a property, with how precisely each is known. */
+const datesQuery = (items: string, property: string) => `${PREFIXES}
+SELECT DISTINCT ?item ?date ?precision ?circa WHERE {
+  ${items}
+  ?item p:${property} ?s . ?s a wikibase:BestRank ; psv:${property} ?v .
+  ?v wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
+  OPTIONAL { ?s pq:P1480 ?circa . FILTER(?circa = wd:Q5727902) }
+}`
+
+/** What the places in question are, and how large, towns and other settlements apart. */
+const kindsQuery = (places: string) => `${PREFIXES}
+SELECT ?place (MAX(?m2) AS ?area) (GROUP_CONCAT(DISTINCT ?kind; SEPARATOR="|") AS ?kinds) WHERE {
+  ${places}
+  ?place wdt:P31 ?k . ?k rdfs:label ?kind . FILTER(LANG(?kind) = "en")
+  OPTIONAL { ?place p:P2046/psn:P2046/wikibase:quantityAmount ?m2 }
+  MINUS { ?place wdt:P31/wdt:P279* wd:Q486972 }
+} GROUP BY ?place`
 
 type Row = Record<string, string>
 
@@ -82,11 +106,77 @@ function label(cell: string): string {
   )
 }
 
-/** Astronomical year from an xsd:dateTime ("-0752-04-13T…" is 753 BCE); null for unknowns. */
-function yearOf(cell: string): number | null {
-  const m = cell.match(/^"?(-?)(\d+)-\d\d-\d\dT/)
-  return m ? (m[1] ? -1 : 1) * Number(m[2]) : null
+/** A year known exactly, or the first and last it may be ([1101, 1200] for "12th century"; [1350, 1350] for "c. 1350"). */
+type DateCell = number | [number, number]
+const firstOf = (d: DateCell) => (typeof d === 'number' ? d : d[0])
+const lastOf = (d: DateCell) => (typeof d === 'number' ? d : d[1])
+
+/**
+ * A date's year or range of years, from an xsd:dateTime (in astronomical years
+ * for dates known to the year: "-0752-04-13T…" is 753 BCE) and Wikidata's precision: 9 and up are years,
+ * months and days, 8 a decade, 7 a century, 6 a millennium. Null for vaguer ones.
+ */
+function dateOf(row: Row): DateCell | null {
+  const m = row.date.match(/^"?(-?)(\d+)-\d\d-\d\dT/)
+  if (!m) return null
+  const year = (m[1] ? -1 : 1) * Number(m[2])
+  const precision = intOf(row.precision)
+  if (precision >= 9) return row.circa ? [year, year] : year
+  if (precision < 6) return null
+  const size = 10 ** (9 - precision)
+  // Vaguer dates keep Wikidata's own count, with no year 0: the 12th century (1100, or any year
+  // in it) is 1101–1200, the 5th BCE (-500) 500–401 BCE.
+  const n = Math.abs(year)
+  const first =
+    precision === 8 ? Math.floor(n / size) * size : Math.floor((n - 1) / size) * size + 1
+  const last = first + size - 1
+  return year > 0 ? [Math.max(1, first), last] : [1 - last, Math.min(0, 1 - first)]
 }
+
+/** The dates that say the most: without the ranges that another, narrower date falls in. */
+function narrowest(dates: DateCell[]): DateCell[] {
+  const width = (d: DateCell) => (typeof d === 'number' ? -1 : d[1] - d[0])
+  return dates.filter(
+    (d) =>
+      !dates.some((o) => width(o) < width(d) && firstOf(o) >= firstOf(d) && lastOf(o) <= lastOf(d)),
+  )
+}
+
+/** Every item's dates for a property. */
+async function datesOf(items: string, property: string): Promise<Map<number, DateCell[]>> {
+  const dates = new Map<number, DateCell[]>()
+  for (const row of await query(datesQuery(items, property))) {
+    const date = dateOf(row)
+    if (date !== null) dates.set(qid(row.item), [...(dates.get(qid(row.item)) ?? []), date])
+  }
+  console.log(`${property}: dates for ${dates.size} items`)
+  return dates
+}
+
+/** One date for an item's several: the years from the first to the last they may be. */
+function combined(dates: DateCell[] | undefined): DateCell | null {
+  if (!dates) return null
+  const best = narrowest(dates)
+  const first = Math.min(...best.map(firstOf))
+  const last = Math.max(...best.map(lastOf))
+  return first === last && best.some((d) => typeof d === 'number') ? first : [first, last]
+}
+
+/** Kinds measured with their countryside, whose map point is their town, and nature. */
+const POINTED_KINDS =
+  /municipal|\bcity|\btown|village|commune|comune|settlement|locality|park|reserve|protected|wilderness|lake|dam|desert|crater/i
+/** Kinds of place too large for their map point, when their area isn't known. */
+const LARGE_KINDS =
+  /\b(countr(y|ies)|states?|empire|kingdom|realm|duchy|caliphate|khanate|satrapy|(historic|historical|cultural|geographic) region|region|province|prefecture of Japan|county of England|ocean|sea|continent|civilization|peninsula)\b/i
+/** Not places or events: languages, ages of the Earth, and places in stories. */
+const NO_PLACE = /\blanguage(\||"|$)|(^|\||")(age|stage|period)(\||"|$)|fictional/i
+
+/** Whether a place is too large for its map point to stand for it: someone "born in Japan" wasn't born at its middle. */
+function isLarge({ area, kinds }: Row, maxKm2: number): boolean {
+  return !!area && Number(area) / 1e6 >= maxKm2 && !POINTED_KINDS.test(kinds)
+}
+
+const idsOf = (rows: Row[]) => new Set(rows.map((row) => qid(row.place)))
 
 function point(cell: string): [number, number] | null {
   const m = cell.match(/POINT\(([-\d.eE]+) ([-\d.eE]+)\)/i)
@@ -107,7 +197,7 @@ function tileKey(lat: number, lon: number): string {
   return `${Math.floor(lat / TILE_DEG)}_${Math.floor(Math.min(179.9999, lon) / TILE_DEG)}`
 }
 
-type Out = (string | number | null)[]
+type Out = (string | DateCell | null)[]
 
 async function writeTiles(
   dir: string,
@@ -130,20 +220,45 @@ async function writeTiles(
   console.log(`wrote ${records.size} records in ${tiles.size} tiles to ${dir}`)
 }
 
-/** people row: [qid, name, birthYear, deathYear, bLat, bLon, dLat, dLon, sitelinks] */
+/** No one is known to have lived longer (Jeanne Calment, 122): a longer life is a mistake or a legend. */
+const LONGEST_LIFE = 122
+
+/** people row: [qid, name, birth, death, bLat, bLon, dLat, dLon, sitelinks], the dates as DateCells */
 async function buildPeople() {
   const rows = await query(PEOPLE_QUERY)
   console.log(`people: ${rows.length} rows`)
+  const births = await datesOf(PEOPLE, 'P569')
+  const deaths = await datesOf(PEOPLE, 'P570')
+  const kinds = await query(kindsQuery(`${PEOPLE} ?item wdt:P19|wdt:P20 ?place .`))
+  const large = idsOf(
+    kinds.filter(
+      (x) =>
+        isLarge(x, 1000) || (!x.area && LARGE_KINDS.test(x.kinds) && !POINTED_KINDS.test(x.kinds)),
+    ),
+  )
   const people = new Map<number, { row: Out; points: [number, number][] }>()
-  for (const x of rows) {
-    const id = qid(x.item)
-    // One row per combination of values; the first wins.
-    if (!id || people.has(id)) continue
-    const bc = point(x.bcoord)
-    const dc = point(x.dcoord)
-    const birth = yearOf(x.birth)
-    const death = yearOf(x.death)
+  const impossible: string[] = []
+  // One row per combination of places: the first one that is known well enough.
+  const placesOf = Map.groupBy(rows, (row) => qid(row.item))
+  for (const [id, combinations] of placesOf) {
+    const placeOf = (place: string, coord: string) =>
+      combinations
+        .filter((x) => !large.has(qid(x[place])))
+        .map((x) => point(x[coord]))
+        .find(Boolean) ?? null
+    const bc = placeOf('bp', 'bcoord')
+    const dc = placeOf('dp', 'dcoord')
+    const birth = combined(births.get(id))
+    const death = combined(deaths.get(id))
     if ((!bc && !dc) || (birth === null && death === null)) continue
+    const [x] = combinations
+    if (birth !== null && death !== null) {
+      const [shortest, longest] = [firstOf(death) - lastOf(birth), lastOf(death) - firstOf(birth)]
+      if (longest < 0 || shortest > LONGEST_LIFE) {
+        impossible.push(`${label(x.label)} (${birth} to ${death})`)
+        continue
+      }
+    }
     people.set(id, {
       points: [bc, dc].filter((p): p is [number, number] => !!p),
       row: [
@@ -159,25 +274,67 @@ async function buildPeople() {
       ],
     })
   }
+  console.log(`left out for impossible lives: ${impossible.join('; ') || 'none'}`)
   await writeTiles(join(OUT, 'people'), people)
 }
 
-/** event row: [qid, name, year, kind (0 event, 1 founded/built), lat, lon, sitelinks] */
+/**
+ * Famous places whose date in Wikidata is another thing's: the Ottoman
+ * conquest of Istanbul (founded as Byzantium, by tradition about 657 BCE), the
+ * Khmer Empire's start for Angkor Wat, the end of work on the Colosseum (begun
+ * about 72, opened in 80), and a date of Kabul's that nothing supports.
+ */
+const FOUNDED: Record<number, DateCell | null> = {
+  406: [-656, -656],
+  43473: [1101, 1200],
+  10285: [72, 80],
+  5838: null,
+}
+
+/** event row: [qid, name, date (a DateCell), kind (0 event, 1 founded/built), lat, lon, sitelinks] */
 async function buildEvents() {
   const rows = await query(EVENTS_QUERY)
   console.log(`events: ${rows.length} rows`)
+  // A point in time or a start is an event (0); an inception is a founding (1).
+  const properties = [
+    { kind: 0, dates: await datesOf(EVENTS, 'P585') },
+    { kind: 0, dates: await datesOf(EVENTS, 'P580') },
+    { kind: 1, dates: await datesOf(EVENTS, 'P571') },
+  ]
+  const kinds = await query(
+    kindsQuery(
+      `?place wikibase:sitelinks ?links ; wdt:P625 ?coord . FILTER(?links >= ${MIN_EVENT_SITELINKS})`,
+    ),
+  )
+  const misplaced = idsOf(kinds.filter((x) => isLarge(x, 10_000) || NO_PLACE.test(x.kinds)))
+  // A founding still to come, or an event centuries ahead, is a mistake or a story.
+  const thisYear = new Date().getUTCFullYear()
+  const latest = [thisYear + 200, thisYear]
   const events = new Map<number, { row: Out; points: [number, number][] }>()
   for (const x of rows) {
     const id = qid(x.item)
     const c = point(x.coord)
-    const year = yearOf(x.date)
-    if (!id || !c || year === null) continue
-    const prev = events.get(id)
-    // Keep the earliest date when an item has several.
-    if (prev && (prev.row[2] as number) <= year) continue
+    if (!id || !c || events.has(id) || misplaced.has(id)) continue
+    // The earliest date when an item has several, of those that say the most.
+    const dated = properties.flatMap(({ kind, dates }) =>
+      (dates.get(id) ?? []).map((date) => ({ kind, date })),
+    )
+    const best = narrowest(dated.map((d) => d.date))
+    const [first] = dated
+      .filter((d) => best.includes(d.date))
+      .sort((a, b) => firstOf(a.date) - firstOf(b.date))
+    if (!first || firstOf(first.date) > latest[first.kind] || FOUNDED[id] === null) continue
     events.set(id, {
       points: [c],
-      row: [id, label(x.label), year, intOf(x.kind), round(c[0]), round(c[1]), intOf(x.links)],
+      row: [
+        id,
+        label(x.label),
+        FOUNDED[id] ?? first.date,
+        first.kind,
+        round(c[0]),
+        round(c[1]),
+        intOf(x.links),
+      ],
     })
   }
   await writeTiles(join(OUT, 'events'), events)

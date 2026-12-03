@@ -18,17 +18,20 @@ export async function randomEvent(random = Math.random): Promise<HistoryEvent | 
   for (let attempt = 0; attempt < 5 && keys.length; attempt++) {
     const events = await eventTile(keys[Math.floor(random() * keys.length)])
     // Tiles are sorted by notability; pick among the best-known.
-    const candidates = events.slice(0, 25).filter((e) => e.year >= -3000 && !isEclipse(e))
+    const candidates = events.slice(0, 25).filter((e) => e.date.from >= -3000 && !isEclipse(e))
     if (candidates.length) return candidates[Math.floor(random() * candidates.length)]
   }
   return null
 }
 
+/** The middle of the time an event may have happened in, or of its year. */
+const midYear = ({ date }: HistoryEvent) => (date.from + date.to + 1) / 2
+
 export function eventTarget(e: HistoryEvent): Target {
   return {
     view: { lat: e.lat, lon: e.lon, zoom: 9 },
     place: { lat: e.lat, lon: e.lon },
-    year: e.year + 0.5,
+    year: midYear(e),
     timeMode: 'historical',
     activeLayers: ['events', 'people', 'borders', 'wikipedia', 'weather'],
   }
