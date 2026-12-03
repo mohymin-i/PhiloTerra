@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDismiss } from '../lib/useDismiss'
 import {
   QUANTITIES,
@@ -11,7 +11,8 @@ import {
   type UnitSystem,
 } from '../lib/units'
 import { useAppStore } from '../state/store'
-import { BUILT_IN_THEMES, SYSTEM_THEME_ID } from '../theme/themes'
+import { readThemeFile } from '../theme/importTheme'
+import { BUILT_IN_THEMES, SYSTEM_THEME_ID, ThemeError } from '../theme/themes'
 import { Toggle } from './ui'
 
 const SYSTEMS = Object.keys(UNIT_SYSTEMS) as UnitSystem[]
@@ -20,10 +21,9 @@ const SYSTEMS = Object.keys(UNIT_SYSTEMS) as UnitSystem[]
 export function SettingsMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
-  const theme = useAppStore((s) => s.theme)
   const units = useAppStore((s) => s.units)
   const clock = useAppStore((s) => s.clock)
-  const { setTheme, setUnits, setClock } = useAppStore.getState()
+  const { setUnits, setClock } = useAppStore.getState()
   const system = unitSystemOf(units)
 
   return (
@@ -38,20 +38,7 @@ export function SettingsMenu() {
       </button>
       {open && (
         <div className="menu-list settings-list" role="group" aria-label="Settings">
-          <fieldset>
-            <legend>Appearance</legend>
-            <label className="setting">
-              <span>Theme</span>
-              <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-                {BUILT_IN_THEMES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-                <option value={SYSTEM_THEME_ID}>Match device</option>
-              </select>
-            </label>
-          </fieldset>
+          <ThemeSettings />
 
           <fieldset>
             <legend>Units</legend>
@@ -85,6 +72,80 @@ export function SettingsMenu() {
         </div>
       )}
     </div>
+  )
+}
+
+/** The theme, among the built-in ones and those imported from a file. */
+function ThemeSettings() {
+  const theme = useAppStore((s) => s.theme)
+  const importedThemes = useAppStore((s) => s.importedThemes)
+  const { setTheme, addTheme, removeTheme } = useAppStore.getState()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const imported = importedThemes.find((t) => t.id === theme)
+  const known = imported ?? BUILT_IN_THEMES.find((t) => t.id === theme)
+
+  async function onFile(file: File) {
+    setProblem(null)
+    try {
+      const kept = addTheme(await readThemeFile(file))
+      if (!kept) setProblem('This browser won’t keep the theme after you leave (private mode?).')
+    } catch (error) {
+      if (!(error instanceof ThemeError)) throw error
+      setProblem(error.message)
+    }
+  }
+
+  return (
+    <fieldset>
+      <legend>Appearance</legend>
+      <label className="setting">
+        <span>Theme</span>
+        {/* A theme since removed resolves to the device's (see resolveTheme). */}
+        <select
+          value={known?.id ?? SYSTEM_THEME_ID}
+          onChange={(e) => {
+            setProblem(null)
+            setTheme(e.target.value)
+          }}
+        >
+          {[...BUILT_IN_THEMES, ...importedThemes].map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+          <option value={SYSTEM_THEME_ID}>Match device</option>
+        </select>
+      </label>
+      <div className="theme-actions">
+        <button onClick={() => fileInput.current?.click()}>Import a theme…</button>
+        {imported && (
+          <button aria-label={`Remove ${imported.name}`} onClick={() => removeTheme(imported.id)}>
+            Remove
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        aria-label="Theme file"
+        accept=".json,.jsonc,application/json"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          // Cleared, so picking the same file again (after an edit) counts as a change.
+          e.target.value = ''
+          if (file) void onFile(file)
+        }}
+      />
+      {problem ? (
+        <p className="setting-problem small" role="alert">
+          {problem}
+        </p>
+      ) : (
+        <p className="muted small">A VS Code colour theme file (.json). It stays on this device.</p>
+      )}
+    </fieldset>
   )
 }
 

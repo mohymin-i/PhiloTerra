@@ -1280,6 +1280,8 @@ button.primary {
   padding: 0;
 }
 .settings-list fieldset {
+  /* Fieldsets default to their content's width: a long theme name would widen the list. */
+  min-width: 0;
   border: none;
   margin: 0 0 14px;
   padding: 0;
@@ -1307,6 +1309,24 @@ button.primary {
 }
 .setting select {
   max-width: 60%;
+  text-overflow: ellipsis;
+}
+.theme-actions {
+  display: flex;
+  gap: 8px;
+}
+.theme-actions button {
+  min-height: var(--control-h);
+  padding: 0 14px;
+}
+.settings-list p {
+  margin: 6px 0 0;
+}
+.setting-problem {
+  padding: 4px 8px;
+  border-left: 3px solid var(--error);
+  background: var(--error-soft);
+  overflow-wrap: anywhere;
 }
 select {
   height: 36px;

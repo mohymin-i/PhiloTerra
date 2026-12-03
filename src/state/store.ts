@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import type { LatLon } from '../lib/geo'
 import { readJson, writeJson } from '../lib/storage'
 import { parseUnits, type Units } from '../lib/units'
-import type { ThemeChoice } from '../theme/themes'
+import { loadThemes, saveThemes, withTheme } from '../theme/importedThemes'
+import { SYSTEM_THEME_ID, type Theme, type ThemeChoice } from '../theme/themes'
 import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
 import { readUrlState } from './url'
 
@@ -28,6 +29,8 @@ export interface AppState {
   clock: ClockFormat
   /** The colour theme's id, or 'system' to follow the device (per device, see src/theme). */
   theme: ThemeChoice
+  /** Themes the user has imported (per device, see src/theme/importTheme.ts). */
+  importedThemes: readonly Theme[]
   /** Units of measurement for each quantity (per device, see src/lib/units.ts). */
   units: Units
 
@@ -39,6 +42,10 @@ export interface AppState {
   flyTo(view: MapView): void
   setClock(clock: ClockFormat): void
   setTheme(theme: ThemeChoice): void
+  /** Adds an imported theme and switches to it; false if this device won't keep it. */
+  addTheme(theme: Theme): boolean
+  /** Removes an imported theme, going back to the device's light or dark if it was on. */
+  removeTheme(id: string): void
   setUnits(units: Units): void
   /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
   goTo(target: Target): void
@@ -78,7 +85,7 @@ const UNITS_KEY = 'philoterra.units.v1'
 /** A new fly request (the id changes each time, so flying to the same view again still flies). */
 const flight = (s: AppState, view: MapView) => ({ ...view, id: (s.flyRequest?.id ?? 0) + 1 })
 
-export const useAppStore = create<AppState>()((set) => ({
+export const useAppStore = create<AppState>()((set, get) => ({
   view: initial.view ?? DEFAULT_VIEW,
   place: initial.place ?? null,
   year: initial.year ?? nowYear(),
@@ -90,6 +97,7 @@ export const useAppStore = create<AppState>()((set) => ({
     const saved = readJson<unknown>(THEME_KEY, 'dark')
     return typeof saved === 'string' ? saved : 'dark'
   })(),
+  importedThemes: loadThemes(),
   units: parseUnits(readJson<unknown>(UNITS_KEY, null)),
 
   setView: (view) => set({ view }),
@@ -110,6 +118,18 @@ export const useAppStore = create<AppState>()((set) => ({
   setTheme: (theme) => {
     writeJson(THEME_KEY, theme)
     set({ theme })
+  },
+  addTheme: (theme) => {
+    const importedThemes = withTheme(get().importedThemes, theme)
+    set({ importedThemes })
+    get().setTheme(theme.id)
+    return saveThemes(importedThemes)
+  },
+  removeTheme: (id) => {
+    const importedThemes = get().importedThemes.filter((t) => t.id !== id)
+    saveThemes(importedThemes)
+    set({ importedThemes })
+    if (get().theme === id) get().setTheme(SYSTEM_THEME_ID)
   },
   setUnits: (units) => {
     writeJson(UNITS_KEY, units)

@@ -38,8 +38,8 @@ that. Type a date to go further back, to 10,000 BCE.
   currency and living standards.
 - **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
 - **Settings:** a light or dark theme (or the device's) in a look borrowed from VS Code and
-  Wikipedia, metric, SI or imperial units (or each quantity on its own, under Advanced), and a
-  12- or 24-hour clock.
+  Wikipedia, or [one you import](#themes), metric, SI or imperial units (or each quantity on its
+  own, under Advanced), and a 12- or 24-hour clock.
 
 It is free, needs no account or API keys, and works with touch on phones and tablets. It loads only
 what's on screen, keeps what it has fetched on the device, and retries what a bad connection drops.
@@ -62,6 +62,31 @@ Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm sta
 | `--prod`    | Build the optimised version and serve that (what you'd deploy) |
 | `--lan`     | Also serve on your local network, e.g. to try it on your phone |
 | `--no-open` | Don't open a browser tab                                       |
+
+## Themes
+
+Settings › Import a theme… reads a VS Code colour theme file (`.json`) and keeps it on your device.
+To get one from VS Code, choose the theme there, run **Developer: Generate Color Theme From Current
+Settings** and save the result. PhiloTerra takes the theme's backgrounds, text, links and errors,
+fills in the rest to match, and adjusts any colour that would be too faint to read.
+
+To set every colour yourself, write a file with PhiloTerra's own tokens, listed in
+[`src/theme/themes.ts`](src/theme/themes.ts). It needs a `type` and a `background`; what it leaves
+out comes from the built-in theme of that type. Importing a theme of the same name replaces it.
+
+```json
+{
+  "name": "Sand",
+  "type": "light",
+  "colors": {
+    "background": "#fdf6e3",
+    "panel.background": "rgba(253, 246, 227, 0.95)",
+    "foreground": "#4c5c62",
+    "accent": "#765900",
+    "textLink.foreground": "#765900"
+  }
+}
+```
 
 ## How it's built
 
