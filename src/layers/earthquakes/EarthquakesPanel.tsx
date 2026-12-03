@@ -15,11 +15,13 @@ export function EarthquakesPanel({ place }: PanelProps) {
     <QueryStatus
       query={query}
       isEmpty={(q) => q.length === 0}
-      empty={`No earthquakes of magnitude 5 or more within ${radius} since 1900.`}
+      empty={`No earthquakes of magnitude 5 or more on record within ${radius} since 1900.`}
     >
       {(quakes) => (
         <>
-          <p className="muted small">Strongest within {radius} since 1900:</p>
+          <p className="muted small">
+            Strongest on record within {radius} since 1900 (older lists miss smaller ones):
+          </p>
           <ul className="item-list">
             {quakes.map((q) => (
               <li key={q.id}>

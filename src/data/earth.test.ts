@@ -5,9 +5,9 @@ describe('sea level timeline', () => {
   it('follows the post-glacial rise and projections', () => {
     expect(seaLevelAt(1950 - 20_000)).toBe(-125)
     expect(seaLevelAt(2020)).toBe(0)
-    expect(seaLevelAt(2100)).toBeCloseTo(0.56)
-    expect(seaLevelAt(2075)).toBeCloseTo(0.38)
-    expect(seaLevelAt(-43)).toBeCloseTo(0, 0)
+    expect(seaLevelAt(2100)).toBeCloseTo(0.51)
+    expect(seaLevelAt(2075)).toBeCloseTo(0.33)
+    expect(seaLevelAt(-43)).toBeCloseTo(-0.2, 1)
     expect(seaLevelAt(1950 - 30_000)).toBeNull()
     expect(seaLevelAt(2200)).toBeNull()
   })

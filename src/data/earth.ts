@@ -159,9 +159,12 @@ export async function elevationAt(
 // ---------------------------------------------------------------- sea level
 
 /**
- * Global mean sea level relative to today (m), approximate. After the last
- * ice age: a simplified deglaciation curve; 1900–2020: observed rise; future:
- * IPCC AR6 median projections (SSP2-4.5, intermediate emissions).
+ * Global mean sea level relative to 2020 (m), approximate. After the last ice
+ * age: a simplified deglaciation curve, level from about 2,000 years ago to
+ * 1900 (within ~0.1 m: Kopp et al. 2016); 1900–2020: observed rise (IPCC AR6:
+ * 0.20 m over 1901–2018, 3.7 mm a year lately); future: AR6's median
+ * projections for intermediate emissions (SSP2-4.5: 0.20, 0.56 and 0.92 m
+ * above 1995–2014), less the ~0.05 m risen between then and 2020.
  */
 const SEA_LEVEL: [number, number][] = [
   [1950 - 26_000, -130],
@@ -173,13 +176,13 @@ const SEA_LEVEL: [number, number][] = [
   [1950 - 8_000, -15],
   [1950 - 7_000, -5],
   [1950 - 6_000, -2],
-  [1950 - 2_000, 0],
+  [1950 - 2_000, -0.2],
   [1900, -0.2],
-  [2000, -0.04],
+  [2000, -0.07],
   [2020, 0],
-  [2050, 0.2],
-  [2100, 0.56],
-  [2150, 0.92],
+  [2050, 0.15],
+  [2100, 0.51],
+  [2150, 0.87],
 ]
 export const SEA_LEVEL_RANGE = [SEA_LEVEL[0][0], SEA_LEVEL[SEA_LEVEL.length - 1][0]] as const
 

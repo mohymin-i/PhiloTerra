@@ -82,7 +82,7 @@ export function WeatherPanel({ place, year }: PanelProps) {
       {mode === 'beyond-projections' && (
         <p className="muted small">Climate projections here run to 2050.</p>
       )}
-      <SeaState lat={place.lat} lon={place.lon} />
+      {mode === 'forecast' && <SeaState lat={place.lat} lon={place.lon} />}
       {mode !== 'before-records' && mode !== 'beyond-projections' && (
         <p className="muted small">
           Weather data by <ExternalLink href="https://open-meteo.com/">Open-Meteo.com</ExternalLink>{' '}

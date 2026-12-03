@@ -12,7 +12,7 @@ import {
 import { coordKey } from '../../lib/geo'
 import { reverseGeocodeDetails } from '../../lib/geocode'
 import { useQuery } from '../../lib/useQuery'
-import { formatCalendarYear } from '../../time/time'
+import { formatCalendarYear, withinDaysOfNow } from '../../time/time'
 import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
@@ -44,7 +44,13 @@ function Country({ iso, year }: { iso: string; year: number }) {
   return (
     <>
       <QueryStatus query={facts} isEmpty={(f) => f === null} empty="">
-        {(f) => <Facts iso={iso} f={f!} />}
+        {(f) => (
+          <>
+            {/* At another time the capital, currency or country itself may have been another. */}
+            {!withinDaysOfNow(year, 365) && <h4>Today</h4>}
+            <Facts iso={iso} f={f!} />
+          </>
+        )}
       </QueryStatus>
       <QueryStatus
         query={population}
