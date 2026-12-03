@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { GlobeControl, Map as MlMap, NavigationControl } from 'maplibre-gl'
+import { Map as MlMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useAppStore } from '../state/store'
@@ -7,6 +7,7 @@ import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
+import { addControls } from './controls'
 import { placeMarker } from './placeMarker'
 import { layerSupports } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
@@ -35,13 +36,7 @@ export function GlobeMap() {
       zoom: view.zoom,
       attributionControl: { compact: true },
     })
-    // Phones put the controls at the top so they don't collide with the panels.
-    const corner = window.matchMedia('(max-width: 700px)').matches ? 'top-right' : 'bottom-right'
-    m.addControl(new GlobeControl(), corner)
-    m.addControl(
-      new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
-      corner,
-    )
+    const stopMovingControls = addControls(m)
 
     mapRef.current = m
     let styleLoaded = false
@@ -75,6 +70,7 @@ export function GlobeMap() {
     })
 
     return () => {
+      stopMovingControls()
       tileRetry.current?.stop()
       tileRetry.current = null
       setMap(null)

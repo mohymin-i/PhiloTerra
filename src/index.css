@@ -417,7 +417,8 @@ h3 {
   position: fixed;
   top: var(--below-top-bar);
   right: calc(var(--gutter) + var(--safe-right));
-  bottom: calc(146px + var(--safe-bottom));
+  /* Clear of the map's zoom buttons, compass and credits. */
+  bottom: calc(192px + var(--safe-bottom));
   width: 360px;
   overflow: auto;
   padding: 12px;
@@ -526,14 +527,6 @@ h3 {
   .brand {
     display: none;
   }
-  .bottom-stack {
-    right: calc(var(--gutter) + var(--safe-right));
-  }
-  .place-panel {
-    position: static;
-    width: auto;
-    max-height: 40vh;
-  }
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
   .layer-menu,
@@ -549,9 +542,27 @@ h3 {
     width: auto;
     z-index: 3;
   }
-  .map-root .maplibregl-ctrl-top-right {
-    top: var(--below-top-bar);
+}
+/* Phones held upright (and narrow windows): the place panel sits on the time slider. */
+@media (max-width: 700px) and (min-height: 501px), (max-width: 700px) and (orientation: portrait) {
+  .bottom-stack {
+    right: calc(var(--gutter) + var(--safe-right));
   }
+  .place-panel {
+    position: static;
+    width: auto;
+    max-height: 40vh;
+    /* On short phones, no higher than the map's buttons (104px) over the time slider. */
+    max-height: min(40vh, 100dvh - var(--below-top-bar) - 275px);
+  }
+}
+.map-root .maplibregl-ctrl-top-right {
+  top: var(--below-top-bar);
+  right: var(--safe-right);
+}
+.map-root .maplibregl-ctrl-top-left {
+  top: var(--below-top-bar);
+  left: var(--safe-left);
 }
 
 /*
@@ -608,6 +619,10 @@ h3 {
     --thumb-w: 14px;
     --thumb-h: 28px;
   }
+  .place-panel {
+    /* No zoom buttons here, but a taller time slider. */
+    bottom: calc(163px + var(--safe-bottom));
+  }
   .place-panel header button {
     width: 40px;
     height: 40px;
@@ -617,6 +632,32 @@ h3 {
   input[type='search'] {
     font-size: 16px;
     min-height: 40px;
+  }
+}
+
+/* Phones held sideways: the place panel takes the full height, beside the time slider. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --panel-w: min(360px, 45vw);
+  }
+  .place-panel {
+    bottom: calc(var(--gutter) + 26px + var(--safe-bottom));
+    width: var(--panel-w);
+  }
+  .bottom-stack {
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+  .bottom-stack:has(.place-panel) {
+    right: calc(2 * var(--gutter) + var(--panel-w) + var(--safe-right));
+  }
+  /* Side by side, above the time slider. */
+  .map-root .maplibregl-ctrl-top-left {
+    display: flex;
+  }
+  .time-input {
+    flex-basis: 60px;
+    min-width: 0;
+    text-overflow: ellipsis;
   }
 }
 
