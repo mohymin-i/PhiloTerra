@@ -14,6 +14,7 @@ import {
   SLIDER_MIN_YEAR,
   snapToStep,
   stepTime,
+  YEAR_LIMIT,
   yearToMa,
   type TimeMode,
 } from '../time/time'
@@ -48,12 +49,16 @@ export function TimeSlider() {
   function submitTyped() {
     const y = parseYearInput(typed)
     if (y === null) {
-      setRejected('Try a year like 1492 or 44 BCE, or a date like 2024-04-08.')
+      setRejected('Try a year like 1492 or 44 BCE, or a date like 8 April 2024.')
       return
     }
     // Dates before the History slider belong to deep time, which is shelved for now.
     if (!DEEP_TIME_RELEASED && y < HISTORICAL_MIN_YEAR) {
       setRejected('Dates before 10,000 BCE aren’t available yet.')
+      return
+    }
+    if (y >= YEAR_LIMIT) {
+      setRejected('Dates after the year 9999 aren’t available.')
       return
     }
     setRejected(null)

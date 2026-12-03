@@ -6,7 +6,7 @@
  */
 import { DEEP_TIME_RELEASED } from '../features'
 import { wrapLongitude, type LatLon } from '../lib/geo'
-import { HISTORICAL_MIN_YEAR, type TimeMode } from '../time/time'
+import { HISTORICAL_MIN_YEAR, YEAR_LIMIT, type TimeMode } from '../time/time'
 import type { MapView, Place, Target } from './store'
 
 export interface UrlState {
@@ -45,10 +45,8 @@ export function readUrlState(hash: string): UrlState {
 
   // While deep time is shelved (src/features.ts), a link into it keeps the current moment.
   const deepTime = DEEP_TIME_RELEASED
-  const t = Number(params.get('t'))
-  if (params.has('t') && Number.isFinite(t) && (deepTime || t >= HISTORICAL_MIN_YEAR)) {
-    state.year = t
-  }
+  const t = numbers(params.get('t'), 1)?.[0]
+  if (t !== undefined && (deepTime || t >= HISTORICAL_MIN_YEAR) && t < YEAR_LIMIT) state.year = t
 
   const m = params.get('m')
   if (m === 'h') state.timeMode = 'historical'

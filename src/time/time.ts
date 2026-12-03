@@ -236,27 +236,59 @@ export function formatYear(year: number): string {
   return formatCalendarYear(year)
 }
 
-/** Parses a calendar year typed by a user: "1492", "44 BCE", "-43", "2024-04-08", "66 Ma". */
+/** Noon on a Gregorian date, or null for one that doesn't exist, such as 30 February. */
+function existingDate(year: number, month: number, day: number): number | null {
+  const d = gregorianDate(year, month, day, 12, 0)
+  return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? dateToYear(d) : null
+}
+
+/** A month by its name or its first three letters (or more), 1–12, or null. */
+function monthNamed(name: string): number | null {
+  if (name.length < 3) return null
+  const i = MONTH_NAMES.findIndex((m) => m.toLowerCase().startsWith(name))
+  return i < 0 ? null : i + 1
+}
+
+/**
+ * Parses a date typed by a user, in the Gregorian calendar: a year ("1492",
+ * "44 BCE", "AD 79", or astronomical "-43"), a month ("March 1492",
+ * "1492-03"), a day ("2024-04-08", "8 April 2024", "April 8, 2024", "15 March
+ * 44 BCE"), or an age ("66 Ma", "20 ka"). Null for anything else, dates that
+ * don't exist among them: there was no year 0 BCE or 0 CE.
+ */
 export function parseYearInput(input: string): number | null {
-  const s = input.trim().toLowerCase()
-  let m = s.match(/^(\d+(?:\.\d+)?)\s*ma$/)
-  if (m) return maToYear(Number(m[1]))
-  m = s.match(/^(\d+(?:\.\d+)?)\s*ka$/)
-  if (m) return BP_REFERENCE_YEAR - Number(m[1]) * 1000
-  m = s.match(/^(\d+)\s*(bce|bc)$/)
-  if (m) return 1 - Number(m[1])
-  m = s.match(/^(\d+)\s*(ce|ad)?$/)
-  if (m) return Number(m[1])
+  // "1,000 B.C." is 1000 bc; "April 8, 2024" keeps its parts apart.
+  const s = input
+    .trim()
+    .toLowerCase()
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/\b([abc])\.\s?([cde])\.(?:\s?(e)\.)?/g, '$1$2$3')
+    .replace(/[,\s]+/g, ' ')
+  let m = s.match(/^(\d+(?:\.\d+)?) ?(ma|ka)$/)
+  if (m) return m[2] === 'ma' ? maToYear(Number(m[1])) : BP_REFERENCE_YEAR - Number(m[1]) * 1000
   m = s.match(/^-(\d+)$/)
-  if (m) return -Number(m[1])
-  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) return Number(m[1]) ? -Number(m[1]) : null
+  m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/)
   if (m) {
-    const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
-    const d = gregorianDate(year, month, day, 12, 0)
-    // Reject dates that would roll over, such as 2024-02-30.
-    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? dateToYear(d) : null
+    const [year, month] = [Number(m[1]), Number(m[2])]
+    if (!year || month < 1 || month > 12) return null
+    return m[3] ? existingDate(year, month, Number(m[3])) : monthStart(year, month)
   }
-  return null
+
+  // [day] [month name] year [era], the day after the month ("April 8 2024"), or the era first ("AD 79").
+  m = s.match(
+    /^(?:(\d{1,2})(?:st|nd|rd|th)? )?(?:([a-z]{3,})\.? )?(?:(\d{1,2})(?:st|nd|rd|th)? )?(?:(ad|ce) ?)?(\d+) ?(bce|bc|ce|ad)?$/,
+  )
+  if (!m) return null
+  const [, before, name, after, eraFirst, digits, eraLast] = m
+  const number = Number(digits)
+  if (!number || (eraFirst && eraLast) || (before && after)) return null
+  const year = eraLast?.startsWith('b') ? 1 - number : number
+  const day = before ?? after
+  if (!name) return day ? null : year
+  const month = monthNamed(name)
+  if (!month) return null
+  return day ? existingDate(year, month, Number(day)) : monthStart(year, month)
 }
 
 /** A mapping between slider position in [0, 1] and a year. */
@@ -281,7 +313,10 @@ function piecewiseScale(points: () => Stops): TimeScale {
 }
 
 /** The earliest moment of history (10,000 BCE); earlier dates are deep time. */
-export const HISTORICAL_MIN_YEAR = -10_000
+export const HISTORICAL_MIN_YEAR = -9999
+
+/** Dates from here on, the year 10,000, aren't on offer: no layer has anything to say about them. */
+export const YEAR_LIMIT = 10_000
 
 /**
  * The left end of the History slider: 4000 BCE, about when written records

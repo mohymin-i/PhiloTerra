@@ -64,6 +64,40 @@ describe('formatting and parsing', () => {
     expect(parseYearInput('soon')).toBeNull()
   })
 
+  it('parses eras before or after, with dots and thousands', () => {
+    expect(parseYearInput('1,000 B.C.')).toBe(-999)
+    expect(parseYearInput('3400 b.c.e.')).toBe(-3399)
+    expect(parseYearInput('AD 79')).toBe(79)
+    expect(parseYearInput('79 A.D.')).toBe(79)
+    expect(parseYearInput('800 CE')).toBe(800)
+  })
+
+  it('knows there was no year 0', () => {
+    for (const text of ['0', '0 BCE', '0 CE', '-0', '0000-01-01', 'March 0']) {
+      expect(parseYearInput(text)).toBeNull()
+    }
+  })
+
+  it('parses months and days written out', () => {
+    expect(parseYearInput('March 1492')).toBe(gregorianYear(1492, 3, 1, 0))
+    expect(parseYearInput('1492-03')).toBe(gregorianYear(1492, 3, 1, 0))
+    const launch = gregorianYear(1969, 7, 16)
+    for (const text of ['16 July 1969', 'July 16, 1969', 'jul 16 1969', '16th July 1969']) {
+      expect(parseYearInput(text)).toBe(launch)
+    }
+    expect(parseYearInput('15 March 44 BCE')).toBe(gregorianYear(-43, 3, 15))
+    for (const text of ['30 February 2024', '16 Juli 1969', '16 1969', 'ju 1969', '1 May 2 1969']) {
+      expect(parseYearInput(text)).toBeNull()
+    }
+  })
+
+  it('reads back every label it writes', () => {
+    for (const year of [-3399, -43, 79, 800, gregorianYear(1492, 10, 1, 0), 1969.54, 2026.9]) {
+      const label = formatYear(year)
+      expect(formatYear(parseYearInput(label)!)).toBe(label)
+    }
+  })
+
   it('parses ISO dates in years 0–99 as antiquity, and rejects impossible dates', () => {
     expect(Math.floor(parseYearInput('0079-08-24')!)).toBe(79)
     expect(parseYearInput('2024-02-30')).toBeNull()
