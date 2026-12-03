@@ -40,7 +40,8 @@ export function WikipediaPanel({ place }: PanelProps) {
                   <ExternalLink href={a.url}>{a.title}</ExternalLink>
                   <p className="muted small">
                     {a.description && `${a.description} · `}
-                    {formatDistance(a.distanceKm, units)}
+                    {/* Coordinates closer than this are the same spot (a search lands on its article). */}
+                    {a.distanceKm < 0.05 ? 'Here' : `${formatDistance(a.distanceKm, units)} away`}
                   </p>
                 </div>
               </li>
