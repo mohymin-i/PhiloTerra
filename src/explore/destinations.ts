@@ -33,9 +33,9 @@ const ALL_DESTINATIONS: Destination[] = [
     id: 'ides-of-march',
     title: 'The Ides of March, Rome',
     blurb:
-      '13 March 44 BCE (the Ides, 15 March, in the Julian calendar): Caesar is assassinated near the Theatre of Pompey.',
+      '13 March 44 BCE (the Ides, 15 March, in the Roman calendar): Caesar is assassinated in the hall beside Pompey’s theatre where the Senate is meeting.',
     lat: 41.8955,
-    lon: 12.4733,
+    lon: 12.4767,
     zoom: 13,
     when: fromJulianCalendar(-43, 3, 15, 10),
     layers: ['people', 'events', 'borders', 'sky'],
@@ -43,7 +43,8 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'giza',
     title: 'The Great Pyramid rises',
-    blurb: 'Giza around 2560 BCE, under the stars the builders aligned it to.',
+    blurb:
+      'Giza around 2560 BCE, the end of Khufu’s reign: its sides face true north, probably sighted from the stars.',
     lat: 29.9792,
     lon: 31.1342,
     zoom: 13,
@@ -63,17 +64,18 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'pompeii',
     title: 'Vesuvius buries Pompeii',
-    blurb: 'The eruption of 79 CE, seen from the doomed town.',
+    blurb:
+      'The eruption of 79 CE, seen from the doomed town: on 24 August by tradition, though some argue for that autumn.',
     lat: 40.7489,
     lon: 14.4848,
     zoom: 11,
-    when: fromJulianCalendar(79, 10, 24, 13),
+    when: fromJulianCalendar(79, 8, 24, 12),
     layers: ['volcanoes', 'events', 'people', 'borders'],
   },
   {
     id: 'angkor',
     title: 'Angkor Wat at its peak',
-    blurb: 'The Khmer capital around 1150, newly finished.',
+    blurb: 'The great temple of the Khmer capital around 1150, newly finished.',
     lat: 13.4125,
     lon: 103.867,
     zoom: 12,
@@ -83,21 +85,23 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'timbuktu',
     title: 'Timbuktu under Mansa Musa',
-    blurb: 'The Mali Empire in 1324, when its ruler made his famous pilgrimage.',
+    blurb:
+      'The Mali Empire in 1327: its ruler is back from his famous pilgrimage, and the Djinguereber Mosque goes up.',
     lat: 16.7666,
     lon: -3.0026,
     zoom: 11,
-    when: gregorianYear(1324, 1, 1),
+    when: gregorianYear(1327, 1, 1),
     layers: ['borders', 'people', 'events', 'wikipedia'],
   },
   {
     id: 'forbidden-city',
     title: 'The Forbidden City opens',
-    blurb: 'Beijing in 1420, as the Ming court moves in.',
+    blurb:
+      'New Year’s Day 1421: with its palace finished, Beijing becomes the capital of the Ming.',
     lat: 39.9163,
     lon: 116.3972,
     zoom: 13,
-    when: gregorianYear(1420, 6, 1),
+    when: fromJulianCalendar(1421, 2, 2, 4),
     layers: ['borders', 'events', 'wikipedia'],
   },
   {
@@ -143,7 +147,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'tunguska',
     title: 'The Tunguska event',
-    blurb: '30 June 1908: an airburst flattens 2,000 km² of Siberian forest.',
+    blurb: '30 June 1908: an airburst flattens over 2,000 km² of Siberian forest.',
     lat: 60.886,
     lon: 101.894,
     zoom: 7,
@@ -163,7 +167,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'apollo-11',
     title: 'Apollo 11 lifts off',
-    blurb: '16 July 1969, Cape Canaveral: see the weather on launch morning.',
+    blurb: '16 July 1969, Kennedy Space Center: see the weather on launch morning.',
     lat: 28.6084,
     lon: -80.6043,
     zoom: 11,
@@ -183,7 +187,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'doggerland',
     title: 'Doggerland, the lost land',
-    blurb: 'The North Sea floor was dry land, home to hunters, around 8000 BCE.',
+    blurb: 'Around 8000 BCE the southern North Sea was dry land, home to hunters.',
     lat: 54.5,
     lon: 2.5,
     zoom: 5,
