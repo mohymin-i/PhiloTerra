@@ -38,6 +38,8 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* Where what hangs under the top bar starts: its gutter, its height and a gap. */
+  --below-top-bar: calc(64px + var(--safe-top));
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   /* Wikipedia's serif, for the wordmark and the place panel's article headings. */
   --serif: 'Linux Libertine', 'Georgia', 'Times', serif;
@@ -413,7 +415,7 @@ h3 {
 /* Place panel: a sidebar on wide screens, part of the bottom stack on phones. */
 .place-panel {
   position: fixed;
-  top: calc(64px + var(--safe-top));
+  top: var(--below-top-bar);
   right: calc(var(--gutter) + var(--safe-right));
   bottom: calc(146px + var(--safe-bottom));
   width: 360px;
@@ -541,14 +543,35 @@ h3 {
   .menu-list,
   .layer-list {
     position: fixed;
-    top: calc(64px + var(--safe-top));
+    top: var(--below-top-bar);
     left: calc(var(--gutter) + var(--safe-left));
     right: calc(var(--gutter) + var(--safe-right));
     width: auto;
     z-index: 3;
   }
   .map-root .maplibregl-ctrl-top-right {
-    top: calc(64px + var(--safe-top));
+    top: var(--below-top-bar);
+  }
+}
+
+/*
+ * Phones held upright: beside the three menus the search box would be a sliver,
+ * so it gets a row of its own, with its results opening over the menus' row.
+ */
+@media (max-width: 480px) {
+  :root {
+    --below-top-bar: calc(64px + var(--control-h) + 8px + var(--safe-top));
+  }
+  .top-bar {
+    padding-top: calc(var(--control-h) + 8px);
+  }
+  .search {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    z-index: 1;
   }
 }
 
@@ -1217,7 +1240,7 @@ button.primary {
 .map-status,
 .map-status-stack {
   position: absolute;
-  top: calc(64px + var(--safe-top));
+  top: var(--below-top-bar);
   left: 50%;
   transform: translateX(-50%);
   /* As wide as the text (left: 50% would otherwise wrap it at half the screen),
