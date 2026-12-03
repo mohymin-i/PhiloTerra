@@ -34,10 +34,12 @@ export const MODELS: Model[] = [
   },
   {
     title: 'Ocean floor',
-    text: 'New ocean floor forms where plates part, at mid-ocean ridges about 2.6 km deep, then cools and sinks as it ages, levelling off near 5.7 km. It goes back into the mantle at trenches, and where it has grown old and dense along a quiet continental edge, a stretch of that edge eventually breaks into a new trench (the Wilson cycle), 2,800 to 5,900 km of it at a time, as long as the Izu–Bonin–Mariana arc or the Peru–Chile trench. The floor still comes out older than Earth’s: about 95 million years on average against about 64, with a seventh of it over 200 million years, where Earth has almost none.',
+    text: 'New ocean floor forms where plates part, at mid-ocean ridges about 2.6 km deep, then cools and sinks as it ages, levelling off near 5.7 km. It goes back into the mantle at trenches, and where it has grown old and dense along a quiet continental edge, a stretch of that edge eventually breaks into a new trench (the Wilson cycle), 2,800 to 5,900 km of it at a time, as long as the Izu–Bonin–Mariana arc or the Peru–Chile trench. The floor still comes out older than Earth’s: about 95 million years on average against 64, with an eighth of it over 200 million years, where Earth has almost none. Nearly all of it reaches out from continents’ quiet edges, which last too long: the floor beside them averages about 165 million years, against 104 for Earth’s edges today.',
     sources: [
       'Stein & Stein 1992, Nature (GDH1 depth–age model)',
       'Müller et al. 2008, Geochem. Geophys. Geosyst. (sea-floor ages)',
+      'Seton et al. 2020, Geochem. Geophys. Geosyst. (the ocean floor’s mean age)',
+      'Bradley 2008, Earth-Sci. Rev. (how long continents’ quiet edges last)',
       'Wilson 1966, Nature; Stern 2004, Earth Planet. Sci. Lett.',
       'Crameri et al. 2020, Nat. Commun. (how often new trenches start)',
     ],

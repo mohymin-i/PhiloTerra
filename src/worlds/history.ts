@@ -168,7 +168,12 @@ const RIFT_SPEED = 15
 /**
  * Ocean floor this old (Myr) along a plate's own continent is dense enough
  * to founder: the margin breaks and a new subduction zone starts (the
- * Wilson cycle; Stern 2004). Earth has almost no floor older than ~200 Myr.
+ * Wilson cycle; Stern 2004). Earth's 76 ancient passive margins of known
+ * lifespan lasted 181 Myr on average, and today's are at most 180 Myr old
+ * (Bradley 2008). Here too many wait longer: over a world's last 200 Myr their
+ * floor averages ~167 Myr against 104 on Earth today, a third of it over 180.
+ * Starting trenches twice as often brings the ocean floor's mean age down by
+ * only ~13 Myr and makes trenches, already too long, a fifth longer.
  */
 const FOUNDER_AGE = 180
 /**
@@ -571,8 +576,14 @@ export function step(sim: Sim, dt = STEP_MYR): void {
     claimCell.length = 0
     for (let p = 0; mask; p++, mask >>>= 1) {
       if (!(mask & 1) || !plates[p].alive) continue
-      // Start the lookup from where this cell or a neighbour last found this plate.
-      let hint = sim.plate[c] === p ? sim.ref[c] : reachPlate[c] === p ? reachRef[c] : -1
+      // Start the lookup from where a neighbour just found this plate, or else
+      // from where this cell or a neighbour had it before the step.
+      let hint = -1
+      for (let k = offsets[c]; hint < 0 && k < offsets[c + 1]; k++) {
+        const n = neighbors[k]
+        if (n < c && plate[n] === p) hint = ref[n]
+      }
+      if (hint < 0) hint = reachPlate[c] === p ? reachRef[c] : sim.plate[c] === p ? sim.ref[c] : -1
       for (let k = offsets[c]; hint < 0 && k < offsets[c + 1]; k++) {
         const n = neighbors[k]
         if (sim.plate[n] === p) hint = sim.ref[n]
@@ -846,13 +857,18 @@ function keepPlatesWhole(sim: Sim) {
 function dropHidden(sim: Sim) {
   const { grid, plates, plate, ref } = sim
   const { offsets, neighbors, count } = grid
-  const shown = plates.map(() => new Uint8Array(count))
-  for (let c = 0; c < count; c++) shown[plate[c]][ref[c]] = 1
+  /** Per plate, where each of its frame's cells is in the world now (−1 until known). */
+  const at = plates.map(() => new Int32Array(count).fill(-1))
+  for (let c = 0; c < count; c++) at[plate[c]][ref[c]] = c
   plates.forEach((p, i) => {
     if (!p.alive) return
     for (let r = 0; r < count; r++) {
-      if (!p.owned[r] || shown[i][r]) continue
-      const c = worldCell(grid, p.frame, r, -1)
+      if (!p.owned[r] || at[i][r] >= 0) continue
+      // Start the lookup from where a neighbour is.
+      let hint = -1
+      for (let k = offsets[r]; hint < 0 && k < offsets[r + 1]; k++) hint = at[i][neighbors[k]]
+      const c = worldCell(grid, p.frame, r, hint)
+      at[i][r] = c
       let near = plate[c] === i
       for (let k = offsets[c]; !near && k < offsets[c + 1]; k++) near = plate[neighbors[k]] === i
       if (near) continue
@@ -1171,32 +1187,40 @@ function fusePlates(sim: Sim, dt: number) {
       number,
       number,
     ]
-    // Each cell of the larger plate's frame not yet its own: where it is in
-    // the smaller plate's frame, taking that crust if any. (Mapping this way
-    // round leaves no holes.)
+    // Each cell of the larger plate's frame that the smaller one's crust is at or
+    // beside, and that isn't the larger one's own yet, takes that crust if it
+    // falls on any. (Mapping this way round leaves no holes.)
     const toSmall = multiply(transpose(from.frame), into.frame)
-    const found = new Int32Array(grid.count).fill(-1)
-    for (let rb = 0; rb < grid.count; rb++) {
-      if (into.owned[rb]) continue
-      // Start the lookup from where a neighbour was found (a walk of a step or two).
-      let hint = -1
-      for (let k = grid.offsets[rb]; hint < 0 && k < grid.offsets[rb + 1]; k++) {
-        hint = found[grid.neighbors[k]]
-      }
-      const r = worldCell(grid, toSmall, rb, hint)
-      found[rb] = r
-      if (!from.owned[r]) continue
+    const toBig = transpose(toSmall)
+    const { offsets, neighbors, count } = grid
+    const at = new Int32Array(count).fill(-1)
+    const done = new Uint8Array(count)
+    const take = (rb: number, near: number) => {
+      if (done[rb] || into.owned[rb]) return
+      done[rb] = 1
+      const r = worldCell(grid, toSmall, rb, near)
+      if (!from.owned[r]) return
       into.owned[rb] = 1
       into.crust[rb] = from.crust[r]
       into.thickness[rb] = from.thickness[r]
       into.born[rb] = from.born[r]
       into.volcanic[rb] = from.volcanic[r]
     }
+    for (let r = 0; r < count; r++) {
+      if (!from.owned[r]) continue
+      // Start the lookup from where a neighbour was found (a walk of a step or two).
+      let hint = -1
+      for (let k = offsets[r]; hint < 0 && k < offsets[r + 1]; k++) hint = at[neighbors[k]]
+      const rb = worldCell(grid, toBig, r, hint)
+      at[r] = rb
+      take(rb, r)
+      for (let k = offsets[rb]; k < offsets[rb + 1]; k++) take(neighbors[k], r)
+    }
     from.alive = false
     for (let c = 0; c < sim.plate.length; c++) {
       if (sim.plate[c] !== small) continue
       sim.plate[c] = big
-      sim.ref[c] = frameCell(grid, into.frame, c, -1)
+      sim.ref[c] = frameCell(grid, into.frame, c, at[sim.ref[c]])
     }
   }
 }

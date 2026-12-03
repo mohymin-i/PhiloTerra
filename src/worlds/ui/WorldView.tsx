@@ -11,7 +11,6 @@ import '../../map/maplibreWorker'
 import { shareUrl } from '../../explore/bookmarks'
 import { WORLD_HISTORY_RELEASED } from '../../features'
 import { share } from '../../lib/share'
-import { useLastDefined } from '../../lib/useLastDefined'
 import { useQuery, type QueryResult } from '../../lib/useQuery'
 import { formatFlow, formatPrecipitation, formatTemperature } from '../../lib/units'
 import { useSettledValue } from '../../lib/useSettledValue'
@@ -41,7 +40,7 @@ import {
 } from './overlays'
 import { WorldControls } from './WorldControls'
 import { WorldPanel } from './WorldPanel'
-import { PROTOCOL, WorldLayers, type Mode } from './worldLayers'
+import { PROTOCOL, WorldLayers, type Mode, type Shown } from './worldLayers'
 import { WorldTimeSlider } from './WorldTimeSlider'
 
 const TILE_URL = /^ptworld:\/\/([^/]+)\/(\d+)\/([a-z]+)\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/
@@ -153,7 +152,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
   }, [shownKey])
 
   // The frame whose tiles have all loaded (see worldLayers.ts).
-  const [drawn, setDrawn] = useState<{ key: string; frame: number }>()
+  const [drawn, setDrawn] = useState<Shown>()
   const onShow = drawn?.key === key ? drawn.frame : null
 
   // The newest frame, followed while the history is worked out: the view
@@ -272,25 +271,25 @@ function OpenWorld({ params }: { params: WorldParams }) {
     () => client.climate(shownKey!, frame, climate),
   )
 
-  // Boundaries, motion arrows and hotspots for the frame on show (the last
-  // ones stay up while the next load).
-  const vectors = useLastDefined(
-    useQuery(shownKey ? `vectors:${shownKey}:${frame}` : null, () =>
-      client.vectors(shownKey!, frame),
-    ).data,
-  )
+  // Boundaries, motion arrows, hotspots and names. They change when the map
+  // under them does: those of the frame before stay up until its tiles are replaced.
+  const vectors = useQuery(shownKey ? `vectors:${shownKey}:${frame}` : null, () =>
+    client.vectors(shownKey!, frame),
+  ).data
+  const frameDrawn = drawn !== undefined && drawn.key === shownKey && drawn.frame === frame
   useEffect(() => {
-    if (map && vectors) setOverlayData(map, vectors)
-  }, [map, vectors])
-  // The rivers, for the frame and climate on show (asked for only while shown).
+    if (map && vectors && frameDrawn) setOverlayData(map, vectors)
+  }, [map, vectors, frameDrawn])
+  // The rivers, likewise, for the climate too (asked for only while shown).
   const riverQuery = useQuery(
     overlays.rivers && shownKey ? `rivers:${shownKey}:${frame}:${climate}` : null,
     () => client.rivers(shownKey!, frame, climate),
   )
-  const rivers = useLastDefined(riverQuery.data)
+  const rivers = riverQuery.data
+  const climateDrawn = frameDrawn && drawn.climate === climate
   useEffect(() => {
-    if (map && rivers) setRiverData(map, rivers)
-  }, [map, rivers])
+    if (map && rivers && climateDrawn) setRiverData(map, rivers)
+  }, [map, rivers, climateDrawn])
   useEffect(() => {
     if (map) showOverlays(map, overlays, mode === 'plates')
   }, [map, overlays, mode])
@@ -393,6 +392,11 @@ function OpenWorld({ params }: { params: WorldParams }) {
             failed={progress?.key === key ? progress.error : undefined}
             onRetry={built.retry}
           />
+        )}
+        {shownKey && drawn?.key !== shownKey && (
+          <p className="world-message panel" role="status">
+            Drawing {params.seed}…
+          </p>
         )}
         {built.error !== undefined && (
           <div className="world-message panel" role="alert">
