@@ -22,6 +22,7 @@ import { plateName } from '../names'
 import type { BoundaryName, Probe, SpotClimate, SpotWater } from '../probe'
 import { useWorldStore } from '../store'
 import { RIVER_MIN } from '../vectors'
+import { CloseIcon } from '../../components/icons'
 
 const BOUNDARIES: Record<BoundaryName, string> = {
   convergent: 'Plates moving together',
@@ -253,8 +254,8 @@ export function WorldPanel({
             {formatLatitude(lat, 2)}, {formatLongitude(lon, 2)}
           </p>
         </div>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
       <QueryStatus query={query} empty={null}>

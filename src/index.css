@@ -992,7 +992,8 @@ button.primary {
 .facts {
   margin: 0;
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* A long label wraps rather than pushing its value past the edge on a phone. */
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 4px 10px;
   font-size: 0.88rem;
   padding: 6px 8px;
@@ -1113,6 +1114,7 @@ button.primary {
   left: var(--gutter);
   right: calc(var(--gutter) + 52px);
   bottom: var(--gutter);
+  max-height: calc(100% - 2 * var(--gutter));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1128,7 +1130,27 @@ button.primary {
 }
 .world-legend {
   max-width: min(460px, 100%);
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
+}
+.world-legend summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: -4px 0;
+  color: var(--text);
+}
+.world-legend summary::before {
+  content: '▸';
+  width: 1em;
+  color: var(--muted);
+}
+.world-legend[open] summary {
+  margin-bottom: 4px;
+}
+.world-legend[open] summary::before {
+  content: '▾';
 }
 .world-legend p {
   margin: 0 0 6px;
@@ -1319,9 +1341,6 @@ button.primary {
   .world-bottom.beside {
     left: var(--gutter);
     right: var(--gutter);
-  }
-  .world-legend {
-    display: none;
   }
 }
 

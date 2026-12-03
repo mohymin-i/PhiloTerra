@@ -202,6 +202,10 @@ function OpenWorld({ params }: { params: WorldParams }) {
     hotspots: true,
     names: true,
   })
+  // The key starts folded where it would cover most of the map (phones, short screens).
+  const [keyOpen, setKeyOpen] = useState(
+    () => !window.matchMedia('(max-width: 700px), (max-height: 500px)').matches,
+  )
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
   const [layers, setLayers] = useState<WorldLayers | null>(null)
@@ -236,11 +240,16 @@ function OpenWorld({ params }: { params: WorldParams }) {
       attributionControl: false,
     })
     m.getContainer().style.background = SPACE
-    const corner = window.matchMedia('(max-width: 700px)').matches ? 'top-right' : 'bottom-right'
-    m.addControl(
-      new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
-      corner,
-    )
+    // On phones the spot's panel is a sheet over the bottom: the compass goes up top,
+    // and moves when the phone turns.
+    const nav = new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches })
+    const upright = window.matchMedia('(max-width: 700px)')
+    const placeNav = () => {
+      if (m.hasControl(nav)) m.removeControl(nav)
+      m.addControl(nav, upright.matches ? 'top-right' : 'bottom-right')
+    }
+    placeNav()
+    upright.addEventListener('change', placeNav)
     const worldLayers = new WorldLayers(m, setDrawn, FIRST_OVERLAY)
     m.on('style.load', () => {
       m.setProjection({ type: 'globe' })
@@ -253,6 +262,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
       if (keyRef.current) setSpot({ key: keyRef.current, lat, lon: lng })
     })
     return () => {
+      upright.removeEventListener('change', placeNav)
       worldLayers.dispose()
       setLayers(null)
       setMap(null)
@@ -409,7 +419,15 @@ function OpenWorld({ params }: { params: WorldParams }) {
         )}
         {summary && shownKey && (
           <div className={side ? 'world-bottom beside' : 'world-bottom'}>
-            <div className="world-legend panel small">
+            <details className="world-legend panel small" open={keyOpen}>
+              <summary
+                onClick={(e) => {
+                  e.preventDefault()
+                  setKeyOpen(!keyOpen)
+                }}
+              >
+                Map key
+              </summary>
               <p>{MODES.find((m) => m.value === mode)!.legend}</p>
               {CLIMATE_MODES.includes(mode) && <ClimateNote summary={climateSummary} />}
               <div className="world-overlays" role="group" aria-label="Show on the map">
@@ -450,7 +468,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
               {overlays.motion && (
                 <p className="muted">Arrows: where the ground will be in 20 million years.</p>
               )}
-            </div>
+            </details>
             {WORLD_HISTORY_RELEASED && (
               <WorldTimeSlider
                 frame={frame}

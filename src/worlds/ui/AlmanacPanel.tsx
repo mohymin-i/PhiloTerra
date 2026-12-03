@@ -16,6 +16,7 @@ import { EARTH, type Almanac, type Extreme, type Peak, type Place } from '../alm
 import type { KoppenGroup } from '../biomes'
 import { LANDFORM_TITLES } from '../explain'
 import { derive, type WorldParams } from '../params'
+import { CloseIcon } from '../../components/icons'
 
 /** How closely the map shows a place: a whole continent or ocean, or one spot. */
 const AREA_ZOOM = 2
@@ -381,8 +382,8 @@ export function AlmanacPanel({
     <aside className="world-about panel" aria-label={`Almanac of ${params.seed}`}>
       <header>
         <h3>Almanac of {params.seed}</h3>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
       <p className="muted small">

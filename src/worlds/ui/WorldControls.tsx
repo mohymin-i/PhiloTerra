@@ -12,6 +12,7 @@ import {
   type StarType,
   type WorldParams,
 } from '../params'
+import { CloseIcon } from '../../components/icons'
 
 /** A logarithmic slider position (0–1000) for a value in [min, max], and back. */
 const toLog = (v: number, [min, max]: readonly [number, number]) =>
@@ -96,8 +97,8 @@ export function WorldControls({
     <aside className="world-about world-controls panel" aria-label="The planet's settings">
       <header>
         <h3>Planet</h3>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
 
