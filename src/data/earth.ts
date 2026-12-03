@@ -86,16 +86,27 @@ export async function strongestQuakesNear(
 export interface Volcano {
   id: number
   name: string
-  type: string
+  /** The GVP's primary type (stratovolcano, caldera…), or null where it gives none. */
+  type: string | null
   /** Astronomical year of the last known eruption, or null if unknown. */
   lastEruption: number | null
   country: string
   lon: number
   lat: number
-  summary: string
+  /** The GVP's geological summary, shortened; null if it has none. */
+  summary: string | null
 }
 
-type VolcanoRow = [number, string, string, number | null, string, number, number, string]
+type VolcanoRow = [
+  number,
+  string,
+  string | null,
+  number | null,
+  string,
+  number,
+  number,
+  string | null,
+]
 
 export async function loadVolcanoes(): Promise<Volcano[]> {
   const rows = await fetchJson<VolcanoRow[]>(dataUrl('earth/volcanoes.json'), { ttlMs: 30 * DAY })

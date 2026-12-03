@@ -26,7 +26,7 @@ const color = (year: number): ExpressionSpecification => [
 /** "Stratovolcano, Italy · last eruption 1944" */
 function describe(v: Volcano): string {
   const last = v.lastEruption === null ? 'unknown' : formatCalendarYear(v.lastEruption)
-  return `${v.type}, ${v.country} · last eruption ${last}`
+  return `${[v.type, v.country].filter(Boolean).join(', ')} · last eruption ${last}`
 }
 
 /**

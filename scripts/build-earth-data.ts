@@ -29,11 +29,34 @@ function astronomical(y: unknown): number | null {
   return y < 0 ? y + 1 : y
 }
 
-/** First two sentences, to keep the file small. */
-function shortSummary(text: unknown): string {
-  if (typeof text !== 'string') return ''
-  const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text]
-  return sentences.slice(0, 2).join('').trim().slice(0, 400)
+/** Longest summary kept, in characters, to keep the file small. */
+const SUMMARY_MAX = 400
+
+/** Abbreviations the GVP's summaries use, whose full stop doesn't end a sentence. */
+const ABBREVIATION = /\b(?:Mt|Mts|St|Ste|Pk|Is|ca|c|approx|e\.g|i\.e|vs|No|Fig)\.$/
+
+/**
+ * The summary's first two sentences, or as many whole sentences as fit; a
+ * first sentence too long by itself is cut at a word and ends in "…".
+ * Null when the GVP has none.
+ */
+function shortSummary(text: unknown): string | null {
+  if (typeof text !== 'string' || !text.trim()) return null
+  const sentences: string[] = []
+  for (const piece of text.trim().split(/(?<=[.!?])\s+/)) {
+    if (sentences.length && ABBREVIATION.test(sentences.at(-1)!))
+      sentences.push(`${sentences.pop()} ${piece}`)
+    else sentences.push(piece)
+  }
+  let kept = ''
+  for (const s of sentences.slice(0, 2)) {
+    const next = kept ? `${kept} ${s}` : s
+    if (next.length > SUMMARY_MAX) break
+    kept = next
+  }
+  if (kept) return kept
+  const cut = sentences[0].slice(0, SUMMARY_MAX)
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:]+$/, '')}…`
 }
 
 interface VolcanoFeature {
@@ -43,8 +66,22 @@ interface VolcanoFeature {
 
 await mkdir(OUT, { recursive: true })
 
+/** A text field, or null where the GVP leaves it empty (never a stand-in). */
+function text(p: Record<string, unknown>, key: string): string | null {
+  const v = p[key]
+  return typeof v === 'string' && v.trim() ? v.trim() : null
+}
+
+/** A text field every row needs: a row without it stops the build. */
+function required(p: Record<string, unknown>, key: string): string {
+  const v = text(p, key)
+  if (v === null) throw new Error(`volcano ${p.Volcano_Number}: no ${key}`)
+  return v
+}
+
 const gvp = JSON.parse(await get(GVP)) as { features: VolcanoFeature[] }
-// Row: [number, name, type, lastEruption (astronomical year or null), country, lon, lat, summary]
+// Row: [number, name, type or null, last eruption (astronomical year) or null, country or null,
+// lon, lat, summary or null]
 const volcanoes = gvp.features
   .filter((f) => f.geometry)
   .map((f) => {
@@ -52,10 +89,10 @@ const volcanoes = gvp.features
     const [lon, lat] = f.geometry!.coordinates
     return [
       p.Volcano_Number,
-      p.Volcano_Name,
-      p.Primary_Volcano_Type,
+      required(p, 'Volcano_Name'),
+      text(p, 'Primary_Volcano_Type'),
       astronomical(p.Last_Eruption_Year),
-      p.Country,
+      text(p, 'Country'),
       Math.round(lon * 1000) / 1000,
       Math.round(lat * 1000) / 1000,
       shortSummary(p.Geological_Summary),

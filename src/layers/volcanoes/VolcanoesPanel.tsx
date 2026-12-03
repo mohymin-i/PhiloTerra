@@ -26,11 +26,12 @@ export function VolcanoesPanel({ place }: PanelProps) {
             <p>
               <strong>{first.name}</strong>{' '}
               <span className="muted small">
-                {first.type}, {formatDistance(first.distanceKm, units)} away · last known eruption{' '}
+                {first.type && `${first.type}, `}
+                {formatDistance(first.distanceKm, units)} away · last known eruption{' '}
                 {first.lastEruption === null ? 'unknown' : formatCalendarYear(first.lastEruption)}
               </span>
             </p>
-            <p className="small">{first.summary}</p>
+            {first.summary && <p className="small">{first.summary}</p>}
             {rest.length > 0 && (
               <p className="muted small">
                 Also nearby:{' '}
