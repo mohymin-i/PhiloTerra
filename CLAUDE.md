@@ -18,7 +18,7 @@ PhiloTerra is a globe explorer: pick any place and any moment (from deep geologi
 - `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s); prints the records it leaves out for impossible lives
 - `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
 - `node scripts/build-skyglow.ts`: rebuild `public/data/sky/skyglow.png` (light-pollution estimate from NASA Black Marble via GIBS)
-- `node scripts/build-earth-data.ts`: rebuild `public/data/earth/` (Smithsonian volcanoes snapshot + 0.25° ETOPO elevation/depth grid)
+- `node scripts/build-earth-data.ts`: rebuild `public/data/earth/` (Smithsonian volcanoes snapshot with each one's confirmed eruptions, so the map and panel say what was erupting in the year shown, + 0.25° ETOPO elevation/depth grid)
 - `node scripts/build-culture-data.ts`: rebuild `public/data/culture/countries.json` (capital, languages, currency per ISO code, from Wikidata)
 - `node scripts/build-climate-normals.ts`: rebuild `public/data/climate/` (1991–2020 normals) from TerraClimate (~2 min)
 - `node scripts/build-borders-data.ts`: rebuild `public/data/borders/` and `src/data/borderPeriods.ts` (Cliopatria, a pinned release, cleaned into a mosaic per period of unchanged borders, as TopoJSON files of consecutive periods; runs mapshaper through `npx` at a pinned version; ~10 minutes)

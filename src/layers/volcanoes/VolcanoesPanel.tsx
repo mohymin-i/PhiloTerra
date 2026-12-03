@@ -3,12 +3,14 @@ import { loadVolcanoes, volcanoesNear } from '../../data/earth'
 import { formatDistance } from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
-import { formatCalendarYear } from '../../time/time'
+import { nowYear } from '../../time/time'
+import { eruptionText } from './eruptionText'
 import type { PanelProps } from '../types'
 
-export function VolcanoesPanel({ place }: PanelProps) {
+export function VolcanoesPanel({ place, year }: PanelProps) {
   const query = useQuery('volcanoes', loadVolcanoes)
   const units = useAppStore((s) => s.units)
+  const present = Math.floor(year) >= Math.floor(nowYear())
   return (
     <QueryStatus query={query} empty="">
       {(all) => {
@@ -27,8 +29,8 @@ export function VolcanoesPanel({ place }: PanelProps) {
               <strong>{first.name}</strong>{' '}
               <span className="muted small">
                 {first.type && `${first.type}, `}
-                {formatDistance(first.distanceKm, units)} away · last known eruption{' '}
-                {first.lastEruption === null ? 'unknown' : formatCalendarYear(first.lastEruption)}
+                {formatDistance(first.distanceKm, units)} away ·{' '}
+                {eruptionText(first, year, present)}
               </span>
             </p>
             {first.summary && <p className="small">{first.summary}</p>}

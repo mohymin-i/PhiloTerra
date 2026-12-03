@@ -93,29 +93,47 @@ export interface Volcano {
   name: string
   /** The GVP's primary type (stratovolcano, caldera…), or null where it gives none. */
   type: string | null
-  /** Astronomical year of the last known eruption, or null if unknown. */
+  /**
+   * Astronomical year of the last known eruption (its end, if it ran on), or
+   * null if unknown. Some volcanoes have one without a dated eruption below.
+   */
   lastEruption: number | null
-  country: string
+  country: string | null
   lon: number
   lat: number
   /** The GVP's geological summary, shortened; null if it has none. */
   summary: string | null
+  /** Its confirmed eruptions, oldest first (empty where none are dated). */
+  eruptions: Eruption[]
 }
+
+export interface Eruption {
+  /** Astronomical year it began. */
+  start: number
+  /** Year it ended: the same as `start` when the GVP gives no end. */
+  end: number
+  /** The start is dated only roughly (radiocarbon, ash layers) or bounded ("before 1570"). */
+  approximate: boolean
+}
+
+/** As scripts/build-earth-data.ts writes it: [start], [start, end] or [start, end, 1] if rough. */
+type EruptionRow = [number, number?, 1?]
 
 type VolcanoRow = [
   number,
   string,
   string | null,
   number | null,
-  string,
+  string | null,
   number,
   number,
   string | null,
+  EruptionRow[],
 ]
 
 export async function loadVolcanoes(): Promise<Volcano[]> {
   const rows = await fetchJson<VolcanoRow[]>(dataUrl('earth/volcanoes.json'), { ttlMs: 30 * DAY })
-  return rows.map(([id, name, type, lastEruption, country, lon, lat, summary]) => ({
+  return rows.map(([id, name, type, lastEruption, country, lon, lat, summary, eruptions]) => ({
     id,
     name,
     type,
@@ -124,7 +142,41 @@ export async function loadVolcanoes(): Promise<Volcano[]> {
     lon,
     lat,
     summary,
+    eruptions: eruptions.map(([start, end = start, rough]) => ({
+      start,
+      end,
+      approximate: rough === 1,
+    })),
   }))
+}
+
+/** How far back an eruption still makes a volcano "recently active" on the map. */
+export const RECENT_YEARS = 100
+
+/**
+ * A volcano at a moment, from its dated eruptions: erupting that year, or its
+ * last eruption before. Years, not days: an eruption counts as going on
+ * through the years it began and ended in.
+ */
+export function eruptionState(
+  v: Volcano,
+  year: number,
+): { erupting: Eruption } | { last: Eruption } | null {
+  const y = Math.floor(year)
+  let last: Eruption | null = null
+  for (const e of v.eruptions) {
+    if (e.start > y) break
+    if (e.end >= y) return { erupting: e }
+    if (!last || e.end > last.end) last = e
+  }
+  return last && { last }
+}
+
+/** Had it erupted within RECENT_YEARS up to the year (or was it erupting then)? */
+export function recentlyActive(v: Volcano, year: number): boolean {
+  const state = eruptionState(v, year)
+  if (!state) return false
+  return 'erupting' in state || state.last.end >= Math.floor(year) - RECENT_YEARS
 }
 
 export function volcanoesNear(all: Volcano[], lat: number, lon: number, radiusKm = 150) {
