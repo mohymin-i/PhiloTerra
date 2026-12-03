@@ -12,6 +12,23 @@ import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
 
+/**
+ * What to do first, until a place is picked: the globe alone doesn't say it
+ * can be clicked. Gone for the rest of the visit once a place has been open.
+ */
+export function PlaceHint() {
+  const place = useAppStore((s) => s.place)
+  const [seen, setSeen] = useState(place !== null)
+  useEffect(() => useAppStore.subscribe((s) => s.place && setSeen(true)), [])
+  if (place || seen) return null
+  return (
+    <p className="place-hint panel small" role="note">
+      Tap or click anywhere on the globe to see what is known about it, then move the slider to
+      change the moment.
+    </p>
+  )
+}
+
 export function PlacePanel() {
   const panel = useRef<HTMLElement>(null)
   const place = useAppStore((s) => s.place)

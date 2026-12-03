@@ -4,7 +4,7 @@ import { SearchBox } from './components/SearchBox'
 import { ExploreMenu } from './components/ExploreMenu'
 import { LayerMenu } from './components/LayerMenu'
 import { SettingsMenu } from './components/SettingsMenu'
-import { PlacePanel } from './components/PlacePanel'
+import { PlaceHint, PlacePanel } from './components/PlacePanel'
 import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
 import { preloadLayers } from './layers/preload'
@@ -30,6 +30,7 @@ export default function App() {
         <SettingsMenu />
       </div>
       <div className="bottom-stack">
+        <PlaceHint />
         <PlacePanel />
         <TimeSlider />
       </div>

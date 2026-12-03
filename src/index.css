@@ -456,6 +456,14 @@ h3 {
   pointer-events: auto;
 }
 
+.place-hint {
+  align-self: center;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 12px;
+  text-align: center;
+}
+
 /* Place panel: a sidebar on wide screens, part of the bottom stack on phones. */
 .place-panel {
   position: fixed;
