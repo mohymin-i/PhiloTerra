@@ -382,6 +382,9 @@ h3 {
 .layer-list {
   width: 290px;
 }
+.settings-list {
+  width: 340px;
+}
 .layer-list label.unavailable {
   opacity: 0.55;
 }
@@ -1269,15 +1272,12 @@ button.primary {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* Settings */
+/* Settings (the list's width is above, so that the phone layout overrides it) */
 .settings-menu > button {
   display: grid;
   place-items: center;
   width: calc(var(--control-h) - 2px);
   padding: 0;
-}
-.settings-list {
-  width: 340px;
 }
 .settings-list fieldset {
   border: none;
