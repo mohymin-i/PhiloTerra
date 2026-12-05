@@ -365,6 +365,13 @@ const ITALY_HELD_1943: [When, Area][] = [
     [10, 41.2], [10, 43.2], [5, 43.2], [5, 48],
   ] }],
 ]
+/** The rest of ITALY_HELD_1943's box: south of its front, and west of it below Corsica's latitude. */
+function italySouthOf(held: Area): Area {
+  if (!('outline' in held)) throw new Error('Italy in 1943 is held by outlines')
+  // The outline runs round the box's north and east, then from [19, 34] along the front to [5, 43.2].
+  const front = held.outline.slice(3, -1).map(([lon, lat]): [number, number] => [lon, lat])
+  return closed([...front, [5, 34]])
+}
 /**
  * The front in Italy from 1944, from the Adriatic to the Tyrrhenian Sea: the Allies held the
  * land south of it, Germany the land north of it, until the rising of 25 April 1945.
@@ -2107,13 +2114,14 @@ const HOLDS: Hold[] = [
   { shape: [['Kingdom of Hungary', 1943]], from: 1944, until: '1944-03-19' },
   // After Italy's armistice Germany took its north and centre (Rome on 10 September 1943) and
   // the land Italy had occupied, from Albania and Dalmatia to the Aegean and Nice.
-  ...ITALY_HELD_1943.map(([from, only], i): Hold => ({
-    shape: [['Kingdom of Italy', 1943]],
-    as: 'Nazi Germany',
-    from,
-    until: ITALY_HELD_1943[i + 1]?.[0] ?? 1944,
-    only,
-  })),
+  // The south stayed the Kingdom of Italy's: each hold keeps the record only where it says.
+  ...ITALY_HELD_1943.flatMap(([from, held], i): Hold[] => {
+    const until = ITALY_HELD_1943[i + 1]?.[0] ?? 1944
+    return [
+      { shape: [['Kingdom of Italy', 1943]], as: 'Nazi Germany', from, until, only: held },
+      { shape: [['Kingdom of Italy', 1943]], from, until, only: italySouthOf(held) },
+    ]
+  }),
   // Then the front in Italy (Cliopatria has no Italy in 1944), and the beachhead at Anzio.
   ...ITALIAN_FRONT.flatMap(([from, line], i): Hold[] => {
     const until = ITALIAN_FRONT[i + 1]?.[0] ?? '1945-04-25'
