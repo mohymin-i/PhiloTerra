@@ -160,8 +160,8 @@ describe('slider scales', () => {
     expect(historicalScale.toPosition(-7999)).toBe(0)
   })
 
-  it('geologic scale spans 500 Ma to 10 ka', () => {
-    expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(500)
+  it('geologic scale spans 540 Ma to 10 ka', () => {
+    expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(540)
     expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
     expect(yearToMa(geologicScale.toYear(1))).toBeCloseTo(0.01)
   })

@@ -80,4 +80,19 @@ export const CREDITS: Credit[] = [
     ],
   },
   { what: 'Wildlife', sources: [{ name: 'iNaturalist', url: 'https://www.inaturalist.org' }] },
+  {
+    what: 'Deep time',
+    sources: [
+      {
+        name: 'PALEOMAP PaleoDEMs',
+        url: 'https://www.earthbyte.org/paleodem-resource-scotese-and-wright-2018/',
+        note: 'Scotese & Wright 2018, CC BY 4.0',
+      },
+      {
+        name: 'PALEOMAP plate model',
+        url: 'https://github.com/GPlates/plate-model-repo',
+        note: 'Scotese 2016',
+      },
+    ],
+  },
 ]

@@ -559,13 +559,6 @@ h3 {
   border-left: 3px solid var(--error);
   background: var(--error-soft);
 }
-/* A date typed in beyond the slider's range (deep time before 500 Ma). */
-.time-warning {
-  margin: 6px 0 0;
-  padding: 4px 8px;
-  border-left: 3px solid var(--accent);
-  background: var(--accent-soft);
-}
 
 @media (max-width: 700px) {
   .brand {

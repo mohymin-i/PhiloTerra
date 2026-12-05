@@ -4,9 +4,8 @@
  *
  *   #v=lat,lon,zoom&p=lat,lon&t=1492.5&m=h&l=graticule,wiki
  */
-import { DEEP_TIME_RELEASED } from '../features'
 import { wrapLongitude, type LatLon } from '../lib/geo'
-import { HISTORICAL_MIN_YEAR, YEAR_LIMIT, type TimeMode } from '../time/time'
+import { DEEP_TIME_MIN_YEAR, YEAR_LIMIT, type TimeMode } from '../time/time'
 import type { MapView, Place, Target } from './store'
 
 export interface UrlState {
@@ -43,14 +42,13 @@ export function readUrlState(hash: string): UrlState {
   const at = p && position(p[0], p[1])
   if (at) state.place = at
 
-  // While deep time is shelved (src/features.ts), a link into it keeps the current moment.
-  const deepTime = DEEP_TIME_RELEASED
+  // A moment before the oldest deep-time map keeps the current one.
   const t = numbers(params.get('t'), 1)?.[0]
-  if (t !== undefined && (deepTime || t >= HISTORICAL_MIN_YEAR) && t < YEAR_LIMIT) state.year = t
+  if (t !== undefined && t >= DEEP_TIME_MIN_YEAR && t < YEAR_LIMIT) state.year = t
 
   const m = params.get('m')
   if (m === 'h') state.timeMode = 'historical'
-  if (m === 'g' && deepTime) state.timeMode = 'geologic'
+  if (m === 'g') state.timeMode = 'geologic'
 
   const l = params.get('l')
   if (l !== null) state.activeLayers = l.split(',').filter(Boolean)

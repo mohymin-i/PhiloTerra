@@ -1,5 +1,4 @@
 import type { LayerDef } from './types'
-import { DEEP_TIME_RELEASED } from '../features'
 import { countryLayer } from './country'
 import { volcanoesLayer } from './volcanoes'
 import { speciesLayer } from './species'
@@ -33,8 +32,7 @@ export const LAYERS: LayerDef[] = [
   peopleLayer,
   eventsLayer,
   bordersLayer,
-  // Shelved until deep time is released (src/features.ts).
-  ...(DEEP_TIME_RELEASED ? [deepTimeLayer] : []),
+  deepTimeLayer,
   earthquakesLayer,
   volcanoesLayer,
   speciesLayer,

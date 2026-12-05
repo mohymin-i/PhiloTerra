@@ -1,19 +1,19 @@
 import type { LayerDef } from '../types'
 import { DeepTimePanel } from './DeepTimePanel'
 import { DeepTimeMapLayer } from './DeepTimeMapLayer'
-import { MAX_MA } from '../../data/deepTime'
-import { yearToMa } from '../../time/time'
+import { atlas } from '../../data/deepTime'
+import { HISTORICAL_MIN_YEAR } from '../../time/time'
 
 export const deepTimeLayer: LayerDef = {
   id: 'deeptime',
-  name: 'Continents in deep time',
+  name: 'The Earth in deep time',
   category: 'History',
-  description: 'Where the continents were millions of years ago (switch the slider to Deep time).',
-  supportsYear: (year) => {
-    const ma = yearToMa(year)
-    return ma >= 0.5 && ma <= MAX_MA
-  },
+  description:
+    'Continents, seas and mountains from 540 million years ago until 10,000 years ago, from maps drawn by geologists (switch the slider to Deep time).',
+  // Deep time picks up where history ends.
+  supportsYear: (year) => year < HISTORICAL_MIN_YEAR,
   Panel: DeepTimePanel,
   MapLayer: DeepTimeMapLayer,
   hidesPlaceMarker: true,
+  preload: atlas.preload,
 }

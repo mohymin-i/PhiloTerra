@@ -13,7 +13,6 @@ import {
   type TimeMode,
 } from '../time/time'
 import type { Target } from '../state/store'
-import { DEEP_TIME_RELEASED } from '../features'
 
 export interface Destination {
   id: string
@@ -28,7 +27,7 @@ export interface Destination {
   layers: string[]
 }
 
-const ALL_DESTINATIONS: Destination[] = [
+export const DESTINATIONS: Destination[] = [
   {
     id: 'ides-of-march',
     title: 'The Ides of March, Rome',
@@ -236,6 +235,18 @@ const ALL_DESTINATIONS: Destination[] = [
     layers: ['deeptime'],
   },
   {
+    id: 'seaway',
+    title: 'A sea across North America',
+    blurb:
+      '92 million years ago, the Western Interior Seaway splits North America from the Gulf of Mexico to the Arctic; Kansas lies under it.',
+    lat: 38.5,
+    lon: -98.5,
+    zoom: 2.2,
+    when: maToYear(92),
+    mode: 'geologic',
+    layers: ['deeptime'],
+  },
+  {
     id: 'pangaea',
     title: 'Pangaea',
     blurb: '250 million years ago, all the continents were one.',
@@ -247,11 +258,6 @@ const ALL_DESTINATIONS: Destination[] = [
     layers: ['deeptime'],
   },
 ]
-
-/** The trips on offer: deep-time ones wait until deep time is released (src/features.ts). */
-export const DESTINATIONS = ALL_DESTINATIONS.filter(
-  (d) => DEEP_TIME_RELEASED || d.mode !== 'geologic',
-)
 
 export function destinationTarget(d: Destination): Target {
   const year = d.when === 'now' ? nowYear() : d.when

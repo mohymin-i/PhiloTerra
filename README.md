@@ -23,11 +23,14 @@
 Pick a place on the globe and a moment on the time slider. The panel for that place, and the map
 layers, follow the moment you choose. The slider runs from 4000 BCE to today and steps as finely as
 the records go: by the day from 1700, the month from 1400, the year from 1 CE and the decade before
-that. Type a date to go further back, to 10,000 BCE.
+that. Type a date to go further back, to 10,000 BCE, or switch the slider to Deep time.
 
 - **History:** borders of countries and empires for the year (one country per place, with
   overlapping claims resolved), the notable people born or died nearby, and the events and
   foundings around that time.
+- **Deep time:** the Earth's continents, seas and mountains from 540 million years ago until
+  10,000 years ago, from maps drawn by geologists, with where a place's ground lay then and what
+  it was: sea floor, shallow sea, lowland or mountains.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
 - **Weather and climate:** the forecast, the recorded weather on any day since 1940 (rain and
@@ -152,13 +155,15 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
 - **Oceans and terrain:** [GEBCO](https://www.gebco.net),
   [NOAA ETOPO](https://www.ncei.noaa.gov/products/etopo-global-relief-model), Copernicus DEM
 - **Wildlife:** [iNaturalist](https://www.inaturalist.org)
+- **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
+  [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the
+  [GPlates plate model repository](https://github.com/GPlates/plate-model-repo)); maps between the
+  known ones are carried along their plates by `scripts/build-deeptime-data.ts`'s rotations
 
 ## Roadmap
 
 See [about.md](about.md) for the original idea. Coming later:
 
-- **Deep time:** the continents through hundreds of millions of years (built, held back for a
-  future update)
 - **Invented worlds:** make up a planet (its star, orbit, size and more) and watch plates,
   climate and rivers shape it, with links to the places on Earth that formed the same way (in
   progress)

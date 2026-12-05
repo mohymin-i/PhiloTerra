@@ -341,12 +341,15 @@ export const historicalScale: TimeScale = piecewiseScale(() => [
 
 const GEO_MIN_MA = 0.01
 /**
- * The deep-time slider stops here: plate reconstructions before about 500 Ma
- * are much less certain. Earlier dates can still be typed, with a warning.
+ * The deep-time slider's far end, and the oldest moment there is: the
+ * deep-time maps (src/deeptime/) begin at the start of the Cambrian.
  */
-export const GEO_MAX_MA = 500
+export const GEO_MAX_MA = 540
 
-/** Geologic mode: log scale from 500 Ma (left) to 10 ka (right). */
+/** The earliest year that can be shown (typed in, or in a link). */
+export const DEEP_TIME_MIN_YEAR = maToYear(GEO_MAX_MA)
+
+/** Geologic mode: log scale from 540 Ma (left) to 10 ka (right). */
 export const geologicScale: TimeScale = {
   toYear(position) {
     const p = clamp(position, 0, 1)
