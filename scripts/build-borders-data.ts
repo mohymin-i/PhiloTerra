@@ -5,12 +5,16 @@
  * doi:10.1038/s41597-025-04516-9; CC BY 4.0). Its polygons were traced from
  * historical atlases and regional sources onto one base map, about 7 km to a
  * pixel, and reviewed by Seshat's historians; each holds for a span of years,
- * and the map changes at the 508 years its sources depict.
+ * and the map changes at the ~500 years its sources depict. Known mistakes
+ * are put right first (scripts/lib/borderCorrections.ts): mostly changes it
+ * shows years late, which get their true dates.
  *
- * Every span of years in which no border changes (a period) is cleaned into
+ * Every span of time in which no border changes (a period) is cleaned into
  * a mosaic:
- *  1. mapshaper gives each overlap to the smaller polity and merges each
- *     polity's pieces (Cliopatria's states are drawn separately, so
+ *  1. corrections go over Cliopatria's own records, and what is left of those
+ *     in a narrow rim around a correction joins it;
+ *     mapshaper gives each other overlap to the smaller polity and merges
+ *     each polity's pieces (Cliopatria's states are drawn separately, so
  *     neighbours overlap a little), and hair-thin slivers are cut off
  *     (scripts/lib/mosaic.ts);
  *  2. land that no polity holds is found from Natural Earth's coastlines
@@ -26,7 +30,7 @@
  * which stores each border once however many periods use it, and
  * src/data/borderPeriods.ts lists the periods and files for the app.
  *
- *   node scripts/build-borders-data.ts   # a few minutes
+ *   node scripts/build-borders-data.ts   # about 2½ hours on 8 cores
  *
  * mapshaper runs through npx at a pinned version, so the app doesn't depend on it.
  */
@@ -38,7 +42,10 @@ import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import type { Feature, MultiLineString, MultiPolygon, Polygon, Position } from 'geojson'
 import { borderFileName } from '../src/data/bordersShared.ts'
-import { inRing, polygonParts } from '../src/lib/polygons.ts'
+import { inRing, partArea, polygonParts } from '../src/lib/polygons.ts'
+import { CORRECTIONS } from './lib/borderCorrections.ts'
+import { readCliopatria, type Group, type Row } from './lib/cliopatria.ts'
+import { correct, startOf } from './lib/corrections.ts'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
 import { annotate, cutAtNecks, dropSlivers, ringWidth, type Polities } from './lib/mosaic.ts'
 
@@ -56,46 +63,17 @@ const MAPSHAPER = 'mapshaper@0.8.14'
  * across the world, well under Cliopatria's ~7 km pixels.
  */
 const QUANTIZATION = '100000'
-/** The base map shows today's borders, so the time line stops here. */
-const END = 2000
+/** South Sudan's independence, the last change the base map's borders show: the time line stops here. */
+const END = startOf('2011-07-09')
 /**
  * Unclaimed strips along a coast narrower than this, km, are the coast's
  * tracing error: about Cliopatria's pixel and a half (0.07°, ~7 km).
  */
 const FRINGE_KM = 10
+/** Rims narrower than this, km, that a correction leaves of the record it covers are two tracings' difference. */
+const RIM_KM = 15
 /** A file holds consecutive periods until their polygons add up to about this many points. */
 const MAX_VERTICES = 60_000
-
-/** Cliopatria's years count BCE as negative with no year 0; the app's are astronomical (0 = 1 BCE). */
-const astronomical = (year: number) => (year < 0 ? year + 1 : year)
-
-/** A polity's borders for a span of years. */
-interface Row {
-  name: string
-  /** Astronomical years: from `from` to just before `until`. */
-  from: number
-  until: number
-  wiki: string | null
-  /** The groups it belongs to (their names, in brackets). */
-  groups: string[]
-  geometry: Polygon | MultiPolygon
-}
-
-/**
- * A group of polities for a span of years: an empire, kingdom or
- * confederation made of them (POLITY), or an alliance or a nominal
- * overlordship between them (RELATION).
- */
-interface Group {
-  name: string
-  type: 'POLITY' | 'RELATION'
-  from: number
-  until: number
-  wiki: string | null
-  members: string[]
-  /** Groups this one belongs to in turn. */
-  groups: string[]
-}
 
 /** What the app gets for each polity (src/data/borders.ts, BorderProps). */
 interface PolityInfo {
@@ -105,7 +83,7 @@ interface PolityInfo {
   PARTOF?: { name: string; wiki: string | null }[]
   /** Alliances and nominal overlords. */
   TIES?: string[]
-  /** The years Cliopatria gives these borders for (astronomical; `until` exclusive). */
+  /** The time these borders hold for (decimal astronomical years; `until` exclusive). */
   SPAN: [number, number]
   COLOR: number
   LABEL_X: number
@@ -164,64 +142,6 @@ function mapshaper(...args: string[]): Promise<void> {
 const readJson = async <T>(file: string) => JSON.parse(await readFile(file, 'utf8')) as T
 const collection = (features: unknown[]) => ({ type: 'FeatureCollection', features })
 
-/** Cliopatria's polities (rows without components) and groups (rows made of others). */
-function readCliopatria(text: string): { rows: Row[]; groups: Group[] } {
-  const source = JSON.parse(text) as {
-    features: Feature<
-      Polygon | MultiPolygon | null,
-      {
-        Name: string
-        FromYear: number
-        ToYear: number
-        Type: 'POLITY' | 'RELATION'
-        Wikipedia: string
-        Components: string
-        MemberOf: string
-      }
-    >[]
-  }
-  const rows: Row[] = []
-  const groups: Group[] = []
-  const list = (value: string) => (value ? value.split(';') : [])
-  for (const { properties: p, geometry } of source.features) {
-    const span = { from: astronomical(p.FromYear), until: astronomical(p.ToYear) + 1 }
-    const wiki = wikiTitle(p.Wikipedia)
-    if (p.Components) {
-      // A group: its members' rows carry the shapes.
-      const { Name: name, Type: type } = p
-      groups.push({
-        name,
-        type,
-        ...span,
-        wiki,
-        members: list(p.Components),
-        groups: list(p.MemberOf),
-      })
-      continue
-    }
-    if (!geometry) throw new Error(`${p.Name} (${p.FromYear}–${p.ToYear}) has no shape`)
-    rows.push({ name: p.Name, ...span, wiki, groups: list(p.MemberOf), geometry })
-  }
-  const names = new Set(groups.map((g) => g.name))
-  for (const { name, groups: of } of [...rows, ...groups]) {
-    for (const g of of) if (!names.has(g)) throw new Error(`${name}: unknown group ${g}`)
-  }
-  return { rows, groups }
-}
-
-/**
- * Cliopatria's Wikipedia field as an English Wikipedia title. A few are
- * links to another language's Wikipedia instead, kept as an interlanguage
- * title ("id:Kesultanan Sambaliung"), which English Wikipedia sends on.
- */
-function wikiTitle(value: string): string | null {
-  const text = value.trim()
-  const link = /^(?:https?:\/\/)?([a-z-]+)\.wikipedia\.org\/wiki\/(.+)$/.exec(text)
-  if (!link) return text || null
-  const title = decodeURIComponent(link[2]).replace(/_/g, ' ')
-  return link[1] === 'en' ? title : `${link[1]}:${title}`
-}
-
 /** A group's name without Cliopatria's brackets. */
 const groupName = (name: string) => name.replace(/^\((.*)\)$/, '$1')
 
@@ -255,25 +175,121 @@ function memberships(row: Row, groups: Group[]): Pick<PolityInfo, 'PARTOF' | 'TI
   }
 }
 
+const features = (rows: Row[]) =>
+  collection(
+    rows.map((r) => ({ type: 'Feature', properties: { NAME: r.name }, geometry: r.geometry })),
+  )
+
+/** Corrections kept only where their `only` shape is. */
+async function clipped(work: string, rows: Row[]): Promise<Row[]> {
+  return pool(rows, availableParallelism(), async (row, i) => {
+    if (!row.only) return row
+    const at = (name: string) => join(work, `clip${i}-${name}.json`)
+    await writeFile(at('shape'), JSON.stringify(features([row])))
+    await writeFile(at('only'), JSON.stringify(features([{ ...row, geometry: row.only }])))
+    await mapshaper(
+      '-i', at('shape'), '-clean', '-dissolve', 'NAME', '-clip', at('only'), '-o', at('out'),
+      'format=geojson',
+    ) // prettier-ignore
+    // mapshaper writes an empty clip as a GeometryCollection, not a FeatureCollection.
+    const geometry = (await readJson<Partial<Polities>>(at('out'))).features?.[0]?.geometry
+    if (!geometry) throw new Error(`${row.name} (${row.from} to ${row.until}): no land there`)
+    return { ...row, geometry, only: undefined }
+  })
+}
+
+/** Which polity each outline point belongs to. */
+function pointOwners(polities: Polities): Map<string, number> {
+  const owner = new Map<string, number>()
+  polities.features.forEach((f, i) => {
+    for (const rings of polygonParts(f.geometry))
+      for (const ring of rings) for (const p of ring) owner.set(`${p[0]},${p[1]}`, i)
+  })
+  return owner
+}
+
+/** The polity a piece of land touches most (sharing at least two points), if any. */
+function touched(piece: Position[], owner: Map<string, number>): number | null {
+  const touching = new Map<number, number>()
+  for (const p of piece) {
+    const i = owner.get(`${p[0]},${p[1]}`)
+    if (i !== undefined) touching.set(i, (touching.get(i) ?? 0) + 1)
+  }
+  const best = [...touching].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
+  return best && best[1] >= 2 ? best[0] : null
+}
+
+/**
+ * The corrections of a period over Cliopatria's own records. Their outlines
+ * never quite match, so the narrow rims left of the records under them
+ * (RIM_KM) go to the correction.
+ */
+async function overlaid(dir: string, active: Row[]): Promise<Polities> {
+  const at = (name: string) => join(dir, name)
+  const base = active.filter((r) => !r.over)
+  const over = active.filter((r) => r.over)
+  if (!over.length) return features(active) as Polities
+  await writeFile(at('base.json'), JSON.stringify(features(base)))
+  await writeFile(at('over.json'), JSON.stringify(features(over)))
+  await mapshaper(
+    '-i', at('over.json'), '-clean', 'overlap-rule=min-area', '-dissolve', 'NAME',
+    '-o', at('overlay.json'), 'format=geojson',
+  ) // prettier-ignore
+  await mapshaper(
+    '-i', at('base.json'), '-clean', 'overlap-rule=min-area', '-dissolve', 'NAME',
+    '-o', at('under.json'), 'format=geojson',
+    '-erase', at('overlay.json'), '-o', at('rest.json'), 'format=geojson',
+  ) // prettier-ignore
+  const overlay = await readJson<Polities>(at('overlay.json'))
+  const under = await readJson<Polities>(at('under.json'))
+  const rest = await readJson<Polities>(at('rest.json'))
+  // Pieces as they were before the corrections, by their size: only cut ones have rims.
+  const sizes = (p: Polities) =>
+    new Set(
+      p.features.flatMap((f) =>
+        f.geometry
+          ? polygonParts(f.geometry).map((r) => `${f.properties.NAME} ${partArea(r).toFixed(5)}`)
+          : [],
+      ),
+    )
+  const whole = sizes(under)
+  const owner = pointOwners(overlay)
+  const rims = overlay.features.map((): Position[][][] => [])
+  const left = rest.features.flatMap((f) => {
+    if (!f.geometry) return []
+    const kept: Position[][][] = []
+    for (const part of polygonParts(f.geometry)) {
+      if (whole.has(`${f.properties.NAME} ${partArea(part).toFixed(5)}`)) {
+        kept.push(part)
+        continue
+      }
+      const [outer, ...holes] = part
+      for (const piece of cutAtNecks(outer, RIM_KM)) {
+        const to = ringWidth(piece) < RIM_KM ? touched(piece, owner) : null
+        if (to === null)
+          kept.push([piece, ...holes.filter(([[lon, lat]]) => inRing(lon, lat, piece))])
+        else rims[to].push([piece])
+      }
+    }
+    return kept.length ? [{ ...f, geometry: { type: 'MultiPolygon', coordinates: kept } }] : []
+  })
+  return collection([
+    ...left,
+    ...overlay.features.map((f, i) => ({
+      ...f,
+      geometry: { type: 'MultiPolygon', coordinates: [...polygonParts(f.geometry), ...rims[i]] },
+    })),
+  ]) as Polities
+}
+
 /** One period's mosaic: polities, and the borders to draw. */
 async function buildPeriod(
   dir: string,
   active: Row[],
 ): Promise<{ polities: Polities; lines: Position[][] }> {
   const at = (name: string) => join(dir, name)
-  // 1. Overlaps to the smaller polity, one feature per polity, slivers out.
-  await writeFile(
-    at('active.json'),
-    JSON.stringify(
-      collection(
-        active.map((r) => ({
-          type: 'Feature',
-          properties: { NAME: r.name },
-          geometry: r.geometry,
-        })),
-      ),
-    ),
-  )
+  // 1. Corrections on top, other overlaps to the smaller polity, one feature per polity, slivers out.
+  await writeFile(at('active.json'), JSON.stringify(await overlaid(dir, active)))
   await mapshaper(
     '-i', at('active.json'),
     '-clean', 'overlap-rule=min-area',
@@ -290,12 +306,7 @@ async function buildPeriod(
     '-o', at('unclaimed.json'), 'format=geojson',
   ) // prettier-ignore
   const unclaimed = await readJson<Polities>(at('unclaimed.json'))
-  const owner = new Map<string, number>()
-  polities.features.forEach((f, i) => {
-    for (const rings of polygonParts(f.geometry)) {
-      for (const ring of rings) for (const p of ring) owner.set(`${p[0]},${p[1]}`, i)
-    }
-  })
+  const owner = pointOwners(polities)
   const extra = polities.features.map((): Position[][][] => [])
   const kept: Position[][][] = []
   for (const f of unclaimed.features) {
@@ -307,14 +318,9 @@ async function buildPeriod(
           kept.push([piece, ...holes.filter(([[lon, lat]]) => inRing(lon, lat, piece))])
           continue
         }
-        const touching = new Map<number, number>()
-        for (const p of piece) {
-          const i = owner.get(`${p[0]},${p[1]}`)
-          if (i !== undefined) touching.set(i, (touching.get(i) ?? 0) + 1)
-        }
-        const best = [...touching].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
         // A strip touching no polity is just a sliver of unclaimed land: no border to draw.
-        if (best && best[1] >= 2) extra[best[0]].push([piece])
+        const to = touched(piece, owner)
+        if (to !== null) extra[to].push([piece])
       }
     }
   }
@@ -384,7 +390,9 @@ async function main() {
   try {
     console.log(`Fetching Cliopatria ${CLIOPATRIA_VERSION} and Natural Earth's land…`)
     const zip = Buffer.from(await (await fetchWithRetry(CLIOPATRIA)).arrayBuffer())
-    const { rows, groups } = readCliopatria(unzip(zip, '.geojson').toString('utf8'))
+    const source = readCliopatria(unzip(zip, '.geojson').toString('utf8'))
+    const { rows: corrected, groups } = correct(source, CORRECTIONS)
+    const rows = await clipped(work, corrected)
     await writeFile(join(work, 'land.json'), await (await fetchWithRetry(LAND)).text())
 
     const boundaries = [...new Set(rows.flatMap((r) => [r.from, r.until]))]
@@ -399,34 +407,57 @@ async function main() {
 
     const active = starts.map((start) => rows.filter((r) => r.from <= start && start < r.until))
     let done = 0
-    const built = await pool(starts, availableParallelism(), async (_, i) => {
+    await pool(starts, availableParallelism(), async (_, i) => {
       const dir = join(work, `p${i}`)
       await mkdir(dir)
       const result = await buildPeriod(dir, active[i])
       await rm(dir, { recursive: true, force: true })
+      // Kept on disk until its file is written: a thousand periods don't fit in memory at once.
+      await writeFile(join(work, `period${i}.json`), JSON.stringify(result))
       if (++done % 50 === 0) console.log(`  ${done} of ${starts.length} periods`)
-      return result
     })
 
-    // In order: tints carried over, Cliopatria's details attached.
-    const periods: PeriodResult[] = []
+    // In order: tints carried over, Cliopatria's details attached, then files of
+    // consecutive periods up to MAX_VERTICES each (a shape repeated within a file counts once).
+    await rm(OUT, { recursive: true, force: true })
+    await mkdir(OUT, { recursive: true })
+    const files: number[] = []
+    let chunk: PeriodResult[] = []
+    let vertices = 0
+    let seen = new Set<string>()
+    /** The vertices a period adds to the file being filled, and the shapes it brings. */
+    const cost = (period: PeriodResult) => {
+      let added = vertexCount(period.lines)
+      const shapes = new Set<string>()
+      for (const f of period.polities) {
+        const key = JSON.stringify(f.geometry.coordinates)
+        if (!seen.has(key) && !shapes.has(key)) added += vertexCount(f.geometry.coordinates)
+        shapes.add(key)
+      }
+      return { added, shapes }
+    }
     let tints = new Map<string, number>()
-    built.forEach(({ polities, lines }, i) => {
+    for (let i = 0; i < starts.length; i++) {
+      const { polities, lines } = await readJson<Awaited<ReturnType<typeof buildPeriod>>>(
+        join(work, `period${i}.json`),
+      )
       const start = starts[i]
       const end = boundaries.find((y) => y > start) ?? END
       annotate(polities, tints)
       tints = new Map(polities.features.map((f) => [f.properties.NAME!, f.properties.COLOR!]))
-      const byName = new Map(active[i].map((r) => [r.name, r]))
+      // A polity's own record, then any correction of the same name.
+      const byName = Map.groupBy(active[i], (r) => r.name)
       const groupsThen = groups.filter((g) => g.from <= start && start < g.until)
-      const features = polities.features.map((f) => {
+      const described = polities.features.map((f) => {
         const p = f.properties
-        const row = byName.get(p.NAME!)
-        if (!row) throw new Error(`${p.NAME} in ${start}: no record`)
+        const own = byName.get(p.NAME!)
+        if (!own) throw new Error(`${p.NAME} in ${start}: no record`)
+        const row = own.find((r) => !r.over) ?? own[0]
         const info: PolityInfo = {
           NAME: row.name,
           WIKI: row.wiki,
           ...memberships(row, groupsThen),
-          SPAN: [row.from, row.until],
+          SPAN: [Math.max(...own.map((r) => r.from)), Math.min(...own.map((r) => r.until))],
           COLOR: p.COLOR!,
           LABEL_X: p.LABEL_X!,
           LABEL_Y: p.LABEL_Y!,
@@ -434,32 +465,22 @@ async function main() {
         }
         return { type: 'Feature' as const, geometry: f.geometry, properties: info }
       })
-      periods.push({ start, end, polities: features, lines })
-    })
-
-    // Files of consecutive periods.
-    await rm(OUT, { recursive: true, force: true })
-    await mkdir(OUT, { recursive: true })
-    const files: number[] = []
-    let first = 0
-    while (first < periods.length) {
-      let last = first
-      let vertices = 0
-      const seen = new Set<string>()
-      for (; last < periods.length; last++) {
-        let added = vertexCount(periods[last].lines)
-        for (const f of periods[last].polities) {
-          const key = JSON.stringify(f.geometry.coordinates)
-          if (!seen.has(key)) added += vertexCount(f.geometry.coordinates)
-          seen.add(key)
-        }
-        if (last > first && vertices + added > MAX_VERTICES) break
-        vertices += added
+      const period: PeriodResult = { start, end, polities: described, lines }
+      let { added, shapes } = cost(period)
+      if (chunk.length > 0 && vertices + added > MAX_VERTICES) {
+        files.push(chunk[0].start)
+        await writeChunk(work, chunk)
+        chunk = []
+        vertices = 0
+        seen = new Set()
+        ;({ added, shapes } = cost(period))
       }
-      files.push(periods[first].start)
-      await writeChunk(work, periods.slice(first, last))
-      first = last
+      chunk.push(period)
+      vertices += added
+      for (const key of shapes) seen.add(key)
     }
+    files.push(chunk[0].start)
+    await writeChunk(work, chunk)
 
     await writeFile(PERIODS_MODULE, periodsModule(starts, files))
     await writeFile(join(OUT, 'SOURCES.txt'), SOURCES)
@@ -581,7 +602,8 @@ const SOURCES = `Cliopatria ${CLIOPATRIA_VERSION}, Seshat Global History Databan
 (https://github.com/Seshat-Global-History-Databank/cliopatria; Bennett et al. 2025,
 Scientific Data, https://doi.org/10.1038/s41597-025-04516-9), licensed CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/).
-Changes (scripts/build-borders-data.ts): split into periods of unchanged borders;
+Changes (scripts/build-borders-data.ts): wrong names and late dates corrected
+(scripts/lib/borderCorrections.ts); split into periods of unchanged borders;
 overlaps given to the smaller polity; slivers removed; coastal strips narrower than
 10 km that no polity was drawn over given to the polity they touch (found with
 Natural Earth's public-domain 1:50m land); borders with unclaimed land drawn;

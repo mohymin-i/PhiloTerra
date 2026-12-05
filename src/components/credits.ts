@@ -42,7 +42,7 @@ export const CREDITS: Credit[] = [
       {
         name: 'Cliopatria',
         url: 'https://github.com/Seshat-Global-History-Databank/cliopatria',
-        note: 'Seshat Global History Databank, CC BY 4.0',
+        note: 'Seshat Global History Databank, CC BY 4.0; cleaned, with dates corrected',
       },
       { name: 'Natural Earth', url: 'https://www.naturalearthdata.com' },
     ],

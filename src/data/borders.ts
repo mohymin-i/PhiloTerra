@@ -15,7 +15,9 @@ import type {
   Position,
 } from 'geojson'
 import { DAY, fetchJson } from '../lib/fetcher'
-import { inRing } from '../lib/polygons'
+import { EARTH_RADIUS_KM, wrapLongitude } from '../lib/geo'
+import { clamp } from '../lib/math'
+import { inRing, polygonParts } from '../lib/polygons'
 import { dataUrl } from '../lib/selfHosted'
 import { BORDER_FILES, BORDER_PERIODS, BORDERS_END } from './borderPeriods'
 import { borderFileName } from './bordersShared'
@@ -66,7 +68,7 @@ export interface BorderProps extends Span {
   PARTOF?: { name: string; wiki: string | null }[]
   /** Its alliances and nominal overlords, e.g. "Seleucid Empire nominally subject to Roman Republic". */
   TIES?: string[]
-  /** The years Cliopatria gives these borders for (astronomical; the second is the year after). */
+  /** The time these borders hold for, as decimal astronomical years (just before the second). */
   SPAN: [number, number]
   /** Tint index (0–7) that no neighbour shares. */
   COLOR: number
@@ -138,17 +140,52 @@ function inPolygon(lon: number, lat: number, rings: Position[][]): boolean {
   return !rings.slice(1).some((hole) => inRing(lon, lat, hole))
 }
 
-/** The polity containing a point, if any. */
+/**
+ * How far from a polity's coast a point still counts as in it, km. Coasts were
+ * traced from ~7 km pixels, so a harbour town can lie just off its own state.
+ */
+const COAST_KM = 15
+const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180
+
+/** Distance, km, from a point to the nearest of these outlines' segments (flat, so near the point only). */
+function distanceTo(outlines: Position[][], lat: number, lon: number): number {
+  const kmPerLon = KM_PER_DEGREE * Math.cos((lat * Math.PI) / 180)
+  let nearest = Infinity
+  for (const line of outlines) {
+    for (let i = 1; i < line.length; i++) {
+      const ax = wrapLongitude(line[i - 1][0] - lon) * kmPerLon
+      const ay = (line[i - 1][1] - lat) * KM_PER_DEGREE
+      const dx = (line[i][0] - line[i - 1][0]) * kmPerLon
+      const dy = (line[i][1] - line[i - 1][1]) * KM_PER_DEGREE
+      const length = dx * dx + dy * dy
+      const t = length ? clamp(-(ax * dx + ay * dy) / length, 0, 1) : 0
+      nearest = Math.min(nearest, Math.hypot(ax + t * dx, ay + t * dy))
+    }
+  }
+  return nearest
+}
+
+/**
+ * The polity a point is in, if any; for a point in none, the one whose coast
+ * is within COAST_KM, unless a border with unclaimed land is as near (the
+ * point is then beyond the border, not off the coast).
+ */
 export function borderAt(
-  borders: Borders,
+  { areas, lines }: BorderSnapshot,
   lat: number,
   lon: number,
 ): Feature<Polygon | MultiPolygon, BorderProps> | null {
-  for (const f of borders.features) {
-    const g = f.geometry
-    if (!g) continue
-    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
-    if (polys.some((p) => inPolygon(lon, lat, p))) return f
+  const inside = areas.features.find(
+    (f) => f.geometry && polygonParts(f.geometry).some((p) => inPolygon(lon, lat, p)),
+  )
+  if (inside) return inside
+  let best: { feature: (typeof areas.features)[number]; km: number } | null = null
+  for (const feature of areas.features) {
+    if (!feature.geometry) continue
+    const km = distanceTo(polygonParts(feature.geometry).flat(), lat, lon)
+    if (km <= COAST_KM && (!best || km < best.km)) best = { feature, km }
   }
-  return null
+  // Borders share their points with the polities' outlines, so "as near" is exact but for rounding.
+  if (!best || distanceTo(lines.geometry.coordinates, lat, lon) <= best.km + 0.01) return null
+  return best.feature
 }
