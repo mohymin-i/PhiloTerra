@@ -552,6 +552,26 @@ h3 {
 .time-ticks span:last-child {
   transform: translateX(-100%);
 }
+/*
+ * The geologic periods under the deep-time slider, inset by half the thumb so
+ * each band lines up with its stretch of the track (the thumb's centre never
+ * reaches the track's ends).
+ */
+.period-bands {
+  position: relative;
+  height: 1.5em;
+  margin: 0 5px 2px;
+  overflow: hidden;
+}
+.period-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.5em;
+}
 /* Why a typed date was turned away. */
 .time-note {
   margin: 6px 0 0;

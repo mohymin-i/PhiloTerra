@@ -164,6 +164,8 @@ describe('slider scales', () => {
     expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(540)
     expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
     expect(yearToMa(geologicScale.toYear(1))).toBeCloseTo(0.01)
+    // Linear in time: 270 Ma is half way.
+    expect(geologicScale.toPosition(maToYear(270.005))).toBeCloseTo(0.5, 6)
   })
 })
 

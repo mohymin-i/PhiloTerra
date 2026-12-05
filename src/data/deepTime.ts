@@ -49,31 +49,3 @@ export function landscape(height: number): string {
   if (height < 1000) return 'uplands'
   return 'mountains'
 }
-
-export interface Period {
-  name: string
-  start: number // Ma
-  end: number
-  note: string
-}
-
-/** Geologic periods (ICS chart 2023), with one line on what was happening. */
-export const PERIODS: Period[] = [
-  { name: 'Quaternary', end: 0, start: 2.58, note: 'Ice ages come and go; humans spread across the world.' },
-  { name: 'Neogene', end: 2.58, start: 23.03, note: 'Grasslands spread; the first hominins appear in Africa.' },
-  { name: 'Paleogene', end: 23.03, start: 66, note: 'Mammals diversify after the dinosaurs; India nears Asia.' },
-  { name: 'Cretaceous', end: 66, start: 145, note: 'Flowering plants appear; ends with the asteroid impact.' },
-  { name: 'Jurassic', end: 145, start: 201.4, note: 'Giant dinosaurs; the first birds; Pangaea splits apart.' },
-  { name: 'Triassic', end: 201.4, start: 251.9, note: 'Life recovers from the great extinction; first dinosaurs.' },
-  { name: 'Permian', end: 251.9, start: 298.9, note: 'The supercontinent Pangaea; ends in the largest extinction.' },
-  { name: 'Carboniferous', end: 298.9, start: 358.9, note: 'Vast coal swamp forests; giant insects; first reptiles.' },
-  { name: 'Devonian', end: 358.9, start: 419.2, note: 'The age of fishes; the first forests and four-legged animals.' },
-  { name: 'Silurian', end: 419.2, start: 443.8, note: 'Plants and arthropods begin to colonise land.' },
-  { name: 'Ordovician', end: 443.8, start: 485.4, note: 'Marine life diversifies; the first land plants.' },
-  { name: 'Cambrian', end: 485.4, start: 538.8, note: 'The Cambrian explosion: most animal groups appear.' },
-  { name: 'Ediacaran', end: 538.8, start: 635, note: 'The first large, complex multicellular organisms.' },
-] // prettier-ignore
-
-export function periodAt(ma: number): Period | null {
-  return PERIODS.find((p) => ma >= p.end && ma < p.start) ?? null
-}

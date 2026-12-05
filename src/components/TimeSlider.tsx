@@ -14,13 +14,19 @@ import {
   snapToStep,
   stepTime,
   YEAR_LIMIT,
+  yearToMa,
   type TimeMode,
 } from '../time/time'
+import { periodAt } from '../time/periods'
+import { PeriodBands } from './PeriodBands'
 
 const STEPS = 10_000
 
 /** History ticks: the slider's ends and where its steps change (see timeStep). */
 const HISTORY_TICKS = [SLIDER_MIN_YEAR, 1, 1400, 1700]
+
+/** Deep-time ticks between the slider's ends (Ma); the period bands name the stretches between. */
+const GEOLOGIC_TICKS = [400, 300, 200]
 
 /** Arrow keys step through time at its resolution there (a slider step can be shorter). */
 const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
@@ -117,16 +123,27 @@ export function TimeSlider() {
         }}
         onKeyDown={(e) => {
           const direction = ARROWS[e.key]
-          if (mode !== 'historical' || !direction) return
+          if (!direction) return
           e.preventDefault()
+          if (mode === 'geologic') {
+            // A million years a step (finer steps would show the same snapped map).
+            const ma = Math.round(yearToMa(year)) - direction
+            setYear(Math.min(Math.max(maToYear(ma), scale.toYear(0)), scale.toYear(1)))
+            return
+          }
           const next = stepTime(year, direction)
           // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
           const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
           setYear(Math.min(Math.max(next, min), max))
         }}
         aria-label="Time"
-        aria-valuetext={formatYear(year)}
+        aria-valuetext={
+          mode === 'geologic'
+            ? [formatYear(year), periodAt(yearToMa(year))?.name].filter(Boolean).join(', ')
+            : formatYear(year)
+        }
       />
+      {mode === 'geologic' && <PeriodBands scale={scale} />}
       <div className="time-ticks muted small">
         {mode === 'historical' ? (
           <>
@@ -140,8 +157,12 @@ export function TimeSlider() {
         ) : (
           <>
             <span style={{ left: '0%' }}>{GEO_MAX_MA} Ma</span>
-            <span style={{ left: `${scale.toPosition(maToYear(1)) * 100}%` }}>1 Ma</span>
-            <span style={{ left: '100%' }}>10 ka</span>
+            {GEOLOGIC_TICKS.map((ma) => (
+              <span key={ma} style={{ left: `${scale.toPosition(maToYear(ma)) * 100}%` }}>
+                {ma} Ma
+              </span>
+            ))}
+            <span style={{ left: '100%' }}>Today</span>
           </>
         )}
       </div>

@@ -349,18 +349,20 @@ export const GEO_MAX_MA = 540
 /** The earliest year that can be shown (typed in, or in a link). */
 export const DEEP_TIME_MIN_YEAR = maToYear(GEO_MAX_MA)
 
-/** Geologic mode: log scale from 540 Ma (left) to 10 ka (right). */
+/**
+ * Geologic mode: linear from 540 Ma (left) to 10 ka (right). The maps behind
+ * it come every ~5 Myr, so each stretch of the slider shows as much change as
+ * any other, and the periods get room in proportion to their length. The last
+ * million years, drawn from the two youngest maps, take a sliver at the end
+ * (dates there can be typed).
+ */
 export const geologicScale: TimeScale = {
   toYear(position) {
-    const p = clamp(position, 0, 1)
-    const logMa = Math.log10(GEO_MAX_MA) + p * (Math.log10(GEO_MIN_MA) - Math.log10(GEO_MAX_MA))
-    return maToYear(10 ** logMa)
+    return maToYear(GEO_MAX_MA + clamp(position, 0, 1) * (GEO_MIN_MA - GEO_MAX_MA))
   },
   toPosition(year) {
     const ma = clamp(yearToMa(year), GEO_MIN_MA, GEO_MAX_MA)
-    return (
-      (Math.log10(ma) - Math.log10(GEO_MAX_MA)) / (Math.log10(GEO_MIN_MA) - Math.log10(GEO_MAX_MA))
-    )
+    return (ma - GEO_MAX_MA) / (GEO_MIN_MA - GEO_MAX_MA)
   },
 }
 

@@ -1,18 +1,12 @@
 import { QueryStatus } from '../../components/ui'
-import {
-  atlas,
-  landscape,
-  periodAt,
-  snapMa,
-  type MapInfo,
-  type PaleoPosition,
-} from '../../data/deepTime'
+import { atlas, landscape, snapMa, type MapInfo, type PaleoPosition } from '../../data/deepTime'
 import { sampleMap } from '../../deeptime/paleoMap'
 import { formatLatitude, formatLongitude } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
 import { formatHeight } from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import { yearToMa } from '../../time/time'
+import { periodAt } from '../../time/periods'
 import type { PanelProps } from '../types'
 import { usePaleoPosition } from './usePaleoPosition'
 
