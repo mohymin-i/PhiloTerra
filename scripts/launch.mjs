@@ -22,13 +22,24 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = new Set(process.argv.slice(2))
 
+const KEYS = `  r + Enter  restart the server
+  u + Enter  show the address
+  o + Enter  open the browser
+  c + Enter  clear the screen
+  q + Enter  quit (or Ctrl+C)
+  h + Enter  show these again`
+
 if (args.has('--help') || args.has('-h')) {
   console.log(`Usage: launch [--prod] [--lan] [--no-open]
 
   (default)  development server with live reload
   --prod     build the production version and serve it
   --lan      make it reachable from other devices on your network
-  --no-open  don't open a browser tab`)
+  --no-open  don't open a browser tab
+  --help, -h show this message
+
+While it runs, press a key in this terminal (the server's own shortcuts):
+${KEYS}`)
   process.exit(0)
 }
 
@@ -82,9 +93,9 @@ if (args.has('--prod')) {
     console.error('The build failed; see the messages above.')
     process.exit(1)
   }
-  console.log('Serving the production build. Press Ctrl+C to stop.')
+  console.log('Serving the production build. Shortcuts:\n' + KEYS)
   process.exit(await run('npx', ['vite', 'preview', ...viteArgs]))
 } else {
-  console.log('Starting PhiloTerra (development mode). Press Ctrl+C to stop.')
+  console.log('Starting PhiloTerra (development mode). Shortcuts:\n' + KEYS)
   process.exit(await run('npx', ['vite', ...viteArgs]))
 }
