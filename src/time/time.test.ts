@@ -4,7 +4,10 @@ import {
   formatClock,
   formatYear,
   fromJulianCalendar,
+  DEEP_TIME_MAX_YEAR,
   geologicScale,
+  HISTORICAL_MIN_YEAR,
+  timeModeOf,
   gregorianYear,
   historicalScale,
   isoDate,
@@ -160,12 +163,22 @@ describe('slider scales', () => {
     expect(historicalScale.toPosition(-7999)).toBe(0)
   })
 
-  it('geologic scale spans 540 Ma to 10 ka', () => {
+  it('geologic scale spans 540 Ma to where history begins, evenly', () => {
     expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(540)
     expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
-    expect(yearToMa(geologicScale.toYear(1))).toBeCloseTo(0.01)
+    expect(geologicScale.toYear(1)).toBe(DEEP_TIME_MAX_YEAR)
+    expect(geologicScale.toPosition(nowYear())).toBe(1)
     // Linear in time: 270 Ma is half way.
-    expect(geologicScale.toPosition(maToYear(270.005))).toBeCloseTo(0.5, 6)
+    expect(geologicScale.toPosition(maToYear(270))).toBeCloseTo(0.5, 4)
+  })
+
+  it('keep deep time and history apart, each in its own mode', () => {
+    expect(timeModeOf(geologicScale.toYear(1))).toBe('geologic')
+    expect(timeModeOf(geologicScale.toYear(0))).toBe('geologic')
+    expect(timeModeOf(HISTORICAL_MIN_YEAR)).toBe('historical')
+    expect(timeModeOf(historicalScale.toYear(0))).toBe('historical')
+    expect(timeModeOf(historicalScale.toYear(1))).toBe('historical')
+    expect(formatYear(DEEP_TIME_MAX_YEAR)).toBe('10001 BCE')
   })
 })
 

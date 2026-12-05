@@ -4,7 +4,7 @@ import { readJson, writeJson } from '../lib/storage'
 import { DEFAULT_UNITS, parseUnits, type Units } from '../lib/units'
 import { loadThemes, saveThemes, withTheme } from '../theme/importedThemes'
 import { SYSTEM_THEME_ID, type Theme, type ThemeChoice } from '../theme/themes'
-import { nowYear, type ClockFormat, type TimeMode } from '../time/time'
+import { nowYear, type ClockFormat } from '../time/time'
 import { readUrlState } from './url'
 
 export interface Place extends LatLon {
@@ -20,8 +20,8 @@ export interface AppState {
   view: MapView
   place: Place | null
   /** Decimal astronomical year; see src/time/time.ts. */
+  /** Its mode (history or deep time) follows from it: `timeModeOf`. */
   year: number
-  timeMode: TimeMode
   activeLayers: string[]
   /** A one-off request for the map to fly somewhere (e.g. from search). */
   flyRequest: (MapView & { id: number }) | null
@@ -37,7 +37,6 @@ export interface AppState {
   setView(view: MapView): void
   setPlace(place: Place | null): void
   setYear(year: number): void
-  setTimeMode(mode: TimeMode): void
   toggleLayer(id: string): void
   flyTo(view: MapView): void
   setClock(clock: ClockFormat): void
@@ -57,7 +56,6 @@ export interface Target {
   view: MapView
   place?: Place | null
   year?: number
-  timeMode?: TimeMode
   activeLayers?: string[]
 }
 
@@ -94,7 +92,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
   view: initial.view ?? DEFAULT_VIEW,
   place: initial.place ?? null,
   year: initial.year ?? nowYear(),
-  timeMode: initial.timeMode ?? 'historical',
   activeLayers: initial.activeLayers ?? DEFAULT_LAYERS,
   flyRequest: null,
   clock: readJson<unknown>(CLOCK_KEY, '24h') === '12h' ? '12h' : '24h',
@@ -108,7 +105,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setView: (view) => set({ view }),
   setPlace: (place) => set({ place }),
   setYear: (year) => set({ year }),
-  setTimeMode: (timeMode) => set({ timeMode }),
   toggleLayer: (id) =>
     set((s) => ({
       activeLayers: s.activeLayers.includes(id)
@@ -149,7 +145,6 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set((s) => ({
       place: t.place === undefined ? s.place : t.place,
       year: t.year ?? s.year,
-      timeMode: t.timeMode ?? s.timeMode,
       activeLayers: t.activeLayers ?? s.activeLayers,
       flyRequest: flight(s, t.view),
     })),

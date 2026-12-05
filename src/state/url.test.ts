@@ -7,7 +7,6 @@ describe('URL state', () => {
       view: { lat: 41.9, lon: 12.5, zoom: 5 },
       place: { lat: 41.89021, lon: 12.49223 },
       year: -43,
-      timeMode: 'historical' as const,
       activeLayers: ['graticule', 'wiki'],
     }
     const back = readUrlState(writeUrlState(state))
@@ -18,7 +17,6 @@ describe('URL state', () => {
     view: { lat: 0, lon: 0, zoom: 1 },
     place: null,
     year: 1950 - 66e6,
-    timeMode: 'geologic',
     activeLayers: [],
   })
 
@@ -26,13 +24,12 @@ describe('URL state', () => {
     const back = readUrlState(deepTimeHash)
     expect(back.place).toBeUndefined()
     expect(back.year).toBe(1950 - 66e6)
-    expect(back.timeMode).toBe('geologic')
   })
 
   it('ignores a moment older than the oldest deep-time map (540 Ma)', () => {
-    expect(readUrlState(`#t=${1950 - 541e6}&m=g`).year).toBeUndefined()
-    expect(readUrlState(`#t=${1950 - 539e6}&m=g`).year).toBe(1950 - 539e6)
-    expect(readUrlState('#t=-12000&m=h').year).toBe(-12000)
+    expect(readUrlState(`#t=${1950 - 541e6}`).year).toBeUndefined()
+    expect(readUrlState(`#t=${1950 - 539e6}`).year).toBe(1950 - 539e6)
+    expect(readUrlState('#t=-12000').year).toBe(-12000)
   })
 
   it('keeps the time of day to within a minute', () => {
@@ -42,7 +39,6 @@ describe('URL state', () => {
         view: { lat: 0, lon: 0, zoom: 1 },
         place: null,
         year,
-        timeMode: 'historical',
         activeLayers: ['sky'],
       }),
     ).year!
@@ -67,7 +63,6 @@ describe('URL state', () => {
       view: { lat: 0, lon: 0, zoom: 1 },
       place: null,
       year: 2000,
-      timeMode: 'historical',
       activeLayers: [],
     })
     expect(readUrlState(hash).activeLayers).toEqual([])

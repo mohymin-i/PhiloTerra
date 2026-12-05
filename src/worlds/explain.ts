@@ -455,7 +455,6 @@ export function analogTarget(a: Analog): Target {
     view: { lat: a.lat, lon: a.lon, zoom: a.zoom },
     place: { lat: a.lat, lon: a.lon },
     year: nowYear(),
-    timeMode: 'historical',
     activeLayers: a.layers,
   }
 }

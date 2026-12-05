@@ -4,14 +4,7 @@
  * Dates are Gregorian, like everywhere in the app: events that historians
  * date in the Julian calendar are entered that way and converted.
  */
-import {
-  fromJulianCalendar,
-  gregorianYear,
-  HISTORICAL_MIN_YEAR,
-  maToYear,
-  nowYear,
-  type TimeMode,
-} from '../time/time'
+import { fromJulianCalendar, gregorianYear, maToYear, nowYear } from '../time/time'
 import type { Target } from '../state/store'
 
 export interface Destination {
@@ -23,7 +16,6 @@ export interface Destination {
   zoom: number
   /** Astronomical decimal year, or 'now'. */
   when: number | 'now'
-  mode?: TimeMode
   layers: string[]
 }
 
@@ -231,7 +223,6 @@ export const DESTINATIONS: Destination[] = [
     lon: -89.5,
     zoom: 2,
     when: maToYear(66),
-    mode: 'geologic',
     layers: ['deeptime'],
   },
   {
@@ -243,7 +234,6 @@ export const DESTINATIONS: Destination[] = [
     lon: -98.5,
     zoom: 2.2,
     when: maToYear(92),
-    mode: 'geologic',
     layers: ['deeptime'],
   },
   {
@@ -254,7 +244,6 @@ export const DESTINATIONS: Destination[] = [
     lon: 12.5,
     zoom: 1.4,
     when: maToYear(250),
-    mode: 'geologic',
     layers: ['deeptime'],
   },
 ]
@@ -265,7 +254,6 @@ export function destinationTarget(d: Destination): Target {
     view: { lat: d.lat, lon: d.lon, zoom: d.zoom },
     place: { lat: d.lat, lon: d.lon },
     year,
-    timeMode: d.mode ?? (year < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical'),
     activeLayers: d.layers,
   }
 }

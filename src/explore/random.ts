@@ -32,7 +32,6 @@ export function eventTarget(e: HistoryEvent): Target {
     view: { lat: e.lat, lon: e.lon, zoom: 9 },
     place: { lat: e.lat, lon: e.lon },
     year: midYear(e),
-    timeMode: 'historical',
     activeLayers: ['events', 'people', 'borders', 'wikipedia', 'weather'],
   }
 }

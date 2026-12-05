@@ -5,14 +5,13 @@
  *   #v=lat,lon,zoom&p=lat,lon&t=1492.5&m=h&l=graticule,wiki
  */
 import { wrapLongitude, type LatLon } from '../lib/geo'
-import { DEEP_TIME_MIN_YEAR, YEAR_LIMIT, type TimeMode } from '../time/time'
+import { DEEP_TIME_MIN_YEAR, YEAR_LIMIT } from '../time/time'
 import type { MapView, Place, Target } from './store'
 
 export interface UrlState {
   view?: MapView
   place?: Place
   year?: number
-  timeMode?: TimeMode
   activeLayers?: string[]
 }
 
@@ -46,10 +45,6 @@ export function readUrlState(hash: string): UrlState {
   const t = numbers(params.get('t'), 1)?.[0]
   if (t !== undefined && t >= DEEP_TIME_MIN_YEAR && t < YEAR_LIMIT) state.year = t
 
-  const m = params.get('m')
-  if (m === 'h') state.timeMode = 'historical'
-  if (m === 'g') state.timeMode = 'geologic'
-
   const l = params.get('l')
   if (l !== null) state.activeLayers = l.split(',').filter(Boolean)
 
@@ -63,7 +58,6 @@ export function targetFromHash(hash: string, currentView: MapView): Target {
     view: u.view ?? currentView,
     place: u.place ?? null,
     year: u.year,
-    timeMode: u.timeMode,
     activeLayers: u.activeLayers,
   }
 }
@@ -77,7 +71,6 @@ export function writeUrlState(
   if (place) params.set('p', `${place.lat.toFixed(5)},${place.lon.toFixed(5)}`)
   // 6 decimals ≈ 30 s, so a shared sky or day/night view keeps its time of day.
   params.set('t', state.year.toFixed(Math.abs(state.year) < 10_000 ? 6 : 0))
-  params.set('m', state.timeMode === 'geologic' ? 'g' : 'h')
   // Written even when empty: a missing `l` means "the default layers".
   params.set('l', state.activeLayers.join(','))
   return '#' + params.toString().replace(/%2C/g, ',')

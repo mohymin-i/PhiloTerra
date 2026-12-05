@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { useAppStore } from '../state/store'
 import {
   formatCalendarYear,
+  DEEP_TIME_MAX_YEAR,
   DEEP_TIME_MIN_YEAR,
   formatYear,
   GEO_MAX_MA,
@@ -13,6 +14,7 @@ import {
   SLIDER_MIN_YEAR,
   snapToStep,
   stepTime,
+  timeModeOf,
   YEAR_LIMIT,
   yearToMa,
   type TimeMode,
@@ -33,8 +35,8 @@ const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -
 
 export function TimeSlider() {
   const year = useAppStore((s) => s.year)
-  const mode = useAppStore((s) => s.timeMode)
-  const { setYear, setTimeMode } = useAppStore.getState()
+  const mode = timeModeOf(year)
+  const { setYear } = useAppStore.getState()
   const [typed, setTyped] = useState('')
   // Why the typed date was turned away, or null.
   const [rejected, setRejected] = useState<string | null>(null)
@@ -43,8 +45,8 @@ export function TimeSlider() {
 
   function switchMode(next: TimeMode) {
     if (next === mode) return
-    setTimeMode(next)
-    // Jump to a sensible moment in the new range.
+    setRejected(null)
+    // The mode follows the year: jump to a moment in the new range.
     setYear(next === 'geologic' ? maToYear(66) : nowYear())
   }
 
@@ -62,9 +64,17 @@ export function TimeSlider() {
       setRejected('Dates after the year 9999 aren’t available.')
       return
     }
+    // Each mode keeps to its own range: crossing over takes the toggle.
+    if (timeModeOf(y) !== mode) {
+      setRejected(
+        mode === 'historical'
+          ? `History begins in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}: switch to Deep time for earlier dates.`
+          : `Deep time ends where history begins, in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}: switch to History for later dates.`,
+      )
+      return
+    }
     setRejected(null)
     setTyped('')
-    setTimeMode(y < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical')
     setYear(y)
   }
 
@@ -93,20 +103,13 @@ export function TimeSlider() {
               setTyped(e.target.value)
               setRejected(null)
             }}
-            placeholder="1492, 44 BCE, 66 Ma…"
+            placeholder={mode === 'historical' ? '1492, 44 BCE, 8 April 2024…' : '66 Ma, 250 Ma…'}
             aria-label="Go to date"
             aria-invalid={rejected !== null}
             aria-describedby={rejected ? 'date-rejected' : undefined}
           />
         </form>
-        <button
-          onClick={() => {
-            setTimeMode('historical')
-            setYear(nowYear())
-          }}
-        >
-          Now
-        </button>
+        {mode === 'historical' && <button onClick={() => setYear(nowYear())}>Now</button>}
       </div>
       <input
         type="range"
@@ -162,7 +165,7 @@ export function TimeSlider() {
                 {ma} Ma
               </span>
             ))}
-            <span style={{ left: '100%' }}>Today</span>
+            <span style={{ left: '100%' }}>{formatYear(DEEP_TIME_MAX_YEAR)}</span>
           </>
         )}
       </div>

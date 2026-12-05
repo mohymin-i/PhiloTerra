@@ -339,7 +339,6 @@ export const historicalScale: TimeScale = piecewiseScale(() => [
   [1, nowYear()],
 ])
 
-const GEO_MIN_MA = 0.01
 /**
  * The deep-time slider's far end, and the oldest moment there is: the
  * deep-time maps (src/deeptime/) begin at the start of the Cambrian.
@@ -349,20 +348,32 @@ export const GEO_MAX_MA = 540
 /** The earliest year that can be shown (typed in, or in a link). */
 export const DEEP_TIME_MIN_YEAR = maToYear(GEO_MAX_MA)
 
+/** Deep time's last year, the one before history begins: the two never overlap. */
+export const DEEP_TIME_MAX_YEAR = HISTORICAL_MIN_YEAR - 1
+
 /**
- * Geologic mode: linear from 540 Ma (left) to 10 ka (right). The maps behind
- * it come every ~5 Myr, so each stretch of the slider shows as much change as
- * any other, and the periods get room in proportion to their length. The last
- * million years, drawn from the two youngest maps, take a sliver at the end
- * (dates there can be typed).
+ * Which of the two the year belongs to: deep time before 10,000 BCE, history
+ * from then on. The mode follows the year, so the slider, the map's layers and
+ * a shared link always agree; the toggle is the way from one to the other.
+ */
+export function timeModeOf(year: number): TimeMode {
+  return year < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical'
+}
+
+/**
+ * Geologic mode: linear from 540 Ma (left) to the year before history begins
+ * (right). The maps behind it come every ~5 Myr, so each stretch of the slider
+ * shows as much change as any other, and the periods get room in proportion to
+ * their length. The last million years, drawn from the two youngest maps, take
+ * a sliver at the end (dates there can be typed).
  */
 export const geologicScale: TimeScale = {
   toYear(position) {
-    return maToYear(GEO_MAX_MA + clamp(position, 0, 1) * (GEO_MIN_MA - GEO_MAX_MA))
+    return DEEP_TIME_MIN_YEAR + clamp(position, 0, 1) * (DEEP_TIME_MAX_YEAR - DEEP_TIME_MIN_YEAR)
   },
   toPosition(year) {
-    const ma = clamp(yearToMa(year), GEO_MIN_MA, GEO_MAX_MA)
-    return (ma - GEO_MAX_MA) / (GEO_MIN_MA - GEO_MAX_MA)
+    const y = clamp(year, DEEP_TIME_MIN_YEAR, DEEP_TIME_MAX_YEAR)
+    return (y - DEEP_TIME_MIN_YEAR) / (DEEP_TIME_MAX_YEAR - DEEP_TIME_MIN_YEAR)
   },
 }
 
