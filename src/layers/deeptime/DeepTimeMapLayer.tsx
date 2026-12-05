@@ -10,7 +10,7 @@ import { placeMarker } from '../../map/placeMarker'
 import { yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
 import { DEEP_SEA, PROTOCOL, SurfaceLayers, TILE_URL } from './surfaceLayers'
-import { renderTile, tilePng } from './tiles'
+import { MAX_TILE_ZOOM, renderTile, tilePng } from './tiles'
 import { usePaleoPosition } from './usePaleoPosition'
 
 /**
@@ -30,7 +30,11 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
     const bg = map.getStyle().layers.find((l) => ids.has(l.id) && l.type === 'background')
     const oldBg = bg ? map.getPaintProperty(bg.id, 'background-color') : undefined
     if (bg) map.setPaintProperty(bg.id, 'background-color', DEEP_SEA)
+    // The maps are 1° grids: closer in there's nothing more to see (searches fly in to 10).
+    const maxZoom = map.getMaxZoom()
+    map.setMaxZoom(MAX_TILE_ZOOM)
     return () => {
+      map.setMaxZoom(maxZoom)
       show()
       if (bg && map.getLayer(bg.id)) map.setPaintProperty(bg.id, 'background-color', oldBg)
     }
