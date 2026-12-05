@@ -1363,6 +1363,8 @@ button.primary {
 .map-status {
   font-size: 0.85rem;
   text-align: center;
+  /* Long notes wrap into a block rather than running under the panels. */
+  max-width: min(32rem, calc(100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right)));
 }
 /* Map layers' status lines, one under another. */
 .map-status-stack {

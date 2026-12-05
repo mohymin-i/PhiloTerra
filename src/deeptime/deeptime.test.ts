@@ -213,6 +213,31 @@ describe('the atlas', () => {
     expect(await atlas.paleoPosition(64.1, -21.9, 50)).toEqual({ kind: 'younger', formedMa: 15 })
   })
 
+  it('finds the present-day place under a point of an ancient map', async () => {
+    let tried = 0
+    let back = 0
+    for (const ma of [20, 90, 250, 450]) {
+      for (let lat = -60; lat <= 70; lat += 10) {
+        for (let lon = -180; lon < 180; lon += 15) {
+          const p = await atlas.paleoPosition(lat, lon, ma)
+          if (p.kind !== 'moved') continue
+          tried++
+          const today = await atlas.presentPosition(p.lat, p.lon, ma)
+          if (today && Math.abs(today.lat - lat) < 1e-6 && Math.abs(today.lon - lon) < 1e-6) back++
+        }
+      }
+    }
+    // A few lie where two reconstructed plates overlap, and come back as the other's ground.
+    expect(tried).toBeGreaterThan(300)
+    expect(back / tried).toBeGreaterThan(0.97)
+    // Rome, 250 million years ago, at 1.7° N, 22.7° E.
+    const rome = await atlas.presentPosition(1.665, 22.664, 250)
+    expect(rome?.lat).toBeCloseTo(41.9, 2)
+    expect(rome?.lon).toBeCloseTo(12.5, 2)
+    // The Tethys Ocean's floor, 250 million years ago, is gone.
+    expect(await atlas.presentPosition(10, 80, 250)).toBeNull()
+  })
+
   /** The height then of a present-day place, and its latitude. */
   async function then(lat: number, lon: number, ma: number) {
     const p = await atlas.paleoPosition(lat, lon, ma)

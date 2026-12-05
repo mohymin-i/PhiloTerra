@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Map as MlMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
-import { useAppStore } from '../state/store'
+import { useAppStore, type Place } from '../state/store'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
@@ -10,7 +10,7 @@ import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
 import { panelPadding, revealOffset } from './freeArea'
 import { placeMarker } from './placeMarker'
-import { layerSupports } from '../layers/types'
+import { layerSupports, pastLayer } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
 import { flightMs } from './flight'
 
@@ -26,6 +26,9 @@ export function GlobeMap() {
   // Tiles in view that still failed after retrying (see tileRetry.ts).
   const [missingTiles, setMissingTiles] = useState(0)
   const tileRetry = useRef<TileRetry | null>(null)
+  // Why a click on a map of another time selected nothing, and the year it was for.
+  const [clickNote, setClickNote] = useState<{ text: string; year: number } | null>(null)
+  const clicks = useRef(0)
 
   // Create the map once.
   useEffect(() => {
@@ -76,16 +79,36 @@ export function GlobeMap() {
         return
       }
       const { lat, lng } = e.lngLat.wrap()
-      useAppStore.getState().setPlace({ lat, lon: lng })
-      // Once the place panel has opened, move the place out from under it (or the slider).
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const at = m.project(e.lngLat)
-          const { clientWidth: width, clientHeight: height } = m.getContainer()
-          const covered = panelPadding(m.getContainer())
-          const [dx, dy] = revealOffset(at, { width, height }, covered)
-          if (dx || dy) m.panBy([dx, dy], { duration: 300 })
-        }),
+      const select = (place: Place) => {
+        setClickNote(null)
+        useAppStore.getState().setPlace(place)
+        // Once the place panel has opened, move the place out from under it (or the slider).
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const at = m.project(e.lngLat)
+            const { clientWidth: width, clientHeight: height } = m.getContainer()
+            const covered = panelPadding(m.getContainer())
+            const [dx, dy] = revealOffset(at, { width, height }, covered)
+            if (dx || dy) m.panBy([dx, dy], { duration: 300 })
+          }),
+        )
+      }
+      // A map of another time stands for the ground that was there, now elsewhere.
+      const { activeLayers, year } = useAppStore.getState()
+      const past = pastLayer(activeLayers.map(getLayer), year)
+      if (!past?.placeAt) return select({ lat, lon: lng })
+      const click = ++clicks.current
+      past.placeAt(lat, lng, year).then(
+        (at) => {
+          if (click !== clicks.current) return
+          if ('none' in at) setClickNote({ text: at.none, year })
+          else select(at)
+        },
+        (error: unknown) => {
+          if (click !== clicks.current) return
+          console.error(error)
+          setClickNote({ text: "Couldn't work out which place on today's Earth was here.", year })
+        },
       )
     })
 
@@ -107,6 +130,8 @@ export function GlobeMap() {
           map={map}
           missingTiles={missingTiles}
           retryTiles={() => tileRetry.current?.retryNow()}
+          clickNote={clickNote}
+          closeClickNote={() => setClickNote(null)}
         />
       )}
       {failed && (
@@ -131,10 +156,14 @@ function MapChildren({
   map,
   missingTiles,
   retryTiles,
+  clickNote,
+  closeClickNote,
 }: {
   map: MlMap
   missingTiles: number
   retryTiles: () => void
+  clickNote: { text: string; year: number } | null
+  closeClickNote: () => void
 }) {
   const place = useAppStore((s) => s.place)
   const flyRequest = useAppStore((s) => s.flyRequest)
@@ -156,19 +185,37 @@ function MapChildren({
 
   useEffect(() => {
     if (!flyRequest) return
-    const c = map.getCenter()
-    const { clientWidth, clientHeight } = map.getContainer()
-    map.flyTo({
-      center: [flyRequest.lon, flyRequest.lat],
-      zoom: flyRequest.zoom,
-      padding: panelPadding(map.getContainer()),
-      // Capped, so a long flight doesn't hold up the new place's map for seconds.
-      duration: flightMs(
-        { lat: c.lat, lon: c.lng, zoom: map.getZoom() },
-        flyRequest,
-        Math.max(clientWidth, clientHeight),
-      ),
-    })
+    const fly = (to: { lat: number; lon: number }) => {
+      const c = map.getCenter()
+      const { clientWidth, clientHeight } = map.getContainer()
+      map.flyTo({
+        center: [to.lon, to.lat],
+        zoom: flyRequest.zoom,
+        padding: panelPadding(map.getContainer()),
+        // Capped, so a long flight doesn't hold up the new place's map for seconds.
+        duration: flightMs(
+          { lat: c.lat, lon: c.lng, zoom: map.getZoom() },
+          { ...to, zoom: flyRequest.zoom },
+          Math.max(clientWidth, clientHeight),
+        ),
+      })
+    }
+    // On a map of another time, a place's ground lies elsewhere: fly there.
+    const { activeLayers, year } = useAppStore.getState()
+    const past = pastLayer(activeLayers.map(getLayer), year)
+    if (!past?.mapPosition) return fly(flyRequest)
+    let current = true
+    past.mapPosition(flyRequest.lat, flyRequest.lon, year).then(
+      (at) => current && fly(at ?? flyRequest),
+      (error: unknown) => {
+        // The layer shows its own load error; the flight still goes to today's spot.
+        console.error(error)
+        if (current) fly(flyRequest)
+      },
+    )
+    return () => {
+      current = false
+    }
   }, [map, flyRequest])
 
   // Layers render only their status lines (if any); those stack above the map.
@@ -179,6 +226,15 @@ function MapChildren({
           Part of the map couldn't load.{' '}
           <button className="link-button" onClick={retryTiles}>
             Try again
+          </button>
+        </div>
+      )}
+      {/* Only while the map it was about is on show. */}
+      {clickNote?.year === year && (
+        <div className="map-status panel" role="status">
+          {clickNote.text}{' '}
+          <button className="link-button" onClick={closeClickNote}>
+            OK
           </button>
         </div>
       )}

@@ -1,8 +1,9 @@
 import type { LayerDef } from '../types'
 import { DeepTimePanel } from './DeepTimePanel'
 import { DeepTimeMapLayer } from './DeepTimeMapLayer'
-import { atlas } from '../../data/deepTime'
-import { HISTORICAL_MIN_YEAR } from '../../time/time'
+import { atlas, snapMa } from '../../data/deepTime'
+import { sampleMap } from '../../deeptime/paleoMap'
+import { HISTORICAL_MIN_YEAR, yearToMa } from '../../time/time'
 
 export const deepTimeLayer: LayerDef = {
   id: 'deeptime',
@@ -15,5 +16,23 @@ export const deepTimeLayer: LayerDef = {
   Panel: DeepTimePanel,
   MapLayer: DeepTimeMapLayer,
   hidesPlaceMarker: true,
+  async placeAt(lat, lon, year) {
+    const ma = snapMa(yearToMa(year))
+    const [today, surface] = await Promise.all([
+      atlas.presentPosition(lat, lon, ma),
+      atlas.surfaceAt(ma),
+    ])
+    if (today) return { lat: today.lat, lon: today.lon }
+    return {
+      none:
+        sampleMap(surface.heights, lat, lon) < 0
+          ? "This sea floor can't be traced to today's Earth: the plate model carries back the continents but only part of the ocean floor, and much of that floor has since sunk into the mantle."
+          : "The plate model can't trace this ground to today's Earth.",
+    }
+  },
+  async mapPosition(lat, lon, year) {
+    const p = await atlas.paleoPosition(lat, lon, snapMa(yearToMa(year)))
+    return p.kind === 'moved' ? { lat: p.lat, lon: p.lon } : null
+  },
   preload: atlas.preload,
 }
