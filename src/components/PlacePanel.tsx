@@ -7,7 +7,7 @@ import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
 import { useNearView } from '../lib/useNearView'
-import { layerSupports, type LayerDef } from '../layers/types'
+import { layerSupports, pastLayer, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
@@ -49,6 +49,9 @@ export function PlacePanel() {
   if (!place) return null
 
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))
+  // When the map shows the Earth of another time, its section leads: it is what the map shows.
+  const past = pastLayer(panels, year)
+  if (past) panels.sort((a, b) => Number(b === past) - Number(a === past))
 
   return (
     <aside ref={panel} className="place-panel panel" aria-label="Selected place">
