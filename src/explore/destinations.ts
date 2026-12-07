@@ -239,7 +239,8 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'pangaea',
     title: 'Pangaea',
-    blurb: '250 million years ago, all the continents were one.',
+    blurb:
+      '250 million years ago, just after the greatest mass extinction: almost all the land is one supercontinent.',
     lat: 41.9,
     lon: 12.5,
     zoom: 1.4,
