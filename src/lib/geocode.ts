@@ -103,14 +103,26 @@ export async function searchPlaces(query: string): Promise<GeocodeResult[]> {
   return res.features.map(toResult).filter((r) => !seen.has(r.label) && seen.add(r.label))
 }
 
+/**
+ * How far around a point to look for the areas it lies in when nothing is
+ * mapped within 1 km of it (Photon's own reach).
+ */
+export const AREA_SEARCH_KM = 10
+
 export interface PlaceDetails {
-  /** Display name, or null at sea / in unmapped areas. */
+  /** Display name, or null where nothing is mapped nearby (open sea, empty desert, ice). */
   name: string | null
   countryCode: string | null
   /** English names of the areas around the point (any may be missing). */
   city?: string
   state?: string
   country?: string
+  /**
+   * With nothing mapped within 1 km, the countries of the places within
+   * AREA_SEARCH_KM, when there is more than one: the point lies near their
+   * border, too far from any place to tell which side.
+   */
+  borderOf?: string[]
 }
 
 /** Details for a point: display name, country and the areas it lies in. */
@@ -119,13 +131,46 @@ export async function reverseGeocodeDetails(lat: number, lon: number): Promise<P
   const url = `${PHOTON}/reverse?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&lang=en`
   const res = await fetchJson<PhotonResponse>(url, { ttlMs: 30 * DAY })
   const p = res.features[0]?.properties
+  if (!p) {
+    // Farmland, forest and desert can lie more than 1 km from anything
+    // mapped. The areas the places further out share are the point's too.
+    const around = await fetchJson<PhotonResponse>(`${url}&radius=${AREA_SEARCH_KM}&limit=5`, {
+      ttlMs: 30 * DAY,
+    })
+    return sharedArea(around.features.map((f) => f.properties))
+  }
   // A result that is itself a city (or state, country) names it in `name`.
-  const own = (type: string) => (p?.type === type ? p.name : undefined)
+  const own = (type: string) => (p.type === type ? p.name : undefined)
   return {
-    name: (p && reverseLabel(p)) || null,
-    countryCode: p?.countrycode?.toUpperCase() ?? null,
-    city: p?.city ?? own('city'),
-    state: p?.state ?? own('state'),
-    country: p?.country ?? own('country'),
+    name: reverseLabel(p) || null,
+    countryCode: p.countrycode?.toUpperCase() ?? null,
+    city: p.city ?? own('city'),
+    state: p.state ?? own('state'),
+    country: p.country ?? own('country'),
+  }
+}
+
+/**
+ * The areas a set of places around a point all lie in: a country, and a
+ * state if they agree on one. Their towns are left out, as they may be
+ * kilometres from the point.
+ */
+function sharedArea(places: PhotonFeature['properties'][]): PlaceDetails {
+  const shared = (key: 'countrycode' | 'country' | 'state') => {
+    const values = new Set(places.map((p) => p[key]))
+    return values.size === 1 ? [...values][0] : undefined
+  }
+  const code = shared('countrycode')
+  if (!code) {
+    const countries = [...new Set(places.map((p) => p.country).filter((c) => c !== undefined))]
+    return { name: null, countryCode: null, ...(countries.length > 1 && { borderOf: countries }) }
+  }
+  const state = shared('state')
+  const country = shared('country')
+  return {
+    name: joinNames([state, country]) || null,
+    countryCode: code.toUpperCase(),
+    state,
+    country,
   }
 }

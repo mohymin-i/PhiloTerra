@@ -10,21 +10,33 @@ import {
   type Point,
 } from '../../data/culture'
 import { coordKey } from '../../lib/geo'
-import { reverseGeocodeDetails } from '../../lib/geocode'
+import { AREA_SEARCH_KM, reverseGeocodeDetails, type PlaceDetails } from '../../lib/geocode'
+import { formatDistance, type Units } from '../../lib/units'
 import { useQuery } from '../../lib/useQuery'
+import { useAppStore } from '../../state/store'
 import { formatCalendarYear, withinDaysOfNow } from '../../time/time'
 import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+const AND = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** Why no country is shown: nothing mapped within reach, or places on both sides of a border. */
+function noCountry(g: PlaceDetails, units: Units): string {
+  if (g.borderOf) {
+    return `Near the border of ${AND.format(g.borderOf)}, too far from any mapped place to tell which side.`
+  }
+  return `No country found within ${formatDistance(AREA_SEARCH_KM, units)}.`
+}
 
 export function CountryPanel({ place, year }: PanelProps) {
+  const units = useAppStore((s) => s.units)
   // Same cached request the place name uses: no extra network cost.
   const geo = useQuery(`rev:${coordKey(place, 3)}`, () =>
     reverseGeocodeDetails(place.lat, place.lon),
   )
   return (
-    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty="Not inside a country.">
+    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty={(g) => noCountry(g, units)}>
       {(g) => <Country iso={g.countryCode!} year={year} />}
     </QueryStatus>
   )
