@@ -165,6 +165,55 @@ describe('fetcher retries', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3)
   })
 
+  it('downloads a file however long it takes, as long as it keeps arriving', async () => {
+    vi.useFakeTimers()
+    let feed!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (feed = c) })
+    const fetchImpl = vi.fn(async () => new Response(body))
+    const { fetchFile } = createFetcher({ fetchImpl, cache: null, timeoutMs: 1000 })
+    const file = fetchFile('https://example.com/grid.bin')
+    for (const byte of [1, 2, 3]) {
+      await vi.advanceTimersByTimeAsync(900)
+      feed.enqueue(new Uint8Array([byte]))
+    }
+    feed.close()
+    expect([...new Uint8Array(await file)]).toEqual([1, 2, 3])
+  })
+
+  it('gives up on a file download that stalls, and asks once more', async () => {
+    vi.useFakeTimers()
+    const stalling = () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => c.enqueue(new Uint8Array([1])), // then nothing more
+      })
+      return Promise.resolve(new Response(body))
+    }
+    const fetchImpl = vi
+      .fn()
+      .mockImplementationOnce(stalling)
+      .mockImplementationOnce(stalling)
+      .mockResolvedValueOnce(new Response(new Uint8Array([7, 8])))
+    const { fetchFile } = createFetcher({
+      fetchImpl,
+      cache: null,
+      retryDelayMs: 10,
+      timeoutMs: 1000,
+    })
+    const first = fetchFile('https://example.com/grid.bin').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(1000 + 10 + 1000)
+    expect(await first).toBeInstanceOf(FetchTimeout)
+    // The stalled download was stopped, not left running.
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+    expect([...new Uint8Array(await fetchFile('https://example.com/grid.bin'))]).toEqual([7, 8])
+  })
+
+  it('throws FetchError for a file the server refuses, without retrying', async () => {
+    const fetchImpl = vi.fn(async () => new Response('gone', { status: 404 }))
+    const { fetchFile } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    await expect(fetchFile('https://example.com/grid.bin')).rejects.toBeInstanceOf(FetchError)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
   it('asks the network when the on-device cache is too slow to answer', async () => {
     vi.useFakeTimers()
     const stuck: PersistentCache = { get: () => new Promise(() => {}), set: async () => {} }

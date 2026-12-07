@@ -69,7 +69,8 @@ export function bortleInYear(bortle: number, year: number): number {
 
 /** The grid's pixels (RGBA; the red channel holds the encoded skyglow). */
 const loadGrid = loadOnce(async () => {
-  const bitmap = await createImageBitmap(await (await fetchFile(dataUrl('sky/skyglow.png'))).blob())
+  const png = new Blob([await fetchFile(dataUrl('sky/skyglow.png'))], { type: 'image/png' })
+  const bitmap = await createImageBitmap(png)
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
   canvas.height = bitmap.height

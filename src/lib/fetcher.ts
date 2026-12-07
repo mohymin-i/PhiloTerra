@@ -314,6 +314,52 @@ export function createFetcher(deps: FetcherDeps = {}) {
   }
 
   /**
+   * Fetches a binary file (an image, a grid) whole, failing on HTTP errors.
+   * These skip the JSON caches above; the browser's HTTP cache keeps them.
+   * A big file can take minutes on a slow connection, so only a stall counts:
+   * nothing arriving for `timeoutMs` fails as a FetchTimeout (and, like a
+   * dropped connection, is tried once more), so "Try again" never waits on a
+   * dead download.
+   */
+  async function fetchFile(url: string): Promise<ArrayBuffer> {
+    const download = async () => {
+      const controller = new AbortController()
+      /** `step`, or a FetchTimeout (stopping the download) if it takes longer than `timeoutMs`. */
+      const inTime = <T>(step: Promise<T>) =>
+        new Promise<T>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            const error = new FetchTimeout(url, timeoutMs)
+            controller.abort(error)
+            reject(error)
+          }, timeoutMs)
+          step.then(resolve, reject).finally(() => clearTimeout(timer))
+        })
+      const res = await inTime(fetchImpl(url, { signal: controller.signal }))
+      if (!res.ok) throw await failure(url, res)
+      if (!res.body) return inTime(res.arrayBuffer())
+      const reader = res.body.getReader()
+      const parts: Uint8Array[] = []
+      let size = 0
+      for (let part = await inTime(reader.read()); !part.done; part = await inTime(reader.read())) {
+        parts.push(part.value)
+        size += part.value.length
+      }
+      const whole = new Uint8Array(size)
+      let at = 0
+      for (const part of parts) {
+        whole.set(part, at)
+        at += part.length
+      }
+      return whole.buffer
+    }
+    return download().catch(async (e: unknown) => {
+      if (!isTransient(e)) throw e
+      await new Promise((r) => setTimeout(r, retryDelayMs))
+      return download()
+    })
+  }
+
+  /**
    * Forget every stored response, in memory and on the device; requests in
    * flight still finish. Rejects if the device's storage refuses.
    */
@@ -322,21 +368,11 @@ export function createFetcher(deps: FetcherDeps = {}) {
     await persistent?.clear?.()
   }
 
-  return { fetchJson, prune, clear }
+  return { fetchJson, fetchFile, prune, clear }
 }
 
 const shared = createFetcher()
-export const { fetchJson, clear: clearCache } = shared
-
-/**
- * Fetches a binary file (an image, a grid) and fails on HTTP errors. These
- * skip the JSON caches above; the browser's HTTP cache keeps them.
- */
-export async function fetchFile(url: string): Promise<Response> {
-  const res = await fetch(url)
-  if (!res.ok) throw await failure(url, res)
-  return res
-}
+export const { fetchJson, fetchFile, clear: clearCache } = shared
 
 // Tidy on-device storage once per session, when the browser is idle.
 if (typeof window !== 'undefined') {

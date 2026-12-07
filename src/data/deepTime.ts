@@ -16,7 +16,7 @@ export const MAX_MA = 540
 
 /** Bytes of a gzipped file in public/data (a server may already have unzipped it). */
 async function gunzipped(path: string): Promise<ArrayBuffer> {
-  const bytes = await (await fetchFile(dataUrl(path))).arrayBuffer()
+  const bytes = await fetchFile(dataUrl(path))
   const head = new Uint8Array(bytes, 0, 2)
   if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))

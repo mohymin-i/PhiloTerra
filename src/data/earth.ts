@@ -200,7 +200,7 @@ export async function landElevation(lat: number, lon: number): Promise<number> {
 const GRID_ROWS = 721
 const GRID_COLS = 1441
 const elevationGrid = loadOnce(async () => {
-  return new Int16Array(await (await fetchFile(dataUrl('earth/elevation.bin'))).arrayBuffer())
+  return new Int16Array(await fetchFile(dataUrl('earth/elevation.bin')))
 })
 
 /** Coarse (0.25°) elevation including sea depth, from the self-hosted ETOPO grid. */
