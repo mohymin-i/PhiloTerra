@@ -178,7 +178,9 @@ describe('slider scales', () => {
     expect(timeModeOf(HISTORICAL_MIN_YEAR)).toBe('historical')
     expect(timeModeOf(historicalScale.toYear(0))).toBe('historical')
     expect(timeModeOf(historicalScale.toYear(1))).toBe('historical')
-    expect(formatYear(DEEP_TIME_MAX_YEAR)).toBe('10001 BCE')
+    expect(formatYear(DEEP_TIME_MAX_YEAR)).toBe('10,001 BCE')
+    expect(formatYear(HISTORICAL_MIN_YEAR)).toBe('10,000 BCE')
+    expect(parseYearInput(formatYear(DEEP_TIME_MAX_YEAR))).toBe(DEEP_TIME_MAX_YEAR)
   })
 })
 

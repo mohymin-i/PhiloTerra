@@ -140,10 +140,15 @@ export function yearToMa(year: number): number {
   return (BP_REFERENCE_YEAR - year) / 1e6
 }
 
-/** Calendar label of the year alone, e.g. "44 BCE" or "1492". */
+/**
+ * Calendar label of the year alone, e.g. "44 BCE" or "1492". Years of five
+ * digits take a separator, as they're written ("10,001 BCE"); shorter ones don't.
+ */
 export function formatCalendarYear(year: number): string {
   const y = Math.floor(year)
-  return y <= 0 ? `${1 - y} BCE` : `${y}`
+  const n = y <= 0 ? 1 - y : y
+  const digits = n >= 10_000 ? n.toLocaleString('en') : String(n)
+  return y <= 0 ? `${digits} BCE` : digits
 }
 
 /** How finely history is shown and stepped through at a given time (see `timeStep`). */

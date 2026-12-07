@@ -29,8 +29,8 @@ that. Type a date to go further back, to 10,000 BCE, or switch the slider to Dee
   overlapping claims resolved), the notable people born or died nearby, and the events and
   foundings around that time.
 - **Deep time:** the Earth's continents, seas and mountains from 540 million years ago until
-  10,000 years ago, from maps drawn by geologists, with where a place's ground lay then and what
-  it was: sea floor, shallow sea, lowland or mountains.
+  history begins, 12,000 years ago, from maps drawn by geologists, with where a place's ground lay
+  then and what it was: sea floor, shallow sea, lowland or mountains.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
 - **Weather and climate:** the forecast, the recorded weather on any day since 1940 (rain and

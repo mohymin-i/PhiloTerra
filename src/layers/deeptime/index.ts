@@ -10,7 +10,7 @@ export const deepTimeLayer: LayerDef = {
   name: 'The Earth in deep time',
   category: 'History',
   description:
-    'Continents, seas and mountains from 540 million years ago until 10,000 years ago, from maps drawn by geologists (switch the slider to Deep time).',
+    'Continents, seas and mountains from 540 million years ago until history begins, 12,000 years ago, from maps drawn by geologists (switch the slider to Deep time).',
   // Deep time picks up where history ends.
   supportsYear: (year) => year < HISTORICAL_MIN_YEAR,
   Panel: DeepTimePanel,
