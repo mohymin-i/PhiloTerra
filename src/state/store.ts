@@ -17,10 +17,16 @@ export interface MapView extends LatLon {
 }
 
 export interface AppState {
+  /**
+   * The map's view where it last came to rest; `DEFAULT_VIEW` itself until the
+   * map is moved, so links leave it out (src/state/url.ts).
+   */
   view: MapView
   place: Place | null
-  /** Decimal astronomical year; see src/time/time.ts. */
-  /** Its mode (history or deep time) follows from it: `timeModeOf`. */
+  /**
+   * Decimal astronomical year; see src/time/time.ts. Its mode (history or deep
+   * time) follows from it: `timeModeOf`.
+   */
   year: number
   activeLayers: string[]
   /** A one-off request for the map to fly somewhere (e.g. from search). */
