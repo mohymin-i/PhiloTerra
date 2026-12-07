@@ -5,7 +5,7 @@ import { DEFAULT_UNITS, parseUnits, type Units } from '../lib/units'
 import { loadThemes, saveThemes, withTheme } from '../theme/importedThemes'
 import { SYSTEM_THEME_ID, type Theme, type ThemeChoice } from '../theme/themes'
 import { nowYear, type ClockFormat } from '../time/time'
-import { readUrlState } from './url'
+import { DEFAULT_VIEW, readUrlState } from './url'
 
 export interface Place extends LatLon {
   /** Display name, filled in by reverse geocoding or search. */
@@ -73,8 +73,6 @@ export const DEFAULT_LAYERS = [
   'sealevel',
   'country',
 ]
-
-export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
 const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)
 
@@ -146,6 +144,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       place: t.place === undefined ? s.place : t.place,
       year: t.year ?? s.year,
       activeLayers: t.activeLayers ?? s.activeLayers,
-      flyRequest: flight(s, t.view),
+      // A link without a view keeps the one on screen (which may be the default, fitted to it).
+      flyRequest: t.view === s.view ? s.flyRequest : flight(s, t.view),
     })),
 }))

@@ -3,12 +3,13 @@ import { Map as MlMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useAppStore, type Place } from '../state/store'
+import { DEFAULT_VIEW } from '../state/url'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
-import { panelPadding, revealOffset } from './freeArea'
+import { centreInFreeArea, panelPadding, revealOffset } from './freeArea'
 import { placeMarker } from './placeMarker'
 import { layerSupports, pastLayer } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
@@ -29,6 +30,7 @@ export function GlobeMap() {
   // Why a click on a map of another time selected nothing, and the year it was for.
   const [clickNote, setClickNote] = useState<{ text: string; year: number } | null>(null)
   const clicks = useRef(0)
+  const centring = useRef<ReturnType<typeof centreInFreeArea> | null>(null)
 
   // Create the map once.
   useEffect(() => {
@@ -41,14 +43,15 @@ export function GlobeMap() {
       attributionControl: { compact: true },
     })
     const stopMovingControls = addControls(m)
-    // The view's centre is the middle of what the panels leave free, so a link
-    // centres its place on any screen. It is set on load and by each flight,
-    // not when the panel opens or closes: the map would jump.
-    m.setPadding(panelPadding(m.getContainer()))
-    m.on('resize', () => {
-      if (Object.values(m.getPadding()).some((side) => side > 0)) {
-        m.setPadding(panelPadding(m.getContainer()))
-      }
+    m.on('moveend', (e) => {
+      // The default view, only fitted to the screen (from the first fit on,
+      // through resizes), stays the default: kept out of the link, it fits
+      // the screen the link is opened on.
+      const store = useAppStore.getState()
+      const fitted = 'centring' in e || centring.current?.untouched()
+      if (store.view === DEFAULT_VIEW && fitted) return
+      const c = m.getCenter()
+      store.setView({ lat: c.lat, lon: c.lng, zoom: m.getZoom() })
     })
 
     mapRef.current = m
@@ -59,6 +62,13 @@ export function GlobeMap() {
       // Before any app layer exists, so deep time knows which layers are the modern map.
       rememberBaseLayers(m)
       m.setProjection({ type: 'globe' })
+      // The Earth sits in the middle of what the panels leave free, so a link
+      // centres its place on any screen; without a view in the link, the
+      // whole Earth is fitted to the screen it opens on.
+      if (!centring.current) {
+        const { view } = useAppStore.getState()
+        centring.current = centreInFreeArea(m, view, view === DEFAULT_VIEW)
+      }
       setMap(m)
     })
     // Errors before the style loads leave a blank map. Later ones are mostly
@@ -68,10 +78,6 @@ export function GlobeMap() {
       if (!styleLoaded) setFailed(true)
     })
     tileRetry.current = retryFailedTiles(m, setMissingTiles)
-    m.on('moveend', () => {
-      const c = m.getCenter()
-      useAppStore.getState().setView({ lat: c.lat, lon: c.lng, zoom: m.getZoom() })
-    })
     m.on('click', (e) => {
       // Clicks on a layer's dots open that layer's popup instead.
       const interactive = m.getLayersOrder().filter((id) => id.startsWith(INTERACTIVE_PREFIX))
@@ -114,6 +120,8 @@ export function GlobeMap() {
 
     return () => {
       stopMovingControls()
+      centring.current?.stop()
+      centring.current = null
       tileRetry.current?.stop()
       tileRetry.current = null
       setMap(null)
@@ -121,6 +129,12 @@ export function GlobeMap() {
       m.remove()
     }
   }, [])
+
+  // Once a place's panel closes, the Earth glides back to the middle of the map.
+  const placeOpen = useAppStore((s) => s.place !== null)
+  useEffect(() => {
+    if (!placeOpen) centring.current?.recentre()
+  }, [placeOpen])
 
   return (
     <div className="map-root">

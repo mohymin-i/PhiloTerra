@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readUrlState, targetFromHash, writeUrlState } from './url'
+import { DEFAULT_VIEW, readUrlState, targetFromHash, writeUrlState } from './url'
 
 describe('URL state', () => {
   it('round-trips a full state', () => {
@@ -56,6 +56,14 @@ describe('URL state', () => {
 
   it('ignores malformed values', () => {
     expect(readUrlState('#v=abc&p=1&t=x&m=z')).toEqual({})
+  })
+
+  it('leaves the default view out, so the link fits the Earth to the screen that opens it', () => {
+    const state = { place: null, year: 2000, activeLayers: [] }
+    expect(readUrlState(writeUrlState({ ...state, view: DEFAULT_VIEW })).view).toBeUndefined()
+    // A view the map was moved to is written, even if it matches the default's numbers.
+    const moved = { ...DEFAULT_VIEW }
+    expect(readUrlState(writeUrlState({ ...state, view: moved })).view).toEqual(moved)
   })
 
   it('keeps an empty layer list, which is not the same as the defaults', () => {

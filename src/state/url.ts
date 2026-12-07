@@ -2,11 +2,19 @@
  * Mirrors the shareable parts of app state into the URL hash so any view
  * (place, moment, layers) can be bookmarked or sent to someone.
  *
- *   #v=lat,lon,zoom&p=lat,lon&t=1492.5&m=h&l=graticule,wiki
+ *   #v=lat,lon,zoom&p=lat,lon&t=1492.5&l=graticule,wiki
  */
 import { wrapLongitude, type LatLon } from '../lib/geo'
 import { DEEP_TIME_MIN_YEAR, YEAR_LIMIT } from '../time/time'
 import type { MapView, Place, Target } from './store'
+
+/**
+ * The view a link without one opens on. The map fits the whole Earth to the
+ * screen instead of using this zoom (src/map/freeArea.ts), and while the view
+ * is still this object the link leaves it out, so that it fits the screen it
+ * is opened on too.
+ */
+export const DEFAULT_VIEW: MapView = { lat: 20, lon: 0, zoom: 1.5 }
 
 export interface UrlState {
   view?: MapView
@@ -67,7 +75,9 @@ export function writeUrlState(
 ): string {
   const params = new URLSearchParams()
   const { view, place } = state
-  params.set('v', `${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(2)}`)
+  if (view !== DEFAULT_VIEW) {
+    params.set('v', `${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(2)}`)
+  }
   if (place) params.set('p', `${place.lat.toFixed(5)},${place.lon.toFixed(5)}`)
   // 6 decimals ≈ 30 s, so a shared sky or day/night view keeps its time of day.
   params.set('t', state.year.toFixed(Math.abs(state.year) < 10_000 ? 6 : 0))
