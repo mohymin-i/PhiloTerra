@@ -158,7 +158,9 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
 - **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
   [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the
   [GPlates plate model repository](https://github.com/GPlates/plate-model-repo)); maps between the
-  known ones are carried along their plates by `scripts/build-deeptime-data.ts`'s rotations
+  known ones are carried along their plates by `scripts/build-deeptime-data.ts`'s rotations; the
+  geologic periods and their colours from the
+  [International Chronostratigraphic Chart](https://stratigraphy.org/chart) (ICS, v2024/12)
 
 ## Roadmap
 

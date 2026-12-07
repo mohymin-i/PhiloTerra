@@ -93,6 +93,11 @@ export const CREDITS: Credit[] = [
         url: 'https://github.com/GPlates/plate-model-repo',
         note: 'Scotese 2016',
       },
+      {
+        name: 'International Chronostratigraphic Chart',
+        url: 'https://stratigraphy.org/chart',
+        note: 'ICS v2024/12, for the geologic periods',
+      },
     ],
   },
 ]
