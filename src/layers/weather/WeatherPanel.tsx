@@ -11,6 +11,7 @@ import {
   snap,
   temperatureProjection,
   weatherOn,
+  weatherSourceOn,
   type AnnualMean,
   type DailyWeather,
 } from '../../lib/openMeteo'
@@ -177,7 +178,7 @@ function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: num
                 d!.precip === 0 && 'no rain or snow',
               ]}
             </Separated>
-            <span className="muted small"> (ERA5 reanalysis)</span>
+            <span className="muted small"> ({weatherSourceOn(date)})</span>
           </p>
         )}
       </QueryStatus>
