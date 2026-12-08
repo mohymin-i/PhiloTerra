@@ -8,7 +8,7 @@ export const wikipediaLayer: LayerDef = {
   name: 'Wikipedia',
   category: 'Place',
   description:
-    'Wikipedia articles about landmarks near the selected place, and about the geology, flora and fauna of its area.',
+    "Wikipedia's article on the state or province of the selected place, the nearest articles about landmarks around it (short ones set apart), and articles on the geology, flora and fauna of its area.",
   Panel: WikipediaPanel,
   MapLayer: WikipediaMapLayer,
   // The geology/flora/fauna links use the countries' English names.

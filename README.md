@@ -37,8 +37,8 @@ that. Type a date to go further back, to 10,000 BCE, or switch the slider to Dee
   snowfall shown apart), climate projections, typical monthly climate and the sea state.
 - **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and past and future sea
   level, Earth at night and the day–night line.
-- **The place today:** Wikipedia articles and photos nearby, and the country's languages, capital,
-  currency and living standards.
+- **The place today:** Wikipedia's article on its state or province, the articles and photos
+  nearby, and the country's languages, capital, currency and living standards.
 - **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code
   and Wikipedia, or [one you import](#themes); metric, SI or imperial units (or each quantity on
@@ -135,7 +135,8 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
   © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - **Places:** [Photon](https://photon.komoot.io) by komoot
 - **Articles and photos:** [Wikipedia](https://www.wikipedia.org),
-  [Wikimedia Commons](https://commons.wikimedia.org)
+  [Wikimedia Commons](https://commons.wikimedia.org), and [Wikidata](https://www.wikidata.org)
+  to find the article on each state or province
 - **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
   [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org), and
   [Natural Earth](https://www.naturalearthdata.com)'s country outlines (public domain) where

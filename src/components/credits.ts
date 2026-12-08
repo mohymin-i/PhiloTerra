@@ -27,6 +27,7 @@ export const CREDITS: Credit[] = [
     sources: [
       { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
       { name: 'Wikimedia Commons', url: 'https://commons.wikimedia.org' },
+      { name: 'Wikidata', url: 'https://www.wikidata.org', note: "finds each region's article" },
     ],
   },
   {

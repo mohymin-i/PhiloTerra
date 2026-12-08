@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { natureCandidates, pickNatureLinks, plainText, wikidataArticleUrl } from './wiki'
+import { ServiceError } from './fetcher'
+import {
+  checkWikimedia,
+  chooseNearby,
+  isCalled,
+  natureCandidates,
+  pickNatureLinks,
+  plainText,
+  wikidataArticleUrl,
+  type Article,
+} from './wiki'
 // Real API answers (2026-11) for the candidate titles of two places.
 import fixture from './nature.fixture.json'
 
@@ -73,5 +83,65 @@ describe('geology, flora and fauna articles', () => {
       },
     }
     expect(pickNatureLinks(natureCandidates(['Monaco']), res)).toEqual([])
+  })
+})
+
+describe('nearby articles', () => {
+  const article = (pageId: number, words?: number): Article => ({
+    pageId,
+    title: `Page ${pageId}`,
+    url: `https://en.wikipedia.org/?curid=${pageId}`,
+    lat: 0,
+    lon: 0,
+    distanceKm: pageId,
+    words,
+  })
+
+  it('recommends the two nearest articles of 200 words or more, and sets the stubs apart', () => {
+    const articles = [
+      article(1, 150),
+      article(2, 800),
+      article(3, 199),
+      article(4, 200),
+      article(5, 5000),
+    ]
+    const { recommended, more, short } = chooseNearby(articles)
+    expect(recommended.map((a) => a.pageId)).toEqual([2, 4])
+    expect(more.map((a) => a.pageId)).toEqual([5])
+    expect(short.map((a) => a.pageId)).toEqual([1, 3])
+  })
+
+  it('keeps an article of unknown length, and leaves out the one shown above', () => {
+    const { recommended, short } = chooseNearby([article(1), article(2, 900), article(3, 50)], 2)
+    expect(recommended.map((a) => a.pageId)).toEqual([1])
+    expect(short.map((a) => a.pageId)).toEqual([3])
+  })
+})
+
+describe('the region article', () => {
+  it('takes an item only if it is called by the name, accents and case aside', () => {
+    const iledefrance = { labels: { en: { value: 'Île-de-France' } } }
+    expect(isCalled(iledefrance, 'Ile-de-France')).toBe(true)
+    expect(isCalled(iledefrance, 'Paris')).toBe(false)
+    const tibet = {
+      labels: { en: { value: 'Tibet Autonomous Region' } },
+      aliases: { en: [{ value: 'Xizang Autonomous Region' }] },
+    }
+    expect(isCalled(tibet, 'Xizang  autonomous region')).toBe(true)
+    // Wikidata is moving names that are the same in every language to "mul".
+    expect(isCalled({ labels: { mul: { value: 'Bavaria' } } }, 'Bavaria')).toBe(true)
+  })
+})
+
+describe('Wikimedia API errors', () => {
+  it('throws errors given in a successful answer, busy ones as worth retrying', () => {
+    expect(() => checkWikimedia({ query: {} })).not.toThrow()
+    const busy = () =>
+      checkWikimedia({ error: { code: 'cirrussearch-too-busy-error', info: 'Busy' } })
+    expect(busy).toThrow(ServiceError)
+    expect(busy).toThrow(expect.objectContaining({ transient: true }))
+    expect(() => checkWikimedia({ error: { code: 'badvalue' } })).toThrow(
+      expect.objectContaining({ transient: false }),
+    )
   })
 })
