@@ -16,12 +16,15 @@ import {
   snapToStep,
   stepTime,
   timeModeOf,
+  withinDaysOfNow,
   YEAR_LIMIT,
   yearToMa,
   type TimeMode,
 } from '../time/time'
 import { periodAt } from '../time/periods'
+import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
+import { useTimeHistory } from './useTimeHistory'
 
 const STEPS = 10_000
 
@@ -34,10 +37,40 @@ const GEOLOGIC_TICKS = [400, 300, 200]
 /** Arrow keys step through time at its resolution there (a slider step can be shorter). */
 const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 
+/** ⌘ on Apple devices, Ctrl elsewhere, for the shortcuts' names. */
+const MOD = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘' : 'Ctrl+'
+
 export function TimeSlider() {
+  useTimeHistory()
+  const hidden = useAppStore((s) => s.timelineHidden)
+  return hidden ? <ShowTimeline /> : <Timeline />
+}
+
+/** The hidden timeline: one button, with the date, that brings it back. */
+function ShowTimeline() {
+  const year = useAppStore((s) => s.year)
+  return (
+    <button
+      className="show-timeline panel"
+      onClick={() => useAppStore.getState().setTimelineHidden(false)}
+      aria-label={`Show the timeline (${formatYear(year)})`}
+    >
+      <ChevronIcon up />
+      <span className="time-label">{formatYear(year)}</span>
+    </button>
+  )
+}
+
+function Timeline() {
   const year = useAppStore((s) => s.year)
   const mode = timeModeOf(year)
-  const { setYear } = useAppStore.getState()
+  const { setYear, undoTime, redoTime, setTimelineHidden } = useAppStore.getState()
+  const canUndo = useAppStore(
+    (s) => s.timeHistory.past.length > 0 || s.year !== s.timeHistory.present,
+  )
+  const canRedo = useAppStore(
+    (s) => s.timeHistory.future.length > 0 && s.year === s.timeHistory.present,
+  )
   const [typed, setTyped] = useState('')
   // Why the typed date was turned away, or null.
   const [rejected, setRejected] = useState<string | null>(null)
@@ -110,7 +143,39 @@ export function TimeSlider() {
             aria-describedby={rejected ? 'date-rejected' : undefined}
           />
         </form>
-        {mode === 'historical' && <button onClick={() => setYear(nowYear())}>Now</button>}
+        <div className="time-actions">
+          {mode === 'historical' && !withinDaysOfNow(year, 1) && (
+            <button className="today" onClick={() => setYear(nowYear())}>
+              Today
+            </button>
+          )}
+          <button
+            className="icon-button"
+            onClick={undoTime}
+            disabled={!canUndo}
+            aria-label="Undo"
+            title={`Back to the moment before (${MOD}Z)`}
+          >
+            <UndoIcon />
+          </button>
+          <button
+            className="icon-button"
+            onClick={redoTime}
+            disabled={!canRedo}
+            aria-label="Redo"
+            title={`Forward again (${MOD === '⌘' ? '⇧⌘Z' : 'Ctrl+Shift+Z'})`}
+          >
+            <RedoIcon />
+          </button>
+          <button
+            className="icon-button"
+            onClick={() => setTimelineHidden(true)}
+            aria-label="Hide the timeline"
+            title="Hide the timeline"
+          >
+            <ChevronIcon />
+          </button>
+        </div>
       </div>
       <input
         type="range"

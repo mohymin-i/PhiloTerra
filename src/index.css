@@ -578,6 +578,31 @@ h3 {
   text-align: center;
   line-height: 1.5em;
 }
+/* Today, Undo, Redo and Hide, at the row's end. */
+.time-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.time-actions .today {
+  margin-right: 4px;
+}
+.time-actions .icon-button:disabled {
+  opacity: 0.35;
+  background: transparent;
+}
+/* The hidden timeline: a button with the date that brings it back. */
+.show-timeline {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+}
+.show-timeline .time-label {
+  min-width: 0;
+}
 /* Why a typed date was turned away. */
 .time-note {
   margin: 6px 0 0;

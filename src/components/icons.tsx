@@ -68,3 +68,32 @@ export function CloseIcon() {
     </Icon>
   )
 }
+
+/** A curved arrow turning back, for Undo. */
+export function UndoIcon() {
+  return (
+    <Icon size={18}>
+      <path d="M9 14 4 9l5-5" strokeLinejoin="round" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  )
+}
+
+/** A curved arrow turning forward, for Redo. */
+export function RedoIcon() {
+  return (
+    <Icon size={18}>
+      <path d="m15 14 5-5-5-5" strokeLinejoin="round" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </Icon>
+  )
+}
+
+/** A chevron pointing down (hide) or up (show). */
+export function ChevronIcon({ up = false }: { up?: boolean }) {
+  return (
+    <Icon size={18}>
+      <path d={up ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} strokeLinejoin="round" />
+    </Icon>
+  )
+}

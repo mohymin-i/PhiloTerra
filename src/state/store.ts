@@ -5,6 +5,7 @@ import { DEFAULT_UNITS, parseUnits, type Units } from '../lib/units'
 import { loadThemes, saveThemes, withTheme } from '../theme/importedThemes'
 import { SYSTEM_THEME_ID, type Theme, type ThemeChoice } from '../theme/themes'
 import { nowYear, type ClockFormat } from '../time/time'
+import { record, redo, startHistory, undo, type TimeHistory } from './timeHistory'
 import { DEFAULT_VIEW, readUrlState } from './url'
 
 export interface Place extends LatLon {
@@ -39,6 +40,10 @@ export interface AppState {
   importedThemes: readonly Theme[]
   /** Units of measurement for each quantity (per device, see src/lib/units.ts). */
   units: Units
+  /** The moments the timeline has rested on, for Undo and Redo (src/state/timeHistory.ts). */
+  timeHistory: TimeHistory
+  /** Whether the timeline is hidden down to a button (per device). */
+  timelineHidden: boolean
 
   setView(view: MapView): void
   setPlace(place: Place | null): void
@@ -56,6 +61,13 @@ export interface AppState {
   resetPreferences(): void
   /** Jump to a saved or suggested view: place, moment and layers, then fly there. */
   goTo(target: Target): void
+  /** Notes a moment the timeline came to rest on. */
+  recordTime(year: number): void
+  /** Back to the moment before; false if there is none. */
+  undoTime(): boolean
+  /** Forward to the moment last undone; false if there is none. */
+  redoTime(): boolean
+  setTimelineHidden(hidden: boolean): void
 }
 
 export interface Target {
@@ -89,14 +101,17 @@ export const DEFAULT_THEME = 'dark'
 const CLOCK_KEY = 'philoterra.clock.v1'
 const THEME_KEY = 'philoterra.theme.v1'
 const UNITS_KEY = 'philoterra.units.v1'
+const TIMELINE_KEY = 'philoterra.timelineHidden.v1'
 
 /** A new fly request (the id changes each time, so flying to the same view again still flies). */
 const flight = (s: AppState, view: MapView) => ({ ...view, id: (s.flyRequest?.id ?? 0) + 1 })
 
+const initialYear = initial.year ?? nowYear()
+
 export const useAppStore = create<AppState>()((set, get) => ({
   view: initial.view ?? DEFAULT_VIEW,
   place: initial.place ?? null,
-  year: initial.year ?? nowYear(),
+  year: initialYear,
   activeLayers: initial.activeLayers ?? DEFAULT_LAYERS,
   flyRequest: null,
   clock: readJson<unknown>(CLOCK_KEY, '24h') === '12h' ? '12h' : '24h',
@@ -106,6 +121,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
   })(),
   importedThemes: loadThemes(),
   units: parseUnits(readJson<unknown>(UNITS_KEY, null)),
+  timeHistory: startHistory(initialYear),
+  timelineHidden: readJson<unknown>(TIMELINE_KEY, false) === true,
 
   setView: (view) => set({ view }),
   setPlace: (place) => set({ place }),
@@ -154,4 +171,19 @@ export const useAppStore = create<AppState>()((set, get) => ({
       // A link without a view keeps the one on screen (which may be the default, fitted to it).
       flyRequest: t.view === s.view ? s.flyRequest : flight(s, t.view),
     })),
+  recordTime: (year) => set((s) => ({ timeHistory: record(s.timeHistory, year) })),
+  undoTime: () => {
+    const h = undo(get().timeHistory, get().year)
+    if (h) set({ timeHistory: h, year: h.present })
+    return h !== null
+  },
+  redoTime: () => {
+    const h = redo(get().timeHistory, get().year)
+    if (h) set({ timeHistory: h, year: h.present })
+    return h !== null
+  },
+  setTimelineHidden: (timelineHidden) => {
+    writeJson(TIMELINE_KEY, timelineHidden)
+    set({ timelineHidden })
+  },
 }))
