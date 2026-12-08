@@ -9,7 +9,10 @@ import { dataUrl, loadOnce } from '../lib/selfHosted'
 export interface CountryFacts {
   name: string
   capitals: string[]
+  /** Official (or recognized) languages for the whole country. */
   languages: string[]
+  /** Those official in only part of it (Hawaiian, in Hawaii), when there are any. */
+  regionalLanguages?: string[]
   currencies: { code: string; name: string }[]
 }
 
@@ -23,6 +26,28 @@ export const preloadCountries = () => countries()
 /** Facts for an ISO 3166-1 alpha-2 code, or null for a code Wikidata has none for. */
 export async function countryFacts(iso: string): Promise<CountryFacts | null> {
   return (await countries())[iso.toUpperCase()] ?? null
+}
+
+const AND = new Intl.ListFormat('en-GB', { type: 'conjunction' })
+
+/** "A, B and C", in the app's style (no comma before "and"). */
+export const andList = (names: string[]) => AND.format(names)
+
+/**
+ * A country's official languages in words: the nationwide ones, then those
+ * official in only part of it ("Dutch, English; Papiamento in part of the
+ * country"). Wikidata gives the United States only the latter. Null if it
+ * gives none at all.
+ */
+export function languagesText({ languages, regionalLanguages = [] }: CountryFacts): string | null {
+  const nationwide = languages.length > 0 ? languages.join(', ') : null
+  const regional =
+    regionalLanguages.length === 0
+      ? null
+      : regionalLanguages.length === 1
+        ? `${regionalLanguages[0]} in part of the country`
+        : `${andList(regionalLanguages)}, each in part of the country`
+  return nationwide && regional ? `${nationwide}; ${regional}` : (nationwide ?? regional)
 }
 
 /** Flag emoji from an ISO code (regional indicator symbols). */

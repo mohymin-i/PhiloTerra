@@ -1,9 +1,11 @@
 import { QueryStatus } from '../../components/ui'
 import { LineChart } from '../../components/charts/LineChart'
 import {
+  andList,
   countryFacts,
   flagEmoji,
   formatPopulation,
+  languagesText,
   indicatorSeries,
   valueAt,
   type CountryFacts,
@@ -19,12 +21,11 @@ import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
-const AND = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** Why no country is shown: nothing mapped within reach, or places on both sides of a border. */
 function noCountry(g: PlaceDetails, units: Units): string {
   if (g.borderOf) {
-    return `Near the border of ${AND.format(g.borderOf)}, too far from any mapped place to tell which side.`
+    return `Near the border of ${andList(g.borderOf)}, too far from any mapped place to tell which side.`
   }
   return `No country found within ${formatDistance(AREA_SEARCH_KM, units)}.`
 }
@@ -84,6 +85,7 @@ function Country({ iso, year }: { iso: string; year: number }) {
 }
 
 function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
+  const languages = languagesText(f)
   return (
     <dl className="facts">
       <dt>Country</dt>
@@ -96,11 +98,11 @@ function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
           <dd>{list(f.capitals)}</dd>
         </>
       )}
-      {f.languages.length > 0 && (
+      {languages && (
         <>
           <dt>Languages</dt>
           <dd>
-            {list(f.languages)}
+            {languages}
             <span className="muted small"> · official or recognized (Wikidata)</span>
           </dd>
         </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flagEmoji, formatPopulation, valueAt } from './culture'
+import { flagEmoji, formatPopulation, languagesText, valueAt } from './culture'
 
 describe('culture helpers', () => {
   it('builds flag emoji from ISO codes', () => {
@@ -23,5 +23,35 @@ describe('culture helpers', () => {
     expect(formatPopulation(58_915_656)).toBe('58.9 million')
     expect(formatPopulation(39_000)).toBe('39 thousand')
     expect(formatPopulation(812)).toBe('812')
+  })
+})
+
+describe('official languages', () => {
+  const facts = (languages: string[], regionalLanguages?: string[]) => ({
+    name: 'A country',
+    capitals: [],
+    currencies: [],
+    languages,
+    ...(regionalLanguages && { regionalLanguages }),
+  })
+
+  it('list those of the whole country', () => {
+    expect(languagesText(facts(['English', 'French']))).toBe('English, French')
+  })
+
+  it('add those official in only part of it', () => {
+    expect(languagesText(facts(['English', 'Palauan'], ['Japanese']))).toBe(
+      'English, Palauan; Japanese in part of the country',
+    )
+  })
+
+  it('say so when each is official in only part of it, as Wikidata has the United States', () => {
+    expect(languagesText(facts([], ['Hawaiian', 'Samoan', 'Spanish']))).toBe(
+      'Hawaiian, Samoan and Spanish, each in part of the country',
+    )
+  })
+
+  it('are left out when Wikidata gives none', () => {
+    expect(languagesText(facts([]))).toBeNull()
   })
 })
