@@ -33,6 +33,7 @@ PREFIX psn: <http://www.wikidata.org/prop/statement/value-normalized/>
 PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
 `
 
 /** Humans, without those whose existence is disputed, mythical characters, heroes and kings, deities and figures of scripture known from nothing else. */
@@ -44,19 +45,20 @@ const PEOPLE = `?item wdt:P31 wd:Q5 ; wikibase:sitelinks ?links .
   }`
 
 /**
- * An item's name in English or, failing that, its name for all languages
- * ("mul"): Wikidata is moving names that read the same everywhere ("Marie
- * Curie") there, leaving no English label of their own.
+ * The sources of an item's name (see nameOf): its English label and its
+ * label for all languages ("mul"), and for a person, the title of their
+ * English Wikipedia article. An item with none of them is left out.
  */
 const NAME = `OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
-  OPTIONAL { ?item rdfs:label ?mul . FILTER(LANG(?mul) = "mul") }
-  BIND(COALESCE(?en, ?mul) AS ?label)
-  FILTER(BOUND(?label))`
+  OPTIONAL { ?item rdfs:label ?mul . FILTER(LANG(?mul) = "mul") }`
+const TITLE = `OPTIONAL { ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title }`
 
 const PEOPLE_QUERY = `${PREFIXES}
-SELECT ?item ?label ?bp ?bcoord ?dp ?dcoord ?links WHERE {
+SELECT ?item ?title ?en ?mul ?bp ?bcoord ?dp ?dcoord ?links WHERE {
   ${PEOPLE}
+  ${TITLE}
   ${NAME}
+  FILTER(BOUND(?title) || BOUND(?en) || BOUND(?mul))
   OPTIONAL { ?item wdt:P19 ?bp . ?bp wdt:P625 ?bcoord }
   OPTIONAL { ?item wdt:P20 ?dp . ?dp wdt:P625 ?dcoord }
 }`
@@ -65,9 +67,10 @@ const EVENTS = `?item wikibase:sitelinks ?links ; wdt:P625 ?coord .
   FILTER(?links >= ${MIN_EVENT_SITELINKS})`
 
 const EVENTS_QUERY = `${PREFIXES}
-SELECT ?item ?label ?coord ?links WHERE {
+SELECT ?item ?en ?mul ?coord ?links WHERE {
   ${EVENTS}
   ${NAME}
+  FILTER(BOUND(?en) || BOUND(?mul))
   { ?item p:P585 ?s } UNION { ?item p:P580 ?s } UNION { ?item p:P571 ?s }
 }`
 
@@ -108,12 +111,28 @@ async function query(sparql: string): Promise<Row[]> {
 
 const qid = (uri: string) => Number(uri.match(/\/Q(\d+)>$/)?.[1] ?? NaN)
 
-/** "Plato"@en or "Marie Curie"@mul → the name (with TSV/SPARQL escapes undone). */
+/** "Plato"@en → Plato (with TSV/SPARQL escapes undone). */
 function label(cell: string): string {
   const m = cell.match(/^"(.*)"(@[\w-]+)?$/)
   return (m ? m[1] : cell).replace(/\\(["\\tn])/g, (_, c) =>
     c === 't' ? '\t' : c === 'n' ? ' ' : c,
   )
+}
+
+/**
+ * An item's name. A person goes by their English Wikipedia title, without a
+ * disambiguator ("Aílton (footballer, born 1973)" → Aílton): the name English
+ * readers know ("Cardinal Richelieu"), and safer, as moving a page takes an
+ * established account, while Wikidata labels, open to anyone, carry
+ * vandalism a snapshot can catch ("Niki pls" for Niki Lauda). Places and
+ * events keep their labels, which leave out what the map shows ("Terry",
+ * not "Terry, Mississippi"). Failing those, the English label, then the one
+ * for all languages ("mul"), where Wikidata is moving names that read the
+ * same everywhere.
+ */
+function nameOf(row: Row): string {
+  if (row.title) return label(row.title).replace(/ \([^)]*\)$/, '')
+  return label(row.en || row.mul)
 }
 
 /** A year known exactly, or the first and last it may be ([1101, 1200] for "12th century"; [1350, 1350] for "c. 1350"). */
@@ -265,7 +284,7 @@ async function buildPeople() {
     if (birth !== null && death !== null) {
       const [shortest, longest] = [firstOf(death) - lastOf(birth), lastOf(death) - firstOf(birth)]
       if (longest < 0 || shortest > LONGEST_LIFE) {
-        impossible.push(`${label(x.label)} (${birth} to ${death})`)
+        impossible.push(`${nameOf(x)} (${birth} to ${death})`)
         continue
       }
     }
@@ -273,7 +292,7 @@ async function buildPeople() {
       points: [bc, dc].filter((p): p is [number, number] => !!p),
       row: [
         id,
-        label(x.label),
+        nameOf(x),
         birth,
         death,
         bc ? round(bc[0]) : null,
@@ -338,7 +357,7 @@ async function buildEvents() {
       points: [c],
       row: [
         id,
-        label(x.label),
+        nameOf(x),
         FOUNDED[id] ?? first.date,
         first.kind,
         round(c[0]),
