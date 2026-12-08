@@ -3,6 +3,7 @@ import {
   createFetcher,
   FetchError,
   FetchTimeout,
+  ServiceError,
   type CacheEntry,
   type PersistentCache,
 } from './fetcher'
@@ -131,6 +132,24 @@ describe('fetcher retries', () => {
     const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
     expect(await fetchJson('https://example.com/a')).toEqual({ ok: 1 })
     expect(await fetchJson('https://example.com/b')).toEqual({ ok: 2 })
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+  })
+
+  it('neither caches nor returns a response its check rejects, asking again if the service says so', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'busy' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+      .mockResolvedValueOnce(jsonResponse({ error: 'bad' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 2 }))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    const check = (d: unknown) => {
+      const error = (d as { error?: string }).error
+      if (error) throw new ServiceError(error, error === 'busy')
+    }
+    expect(await fetchJson('https://example.com/a', { check })).toEqual({ ok: 1 })
+    await expect(fetchJson('https://example.com/b', { check })).rejects.toThrow('bad')
+    expect(await fetchJson('https://example.com/b', { check })).toEqual({ ok: 2 })
     expect(fetchImpl).toHaveBeenCalledTimes(4)
   })
 

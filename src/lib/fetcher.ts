@@ -74,6 +74,24 @@ export interface FetchOptions {
   /** How long a response stays valid. Defaults to one day. */
   ttlMs?: number
   init?: RequestInit
+  /**
+   * Throws if a response that parsed is still a failure (APIs that answer
+   * errors with HTTP 200, as Wikimedia's do), so it is neither cached nor
+   * returned. A failure the server calls temporary is asked again once.
+   */
+  check?: (data: unknown) => void
+}
+
+/** A service's own report, in a successful HTTP response, that it failed. */
+export class ServiceError extends Error {
+  /** The service is overloaded: asking again shortly may work. */
+  readonly transient: boolean
+
+  constructor(message: string, transient = false) {
+    super(message)
+    this.name = 'ServiceError'
+    this.transient = transient
+  }
 }
 
 export const MINUTE = 60_000
@@ -112,7 +130,8 @@ function isTransient(error: unknown): boolean {
   return (
     error instanceof TypeError ||
     error instanceof FetchTimeout ||
-    (error instanceof FetchError && (error.status >= 500 || error.status === 429))
+    (error instanceof FetchError && (error.status >= 500 || error.status === 429)) ||
+    (error instanceof ServiceError && error.transient)
   )
 }
 
@@ -287,7 +306,9 @@ export function createFetcher(deps: FetcherDeps = {}) {
     const request = async () => {
       await waitForSlot(host)
       const bytes = await download(fetchImpl, url, { ...opts.init, headers }, timeoutMs)
-      return JSON.parse(new TextDecoder().decode(bytes)) as T
+      const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes))
+      opts.check?.(parsed)
+      return parsed as T
     }
     // Free services drop the odd request; one quiet retry saves a "Try again".
     const data = await request().catch(async (e: unknown) => {
