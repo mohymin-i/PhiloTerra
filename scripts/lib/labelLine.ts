@@ -4,7 +4,9 @@
  * the Andes, or at one point inside it when it is not. The curve follows
  * the area's main axis (the principal axis of points spread evenly over
  * it), bent by a parabola fitted to them, so an arc such as the Himalayas
- * gets a curved name.
+ * gets a curved name. Where the parabola leaves the area (the Andes bend
+ * twice), the curve runs down the area's middle slice by slice instead;
+ * where that leaves it too (an L-shaped plain, a hole), the name goes at a point.
  */
 import type { Position } from 'geojson'
 import { inPart, labelPoint } from '../../src/lib/polygons.ts'
@@ -83,16 +85,48 @@ export function labelGeometry(rings: Position[][]): LabelGeometry {
   const sorted = [...u].sort((p, q) => p - q)
   const from = sorted[Math.floor(n * 0.08)]
   const to = sorted[Math.floor(n * 0.92)]
-  const coordinates: Position[] = []
-  for (let i = 0; i < VERTICES; i++) {
-    const uu = from + ((to - from) * i) / (VERTICES - 1)
-    const vv = a * uu * uu + b * uu + d
-    const x = mx + uu * c - vv * s
-    const y = my + uu * s + vv * c
-    coordinates.push(round([lon0 + x / k, lat0 + y]))
+  const along = Array.from(
+    { length: VERTICES },
+    (_, i) => from + ((to - from) * i) / (VERTICES - 1),
+  )
+
+  const toLonLat = (uu: number, vv: number): Position => [
+    lon0 + (mx + uu * c - vv * s) / k,
+    lat0 + my + uu * s + vv * c,
+  ]
+  const inside = (line: Position[]) => line.every(([lon, lat]) => inPart(lon, lat, rings))
+  const parabola = along.map((uu) => toLonLat(uu, a * uu * uu + b * uu + d))
+  if (inside(parabola)) return lineString(parabola)
+  const middle = middleLine(u, v, along)
+  if (middle) {
+    const line = middle.map((vv, i) => toLonLat(along[i], vv))
+    if (inside(line)) return lineString(line)
   }
-  // West to east, so the name reads left to right.
-  if (coordinates[0][0] > coordinates[VERTICES - 1][0]) coordinates.reverse()
+  return point
+}
+
+/**
+ * The middle of the area across its axis at each point along it: the median
+ * offset of the samples in each slice, smoothed once so the name bends
+ * gently. Null if a slice is empty (the area breaks along its length).
+ */
+function middleLine(u: number[], v: number[], along: number[]): number[] | null {
+  const half = (along[1] - along[0]) / 2
+  const raw: number[] = []
+  for (const at of along) {
+    const slice = v.filter((_, i) => Math.abs(u[i] - at) <= half).sort((p, q) => p - q)
+    if (slice.length === 0) return null
+    raw.push(slice[Math.floor(slice.length / 2)])
+  }
+  return raw.map((vv, i) =>
+    i === 0 || i === raw.length - 1 ? vv : (raw[i - 1] + 2 * vv + raw[i + 1]) / 4,
+  )
+}
+
+/** West to east, so the name reads left to right. */
+function lineString(line: Position[]): LabelGeometry {
+  const coordinates = line.map(round)
+  if (coordinates[0][0] > coordinates[coordinates.length - 1][0]) coordinates.reverse()
   return { type: 'LineString', coordinates }
 }
 
