@@ -24,7 +24,7 @@ describe('themes', () => {
     expect(resolveTheme('a-theme-since-removed', true)).toBe(LIGHT_THEME)
   })
 
-  it('read an imported theme in VS Code’s shape, filling in what it leaves out', () => {
+  it('read a theme in PhiloTerra’s tokens, filling in what it leaves out', () => {
     const theme = parseTheme(
       {
         name: ' Solarized ',
@@ -32,8 +32,7 @@ describe('themes', () => {
         colors: {
           accent: '#b58900',
           'panel.background': 'rgba(253, 246, 227, 0.9)',
-          'editor.background': '#fdf6e3', // a VS Code token PhiloTerra doesn't use
-          foreground: 'url(https://example.com/x)', // not a colour
+          'editor.background': '#fdf6e3', // a VS Code token PhiloTerra doesn't have
         },
       },
       'custom-1',
@@ -49,5 +48,12 @@ describe('themes', () => {
     expect(() => parseTheme(null, 'x')).toThrow()
     expect(() => parseTheme({ type: 'dark' }, 'x')).toThrow(/name/)
     expect(() => parseTheme({ name: 'Neon', type: 'neon' }, 'x')).toThrow(/type/)
+  })
+
+  it('refuse a colour that isn’t one rather than use another', () => {
+    for (const foreground of ['url(https://example.com/x)', '#12345', 'rgb(1, 2)', '', null, 7]) {
+      const theme = { name: 'Broken', type: 'dark', colors: { foreground } }
+      expect(() => parseTheme(theme, 'x')).toThrow(/“foreground” has to be a colour/)
+    }
   })
 })

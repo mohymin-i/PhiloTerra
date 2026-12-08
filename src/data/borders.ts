@@ -6,16 +6,9 @@
  * border changes. Each file holds a run of consecutive periods
  * (borderPeriods.ts, written by the build).
  */
-import type {
-  Feature,
-  FeatureCollection,
-  MultiLineString,
-  MultiPolygon,
-  Polygon,
-  Position,
-} from 'geojson'
+import type { Feature, FeatureCollection, MultiLineString, MultiPolygon, Polygon } from 'geojson'
 import { DAY, fetchJson } from '../lib/fetcher'
-import { inRing } from '../lib/polygons'
+import { inPart } from '../lib/polygons'
 import { dataUrl } from '../lib/selfHosted'
 import { BORDER_FILES, BORDER_PERIODS, BORDERS_END } from './borderPeriods'
 import { borderFileName } from './bordersShared'
@@ -133,11 +126,6 @@ export async function loadBorders(period: number): Promise<BorderSnapshot> {
   return read(period)
 }
 
-function inPolygon(lon: number, lat: number, rings: Position[][]): boolean {
-  if (!rings.length || !inRing(lon, lat, rings[0])) return false
-  return !rings.slice(1).some((hole) => inRing(lon, lat, hole))
-}
-
 /** The polity containing a point, if any. */
 export function borderAt(
   borders: Borders,
@@ -148,7 +136,7 @@ export function borderAt(
     const g = f.geometry
     if (!g) continue
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
-    if (polys.some((p) => inPolygon(lon, lat, p))) return f
+    if (polys.some((p) => inPart(lon, lat, p))) return f
   }
   return null
 }

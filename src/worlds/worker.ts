@@ -33,9 +33,10 @@ import {
   type ClimateRaster,
   type WorldRaster,
 } from './tiles'
-import { riverLines, worldVectors } from './vectors'
+import { currentLines, riverLines, worldVectors } from './vectors'
 import { koppen, ZONE_CODES } from './biomes'
 import { computeClimate, type Climate } from './climate'
+import { oceanCurrents, type Currents } from './currents'
 import { hydrology, type Hydrology } from './hydrology'
 
 /** Raster samples every ~0.35°, finer than the grid, so blending between them adds nothing visible. */
@@ -54,7 +55,7 @@ interface Current {
   /** The build request, until the history's first frame comes to answer it. */
   buildId: number | null
   /** Climates (and where their water goes) worked out, by frame and climate settings (most recent last). */
-  climates: Map<string, { climate: Climate; water: Hydrology; raster: ClimateRaster }>
+  climates: Map<string, ClimateEntry>
   radiusKm: number
   frames: Frame[]
   /** Plate colour slots per frame, each kept from the frame before where it can be. */
@@ -63,6 +64,14 @@ interface Current {
   regions: FrameRegions[]
   rasters: Map<number, WorldRaster>
   detail: Noise3
+}
+
+interface ClimateEntry {
+  climate: Climate
+  water: Hydrology
+  raster: ClimateRaster
+  /** The ocean currents its winds drive, once asked for (null: a tidally locked world has none). */
+  currents?: Currents | null
 }
 
 let grid: Grid | null = null
@@ -200,10 +209,25 @@ function climateOf(c: Current, frame: number, settings: string) {
     lakeLevel: rasterizeNearest(plan!, water.lakeLevel),
     lake: rasterizeNearest(plan!, water.lake),
   }
-  const entry = { climate, water, raster }
+  const entry: ClimateEntry = { climate, water, raster }
   c.climates.set(id, entry)
   if (c.climates.size > CLIMATE_CACHE) c.climates.delete(c.climates.keys().next().value!)
   return entry
+}
+
+/** The ocean currents for a frame and climate settings, worked out once with its climate and kept. */
+function currentsOf(c: Current, frame: number, settings: string): Currents | null {
+  const entry = climateOf(c, frame, settings)
+  if (entry.currents === undefined) {
+    const params = withClimate(c.params, settings)
+    entry.currents = oceanCurrents(
+      grid!,
+      c.frames[frame].elevation,
+      derive(params),
+      params.dayHours,
+    )
+  }
+  return entry.currents
 }
 
 type TileRequest = Extract<WorkerRequest, { type: 'tile' }>
@@ -325,6 +349,14 @@ scope.onmessage = (e) => {
         type: 'rivers',
         rivers: riverLines(grid!, c.frames[request.frame].elevation, water),
       })
+    } else if (request.type === 'currents') {
+      const c = currentWorld(request.key, request.frame)
+      const currents = currentsOf(c, request.frame, request.climate)
+      scope.postMessage({
+        id: request.id,
+        type: 'currents',
+        currents: currents && currentLines(currents),
+      })
     } else if (request.type === 'vectors') {
       const c = currentWorld(request.key, request.frame)
       const frame = c.frames[request.frame]
@@ -352,6 +384,7 @@ scope.onmessage = (e) => {
           climate,
           water,
           c.regions[request.frame],
+          () => currentsOf(c, request.frame, request.climate),
         ),
       })
     }

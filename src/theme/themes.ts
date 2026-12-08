@@ -2,9 +2,9 @@
  * Colour themes, shaped like VS Code's: a name, whether the theme is light or
  * dark, and colours by token name ("panel.background", "textLink.foreground").
  * The CSS reads each token as a custom property (COLOR_TOKENS), so a theme is
- * only values: one a user imports later (checked by `parseTheme`) works just
- * like the built-in ones. The map's own style and the planetarium's night sky
- * keep their colours in every theme.
+ * only values: one a user imports (importTheme.ts) works just like the
+ * built-in ones. The map's own style and the planetarium's night sky keep
+ * their colours in every theme.
  *
  * The built-in themes mix VS Code and Wikipedia: the app's chrome (menus,
  * buttons, focus, the time slider) takes VS Code's Dark Modern and Light
@@ -12,6 +12,7 @@
  * article, with its link blue, grey rules and boxes (Vector 2022 and Codex,
  * night mode for Dark). The serif article headings are in index.css.
  */
+import { parseColor } from './color'
 
 /** Theme tokens and the CSS custom properties that carry them (defaults in index.css). */
 export const COLOR_TOKENS = {
@@ -129,6 +130,9 @@ export const LIGHT_THEME: Theme = {
 
 export const BUILT_IN_THEMES: readonly Theme[] = [DARK_THEME, LIGHT_THEME]
 
+/** The built-in theme of each type, for the colours an imported one leaves out. */
+export const BASE_THEMES = { dark: DARK_THEME, light: LIGHT_THEME } as const
+
 /** The theme choice that follows the device's light/dark setting. */
 export const SYSTEM_THEME_ID = 'system'
 
@@ -136,7 +140,7 @@ export const SYSTEM_THEME_ID = 'system'
 export type ThemeChoice = string
 
 /**
- * The theme for a choice, among `themes` (built-in, and later imported ones).
+ * The theme for a choice, among `themes` (built-in and imported ones).
  * An unknown id (a theme since removed) falls back to the device's setting.
  */
 export function resolveTheme(
@@ -149,27 +153,34 @@ export function resolveTheme(
   return prefersLight ? LIGHT_THEME : DARK_THEME
 }
 
-const isColor = (v: unknown): v is string =>
-  typeof v === 'string' && v.length < 64 && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim())
+/** A problem with a theme, worded for the person importing it. */
+export class ThemeError extends Error {}
 
 /**
- * A theme from user-supplied JSON in VS Code's shape ({ name, type, colors }),
- * for importing custom themes. Colours it leaves out come from the built-in
- * theme of its type; unknown tokens and values that aren't plain colours are
- * ignored. Throws if it isn't a theme at all.
+ * A theme from JSON with PhiloTerra's own tokens ({ name, type, colors }).
+ * Colours it leaves out come from the built-in theme of its type, and tokens
+ * PhiloTerra doesn't have are skipped. Throws a ThemeError if it isn't a
+ * theme, or if one of its colours isn't a colour.
  */
 export function parseTheme(json: unknown, id: string): Theme {
-  if (typeof json !== 'object' || json === null) throw new Error('A theme is a JSON object')
+  if (typeof json !== 'object' || json === null) throw new ThemeError('A theme is a JSON object.')
   const { name, type, colors } = json as Record<string, unknown>
-  if (typeof name !== 'string' || !name.trim()) throw new Error('A theme needs a "name"')
-  if (type !== 'light' && type !== 'dark') throw new Error('A theme\'s "type" is "light" or "dark"')
-  const base = type === 'light' ? LIGHT_THEME : DARK_THEME
+  if (typeof name !== 'string' || !name.trim()) throw new ThemeError('A theme needs a “name”.')
+  if (type !== 'light' && type !== 'dark') {
+    throw new ThemeError('A theme’s “type” has to be “light” or “dark”.')
+  }
   const own =
     typeof colors === 'object' && colors !== null ? (colors as Record<string, unknown>) : {}
-  const merged = { ...base.colors }
+  const merged = { ...BASE_THEMES[type].colors }
   for (const token of Object.keys(COLOR_TOKENS) as ColorToken[]) {
     const value = own[token]
-    if (isColor(value)) merged[token] = value.trim()
+    if (value === undefined) continue
+    if (typeof value !== 'string' || !parseColor(value)) {
+      throw new ThemeError(
+        `“${token}” has to be a colour such as #1f1f1f or rgba(31, 31, 31, 0.9), not ${JSON.stringify(value)}.`,
+      )
+    }
+    merged[token] = value.trim()
   }
   return { id, name: name.trim(), type, colors: merged }
 }

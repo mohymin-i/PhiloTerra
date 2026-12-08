@@ -2,7 +2,8 @@
  * Weather and climate from Open-Meteo (free for non-commercial use, no key).
  *
  * Cost control: coordinates snap to a 0.25° grid (the resolution of the
- * ERA5 reanalysis behind the archive), and projections are cached for a year.
+ * ERA5 reanalysis the archive is read from), and projections are cached for
+ * a year.
  * Open-Meteo counts long date ranges as many calls, so climate normals are
  * self-hosted instead (src/data/climate.ts).
  */
@@ -143,23 +144,35 @@ export async function forecast(lat: number, lon: number): Promise<Forecast> {
 /** Days before today that the forecast API still serves (the archive lags ~5 days). */
 const RECENT_DAYS = 90
 
-/** Recorded weather on one day since 1940 (ERA5 reanalysis, or recent model data). */
+/** Whether a past day (YYYY-MM-DD) is recent enough to come from the forecast API. */
+function isRecentDay(date: string): boolean {
+  return (Date.now() - Date.parse(`${date}T00:00:00Z`)) / DAY < RECENT_DAYS
+}
+
+/** Where `weatherOn` reads a day from, to credit it. */
+export function weatherSourceOn(date: string): string {
+  return isRecentDay(date) ? 'from weather models' : 'ERA5 reanalysis'
+}
+
+/**
+ * Recorded weather on one day since 1940: the ERA5 reanalysis (ERA5-Land
+ * over land), asked for by name, as the archive's default switches to ECMWF
+ * forecasts from 2017; days too recent for the archive come from the
+ * forecast API's weather models.
+ */
 export async function weatherOn(
   lat: number,
   lon: number,
   date: string,
 ): Promise<DailyWeather | null> {
-  const ageDays = (Date.now() - Date.parse(`${date}T00:00:00Z`)) / DAY
-  const base =
-    ageDays < RECENT_DAYS
-      ? 'https://api.open-meteo.com/v1/forecast'
-      : 'https://archive-api.open-meteo.com/v1/archive'
+  const recent = isRecentDay(date)
+  const base = recent
+    ? 'https://api.open-meteo.com/v1/forecast?'
+    : 'https://archive-api.open-meteo.com/v1/archive?models=era5_seamless&'
   const url =
-    `${base}?${grid(lat, lon)}&start_date=${date}&end_date=${date}` +
+    `${base}${grid(lat, lon)}&start_date=${date}&end_date=${date}` +
     `&daily=weather_code,${DAILY_VARS}&timezone=auto`
-  const r = await fetchJson<{ daily?: DailyBlock }>(url, {
-    ttlMs: ageDays < RECENT_DAYS ? 6 * HOUR : 365 * DAY,
-  })
+  const r = await fetchJson<{ daily?: DailyBlock }>(url, { ttlMs: recent ? 6 * HOUR : 365 * DAY })
   return r.daily ? (toDaily(r.daily)[0] ?? null) : null
 }
 

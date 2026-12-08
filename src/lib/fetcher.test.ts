@@ -3,6 +3,7 @@ import {
   createFetcher,
   FetchError,
   FetchTimeout,
+  ServiceError,
   type CacheEntry,
   type PersistentCache,
 } from './fetcher'
@@ -134,6 +135,55 @@ describe('fetcher retries', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(4)
   })
 
+  it('neither caches nor returns a response its check rejects, asking again if the service says so', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'busy' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+      .mockResolvedValueOnce(jsonResponse({ error: 'bad' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 2 }))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    const check = (d: unknown) => {
+      const error = (d as { error?: string }).error
+      if (error) throw new ServiceError(error, error === 'busy')
+    }
+    expect(await fetchJson('https://example.com/a', { check })).toEqual({ ok: 1 })
+    await expect(fetchJson('https://example.com/b', { check })).rejects.toThrow('bad')
+    expect(await fetchJson('https://example.com/b', { check })).toEqual({ ok: 2 })
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+  })
+
+  it('gives up after one retry while a service stays busy, and asks afresh next time', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'busy' }))
+    const cache = memoryCache()
+    const { fetchJson } = createFetcher({ fetchImpl, cache, retryDelayMs: 0 })
+    const check = () => {
+      throw new ServiceError('busy', true)
+    }
+    await expect(fetchJson('https://example.com/a', { check })).rejects.toThrow(ServiceError)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    await expect(fetchJson('https://example.com/a', { check })).rejects.toThrow(ServiceError)
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+    expect(cache.entries.size).toBe(0)
+  })
+
+  it('shares one checked request between callers asking at once', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'bad' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null })
+    const check = (d: unknown) => {
+      if ((d as { error?: string }).error) throw new ServiceError('bad')
+    }
+    const both = await Promise.allSettled([
+      fetchJson('https://example.com/a', { check }),
+      fetchJson('https://example.com/a', { check }),
+    ])
+    expect(both.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    expect(await fetchJson('https://example.com/a', { check })).toEqual({ ok: 1 })
+  })
+
   it('does not retry a request the server refused (4xx)', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, 404))
     const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
@@ -163,6 +213,72 @@ describe('fetcher retries', () => {
     expect((fetchImpl.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
     expect(await fetchJson('https://example.com/x')).toEqual({ ok: true })
     expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('reads a JSON response however long it takes, as long as it keeps arriving', async () => {
+    vi.useFakeTimers()
+    let feed!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (feed = c) })
+    const fetchImpl = vi.fn(async () => new Response(body))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, timeoutMs: 1000 })
+    const data = fetchJson('https://example.com/big.json')
+    // A big file on a slow or busy connection: well past the limit in all, never stalled.
+    for (const part of ['{"ok"', ':', 'true}']) {
+      await vi.advanceTimersByTimeAsync(900)
+      feed.enqueue(new TextEncoder().encode(part))
+    }
+    feed.close()
+    expect(await data).toEqual({ ok: true })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('downloads a file however long it takes, as long as it keeps arriving', async () => {
+    vi.useFakeTimers()
+    let feed!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (feed = c) })
+    const fetchImpl = vi.fn(async () => new Response(body))
+    const { fetchFile } = createFetcher({ fetchImpl, cache: null, timeoutMs: 1000 })
+    const file = fetchFile('https://example.com/grid.bin')
+    for (const byte of [1, 2, 3]) {
+      await vi.advanceTimersByTimeAsync(900)
+      feed.enqueue(new Uint8Array([byte]))
+    }
+    feed.close()
+    expect([...new Uint8Array(await file)]).toEqual([1, 2, 3])
+  })
+
+  it('gives up on a file download that stalls, and asks once more', async () => {
+    vi.useFakeTimers()
+    const stalling = () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => c.enqueue(new Uint8Array([1])), // then nothing more
+      })
+      return Promise.resolve(new Response(body))
+    }
+    const fetchImpl = vi
+      .fn()
+      .mockImplementationOnce(stalling)
+      .mockImplementationOnce(stalling)
+      .mockResolvedValueOnce(new Response(new Uint8Array([7, 8])))
+    const { fetchFile } = createFetcher({
+      fetchImpl,
+      cache: null,
+      retryDelayMs: 10,
+      timeoutMs: 1000,
+    })
+    const first = fetchFile('https://example.com/grid.bin').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(1000 + 10 + 1000)
+    expect(await first).toBeInstanceOf(FetchTimeout)
+    // The stalled download was stopped, not left running.
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+    expect([...new Uint8Array(await fetchFile('https://example.com/grid.bin'))]).toEqual([7, 8])
+  })
+
+  it('throws FetchError for a file the server refuses, without retrying', async () => {
+    const fetchImpl = vi.fn(async () => new Response('gone', { status: 404 }))
+    const { fetchFile } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
+    await expect(fetchFile('https://example.com/grid.bin')).rejects.toBeInstanceOf(FetchError)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   it('asks the network when the on-device cache is too slow to answer', async () => {
@@ -213,5 +329,18 @@ describe('fetcher memory limits', () => {
     }
     await createFetcher({ cache, now: () => 10, appOrigin: 'https://app.example' }).prune()
     expect([...store.keys()]).toEqual(['https://example.com/fresh'])
+  })
+
+  it('clears memory and on-device copies, so the next request goes to the network', async () => {
+    const cache = { ...memoryCache(), clear: async () => cache.entries.clear() }
+    const fetchImpl = vi.fn(async () => jsonResponse({ a: 1 }))
+    const fetcher = createFetcher({ fetchImpl, cache })
+    await fetcher.fetchJson('https://example.com/x')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(cache.entries.size).toBe(1)
+    await fetcher.clear()
+    expect(cache.entries.size).toBe(0)
+    await fetcher.fetchJson('https://example.com/x')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 })

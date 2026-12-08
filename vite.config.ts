@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -13,4 +13,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1500 },
   // MapLibre's worker is an ES module (see src/map/maplibreWorker.ts).
   worker: { format: 'es' },
+  // Some tests build whole worlds: 3–4 s on a laptop, over Vitest's 5 s limit
+  // on a busy CI runner.
+  test: { testTimeout: 30_000 },
 })

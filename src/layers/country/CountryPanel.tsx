@@ -1,22 +1,34 @@
 import { QueryStatus } from '../../components/ui'
 import { LineChart } from '../../components/charts/LineChart'
 import {
+  andList,
   countryFacts,
+  currenciesText,
   flagEmoji,
   formatPopulation,
+  languagesText,
   indicatorSeries,
   valueAt,
   type CountryFacts,
   type Point,
 } from '../../data/culture'
 import { coordKey } from '../../lib/geo'
-import { reverseGeocodeDetails } from '../../lib/geocode'
+import { reverseGeocodeDetails, type PlaceDetails } from '../../lib/geocode'
 import { useQuery } from '../../lib/useQuery'
-import { formatCalendarYear } from '../../time/time'
+import { formatCalendarYear, withinDaysOfNow } from '../../time/time'
 import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+/**
+ * Why no country is shown: the point is in no country's outline and
+ * nothing mapped near it is in one either.
+ */
+function noCountry(g: PlaceDetails): string {
+  const near = g.borderOf ? `, near ${andList(g.borderOf)}` : ''
+  return `In no country${near}: open sea, Antarctica or disputed land.`
+}
 
 export function CountryPanel({ place, year }: PanelProps) {
   // Same cached request the place name uses: no extra network cost.
@@ -24,7 +36,7 @@ export function CountryPanel({ place, year }: PanelProps) {
     reverseGeocodeDetails(place.lat, place.lon),
   )
   return (
-    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty="Not inside a country.">
+    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty={noCountry}>
       {(g) => <Country iso={g.countryCode!} year={year} />}
     </QueryStatus>
   )
@@ -44,7 +56,13 @@ function Country({ iso, year }: { iso: string; year: number }) {
   return (
     <>
       <QueryStatus query={facts} isEmpty={(f) => f === null} empty="">
-        {(f) => <Facts iso={iso} f={f!} />}
+        {(f) => (
+          <>
+            {/* At another time the capital, currency or country itself may have been another. */}
+            {!withinDaysOfNow(year, 365) && <h4>Today</h4>}
+            <Facts iso={iso} f={f!} />
+          </>
+        )}
       </QueryStatus>
       <QueryStatus
         query={population}
@@ -66,6 +84,9 @@ function Country({ iso, year }: { iso: string; year: number }) {
 }
 
 function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
+  const languages = languagesText(f)
+  const currencies = currenciesText(f)
+  const currencyCount = f.currencies.length + (f.regionalCurrencies?.length ?? 0)
   return (
     <dl className="facts">
       <dt>Country</dt>
@@ -78,19 +99,19 @@ function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
           <dd>{list(f.capitals)}</dd>
         </>
       )}
-      {f.languages.length > 0 && (
+      {languages && (
         <>
           <dt>Languages</dt>
           <dd>
-            {list(f.languages)}
+            {languages}
             <span className="muted small"> · official or recognized (Wikidata)</span>
           </dd>
         </>
       )}
-      {f.currencies.length > 0 && (
+      {currencies && (
         <>
-          <dt>Currency</dt>
-          <dd>{f.currencies.map((c) => `${c.name} (${c.code})`).join(', ')}</dd>
+          <dt>{currencyCount > 1 ? 'Currencies' : 'Currency'}</dt>
+          <dd>{currencies}</dd>
         </>
       )}
     </dl>

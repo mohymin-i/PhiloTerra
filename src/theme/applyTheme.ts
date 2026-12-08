@@ -1,5 +1,5 @@
 import { useAppStore } from '../state/store'
-import { COLOR_TOKENS, resolveTheme, type ColorToken, type Theme } from './themes'
+import { BUILT_IN_THEMES, COLOR_TOKENS, resolveTheme, type ColorToken, type Theme } from './themes'
 
 /** Sets a theme's colours as the CSS custom properties the stylesheet reads. */
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
@@ -21,10 +21,13 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
  */
 export function startThemeSync(): () => void {
   const media = window.matchMedia('(prefers-color-scheme: light)')
-  const apply = () => applyTheme(resolveTheme(useAppStore.getState().theme, media.matches))
+  const apply = () => {
+    const { theme, importedThemes } = useAppStore.getState()
+    applyTheme(resolveTheme(theme, media.matches, [...BUILT_IN_THEMES, ...importedThemes]))
+  }
   apply()
   const unsubscribe = useAppStore.subscribe((s, prev) => {
-    if (s.theme !== prev.theme) apply()
+    if (s.theme !== prev.theme || s.importedThemes !== prev.importedThemes) apply()
   })
   media.addEventListener('change', apply)
   return () => {

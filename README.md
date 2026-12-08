@@ -23,23 +23,28 @@
 Pick a place on the globe and a moment on the time slider. The panel for that place, and the map
 layers, follow the moment you choose. The slider runs from 4000 BCE to today and steps as finely as
 the records go: by the day from 1700, the month from 1400, the year from 1 CE and the decade before
-that. Type a date to go further back, to 10,000 BCE.
+that. Type a date to go further back, to 10,000 BCE, or switch the slider to Deep time.
 
 - **History:** borders of countries and empires for the year (one country per place, with
   overlapping claims resolved), the notable people born or died nearby, and the events and
   foundings around that time.
+- **Deep time:** the Earth's continents, seas and mountains from 540 million years ago until
+  history begins, 12,000 years ago, from maps drawn by geologists, with where a place's ground lay
+  then and what it was: sea floor, shallow sea, lowland or mountains.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
 - **Weather and climate:** the forecast, the recorded weather on any day since 1940 (rain and
   snowfall shown apart), climate projections, typical monthly climate and the sea state.
 - **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and past and future sea
   level, Earth at night and the day–night line.
-- **The place today:** Wikipedia articles and photos nearby, and the country's languages, capital,
-  currency and living standards.
-- **Wandering:** search, curated highlights, Surprise me, saved views, and a link for every view.
-- **Settings:** a light or dark theme (or the device's) in a look borrowed from VS Code and
-  Wikipedia, metric, SI or imperial units (or each quantity on its own, under Advanced), and a
-  12- or 24-hour clock.
+- **The place today:** Wikipedia's article on its state or province, the articles and photos
+  nearby, and the country's languages, capital, currency and living standards.
+- **Wandering:** search, curated highlights, Surprise me, saved views, a link for every view, and
+  Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
+- **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code
+  and Wikipedia, or [one you import](#themes); metric, SI or imperial units (or each quantity on
+  its own); a 12- or 24-hour clock; clearing the data kept on the device; and the sources the app is
+  built on.
 
 It is free, needs no account or API keys, and works with touch on phones and tablets. It loads only
 what's on screen, keeps what it has fetched on the device, and retries what a bad connection drops.
@@ -62,6 +67,31 @@ Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm sta
 | `--prod`    | Build the optimised version and serve that (what you'd deploy) |
 | `--lan`     | Also serve on your local network, e.g. to try it on your phone |
 | `--no-open` | Don't open a browser tab                                       |
+
+## Themes
+
+Settings › Import a theme… reads a VS Code colour theme file (`.json`) and keeps it on your device.
+To get one from VS Code, choose the theme there, run **Developer: Generate Color Theme From Current
+Settings** and save the result. PhiloTerra takes the theme's backgrounds, text, links and errors,
+fills in the rest to match, and adjusts any colour that would be too faint to read.
+
+To set every colour yourself, write a file with PhiloTerra's own tokens, listed in
+[`src/theme/themes.ts`](src/theme/themes.ts). It needs a `type` and a `background`; what it leaves
+out comes from the built-in theme of that type. Importing a theme of the same name replaces it.
+
+```json
+{
+  "name": "Sand",
+  "type": "light",
+  "colors": {
+    "background": "#fdf6e3",
+    "panel.background": "rgba(253, 246, 227, 0.95)",
+    "foreground": "#4c5c62",
+    "accent": "#765900",
+    "textLink.foreground": "#765900"
+  }
+}
+```
 
 ## How it's built
 
@@ -106,9 +136,12 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
   © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - **Places:** [Photon](https://photon.komoot.io) by komoot
 - **Articles and photos:** [Wikipedia](https://www.wikipedia.org),
-  [Wikimedia Commons](https://commons.wikimedia.org)
+  [Wikimedia Commons](https://commons.wikimedia.org), and [Wikidata](https://www.wikidata.org)
+  to find the article on each state or province
 - **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
-  [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org)
+  [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org), and
+  [Natural Earth](https://www.naturalearthdata.com)'s country outlines (public domain) where
+  nothing nearby is mapped
 - **Historical borders:**
   [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History
   Databank (CC BY 4.0), cleaned into one map per period by `scripts/build-borders-data.ts`, which
@@ -125,14 +158,23 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
   [Smithsonian Global Volcanism Program](https://volcano.si.edu)
 - **Oceans and terrain:** [GEBCO](https://www.gebco.net),
   [NOAA ETOPO](https://www.ncei.noaa.gov/products/etopo-global-relief-model), Copernicus DEM
+- **Mountains and landforms:** shaded relief from
+  [Mapzen's Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data; the
+  names of ranges, deserts, plains and peaks from
+  [Natural Earth](https://www.naturalearthdata.com)'s physical labels (public domain), linked to
+  Wikipedia through Wikidata by `scripts/build-landforms.ts`, and closer in, OpenStreetMap's peaks
 - **Wildlife:** [iNaturalist](https://www.inaturalist.org)
+- **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
+  [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the
+  [GPlates plate model repository](https://github.com/GPlates/plate-model-repo)); maps between the
+  known ones are carried along their plates by `scripts/build-deeptime-data.ts`'s rotations; the
+  geologic periods and their colours from the
+  [International Chronostratigraphic Chart](https://stratigraphy.org/chart) (ICS, v2024/12)
 
 ## Roadmap
 
 See [about.md](about.md) for the original idea. Coming later:
 
-- **Deep time:** the continents through hundreds of millions of years (built, held back for a
-  future update)
 - **Invented worlds:** make up a planet (its star, orbit, size and more) and watch plates,
   climate and rivers shape it, with links to the places on Earth that formed the same way (in
   progress)

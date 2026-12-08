@@ -3,7 +3,15 @@ import type { HistoryEvent } from '../data/history'
 import { randomEvent } from './random'
 
 const event = (name: string, year = 1920): HistoryEvent =>
-  ({ id: 1, name, year, kind: 'event', lat: 0, lon: 0, sitelinks: 10 }) as HistoryEvent
+  ({
+    id: 1,
+    name,
+    date: { from: year, to: year, circa: false },
+    kind: 'event',
+    lat: 0,
+    lon: 0,
+    sitelinks: 10,
+  }) as HistoryEvent
 
 vi.mock('../data/history', () => ({
   eventTileKeys: async () => ['0_0'],

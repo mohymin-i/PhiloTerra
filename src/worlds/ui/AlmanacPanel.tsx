@@ -16,6 +16,7 @@ import { EARTH, type Almanac, type Extreme, type Peak, type Place } from '../alm
 import type { KoppenGroup } from '../biomes'
 import { LANDFORM_TITLES } from '../explain'
 import { derive, type WorldParams } from '../params'
+import { CloseIcon } from '../../components/icons'
 
 /** How closely the map shows a place: a whole continent or ocean, or one spot. */
 const AREA_ZOOM = 2
@@ -202,7 +203,8 @@ function Plates({ a, show, units }: { a: Almanac; show: Show; units: Units }) {
       <section>
         <h4>Plates</h4>
         <p className="small">
-          One solid shell: the planet is too small to keep plates moving, as on Mars.
+          The crust is one solid shell, since the planet is too small to keep plates moving, as on
+          Mars.
         </p>
       </section>
     )
@@ -252,9 +254,9 @@ function ClimateFacts({ a, show, units }: { a: Almanac; show: Show; units: Units
       <section>
         <h4>Climate</h4>
         <p className="small">
-          Too hot: this close to its star the oceans boil away (a runaway greenhouse, like Venus).
-          This simple climate model can’t say how hot the surface gets, or where any rain falls; the
-          seas above are the basins the water would fill.
+          This close to its star the oceans boil away in a runaway greenhouse, as on Venus. This
+          simple climate model can’t say how hot the surface gets, or where any rain falls; the seas
+          above are the basins the water would fill.
         </p>
       </section>
     )
@@ -381,8 +383,8 @@ export function AlmanacPanel({
     <aside className="world-about panel" aria-label={`Almanac of ${params.seed}`}>
       <header>
         <h3>Almanac of {params.seed}</h3>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
       <p className="muted small">

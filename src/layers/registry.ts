@@ -1,5 +1,4 @@
 import type { LayerDef } from './types'
-import { DEEP_TIME_RELEASED } from '../features'
 import { countryLayer } from './country'
 import { volcanoesLayer } from './volcanoes'
 import { speciesLayer } from './species'
@@ -12,6 +11,7 @@ import { dayNightLayer } from './daynight'
 import { deepTimeLayer } from './deeptime'
 import { eventsLayer } from './events'
 import { graticuleLayer } from './graticule'
+import { landformsLayer } from './landforms'
 import { peopleLayer } from './people'
 import { nightLightsLayer } from './nightlights'
 import { photosLayer } from './photos'
@@ -33,10 +33,10 @@ export const LAYERS: LayerDef[] = [
   peopleLayer,
   eventsLayer,
   bordersLayer,
-  // Shelved until deep time is released (src/features.ts).
-  ...(DEEP_TIME_RELEASED ? [deepTimeLayer] : []),
+  deepTimeLayer,
   earthquakesLayer,
   volcanoesLayer,
+  landformsLayer,
   speciesLayer,
   seaLevelLayer,
   bathymetryLayer,

@@ -22,6 +22,7 @@ import { plateName } from '../names'
 import type { BoundaryName, Probe, SpotClimate, SpotWater } from '../probe'
 import { useWorldStore } from '../store'
 import { RIVER_MIN } from '../vectors'
+import { CloseIcon } from '../../components/icons'
 
 const BOUNDARIES: Record<BoundaryName, string> = {
   convergent: 'Plates moving together',
@@ -114,6 +115,13 @@ function waterText(w: SpotWater, units: Units): string {
   return `${formatPrecipitation(w.runoffMm, units)} a year runs off, ${onward}`
 }
 
+/** The ocean current at a spot, in a few words. */
+function currentText(c: NonNullable<SpotClimate['current']>): string {
+  if (c.slack) return 'Barely moving'
+  const kind = { warm: 'A warm current', cold: 'A cold current', neutral: 'Flowing' }[c.kind]
+  return `${kind} towards the ${compass(c.towards)}`
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** The spot's climate: its zone, seasons, rain and wind, and a chart of the months. */
@@ -121,8 +129,8 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
   if (c.regime === 'runaway') {
     return (
       <p className="small">
-        Too hot for oceans: this close to its star the water has boiled away, and this simple
-        climate model can’t say how hot it gets here.
+        This close to its star the water has boiled away, and this simple climate model can’t say
+        how hot it gets here.
       </p>
     )
   }
@@ -158,6 +166,12 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
         )}
         <dt>Wind</dt>
         <dd>Mostly from the {compass(c.windFrom)}</dd>
+        {c.current && (
+          <>
+            <dt>Current</dt>
+            <dd>{currentText(c.current)}</dd>
+          </>
+        )}
       </dl>
       <LineChart
         x={c.monthly.map((_, m) => m)}
@@ -253,8 +267,8 @@ export function WorldPanel({
             {formatLatitude(lat, 2)}, {formatLongitude(lon, 2)}
           </p>
         </div>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
       <QueryStatus query={query} empty={null}>

@@ -19,7 +19,7 @@ const BORTLE_LIMIT = [7.6, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.1, 4.0]
 
 export const BORTLE_LABELS = [
   'excellent dark sky',
-  'truly dark sky',
+  'typical dark sky',
   'rural sky',
   'rural/suburban transition',
   'suburban sky',
@@ -69,7 +69,8 @@ export function bortleInYear(bortle: number, year: number): number {
 
 /** The grid's pixels (RGBA; the red channel holds the encoded skyglow). */
 const loadGrid = loadOnce(async () => {
-  const bitmap = await createImageBitmap(await (await fetchFile(dataUrl('sky/skyglow.png'))).blob())
+  const png = new Blob([await fetchFile(dataUrl('sky/skyglow.png'))], { type: 'image/png' })
+  const bitmap = await createImageBitmap(png)
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
   canvas.height = bitmap.height

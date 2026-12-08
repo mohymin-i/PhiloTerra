@@ -13,11 +13,22 @@ import { formatCalendarYear, nowYear } from '../time/time'
 export const TILE_DEG = 5
 type Kind = 'people' | 'events'
 
+/** When something happened, as closely as it is known: the first and last year it may have. */
+export interface HistoricDate {
+  from: number
+  to: number
+  /** The year is an estimate ("c. 1350"). */
+  circa: boolean
+}
+
+/** A date as the dataset writes it: a year, or [first, last] ([1350, 1350] for "c. 1350"). */
+type DateCell = number | [number, number]
+
 export interface Person {
   id: number
   name: string
-  birth: number | null
-  death: number | null
+  birth: HistoricDate | null
+  death: HistoricDate | null
   bornAt: LatLon | null
   diedAt: LatLon | null
   sitelinks: number
@@ -26,7 +37,7 @@ export interface Person {
 export interface HistoryEvent {
   id: number
   name: string
-  year: number
+  date: HistoricDate
   /** 'event' = happened then; 'founded' = founded, built or established then. */
   kind: 'event' | 'founded'
   lat: number
@@ -38,16 +49,16 @@ export interface HistoryEvent {
 type PersonRow = [
   number,
   string,
-  number | null,
-  number | null,
+  DateCell | null,
+  DateCell | null,
   number | null,
   number | null,
   number | null,
   number | null,
   number,
 ]
-/** [id, name, year, kind (1 = founded), lat, lon, sitelinks] */
-type EventRow = [number, string, number, number, number, number, number]
+/** [id, name, date, kind (1 = founded), lat, lon, sitelinks] */
+type EventRow = [number, string, DateCell, number, number, number, number]
 
 /** The keys of the tiles that exist, per dataset (most of the globe is empty). */
 const tileIndexes: Record<Kind, () => Promise<Set<string>>> = {
@@ -84,13 +95,19 @@ function uniqueById<T extends { id: number }>(list: T[]): T[] {
 const byNotability = (a: { sitelinks: number }, b: { sitelinks: number }) =>
   b.sitelinks - a.sitelinks
 
+export function parseDate(cell: DateCell): HistoricDate {
+  return typeof cell === 'number'
+    ? { from: cell, to: cell, circa: false }
+    : { from: cell[0], to: cell[1], circa: cell[0] === cell[1] }
+}
+
 export function parsePerson(r: PersonRow): Person {
   const [id, name, birth, death, bLat, bLon, dLat, dLon, sitelinks] = r
   return {
     id,
     name,
-    birth,
-    death,
+    birth: birth === null ? null : parseDate(birth),
+    death: death === null ? null : parseDate(death),
     bornAt: bLat != null && bLon != null ? { lat: bLat, lon: bLon } : null,
     diedAt: dLat != null && dLon != null ? { lat: dLat, lon: dLon } : null,
     sitelinks,
@@ -98,8 +115,16 @@ export function parsePerson(r: PersonRow): Person {
 }
 
 export function parseEvent(r: EventRow): HistoryEvent {
-  const [id, name, year, kind, lat, lon, sitelinks] = r
-  return { id, name, year, kind: kind === 1 ? 'founded' : 'event', lat, lon, sitelinks }
+  const [id, name, date, kind, lat, lon, sitelinks] = r
+  return {
+    id,
+    name,
+    date: parseDate(date),
+    kind: kind === 1 ? 'founded' : 'event',
+    lat,
+    lon,
+    sitelinks,
+  }
 }
 
 export interface NearbyPerson extends Person {
@@ -149,18 +174,40 @@ export function timeWindow(year: number, now = nowYear()): number {
   return clamp(Math.abs(now - year) * 0.05, 10, 500)
 }
 
+/** The age by which nearly everyone has died: someone born longer ago isn't taken for alive. */
+const OLDEST_AGE = 110
+
 /** Whether a person was alive (or close to it) at the given year. */
 export function personAround(p: Person, year: number, window = timeWindow(year)): boolean {
-  if (p.birth === null && p.death === null) return false
-  const start = p.birth ?? p.death! - 60
-  const end = p.death ?? Math.min(p.birth! + 90, nowYear())
+  if (!p.birth && !p.death) return false
+  const start = p.birth?.from ?? p.death!.from - 60
+  const end = p.death?.to ?? Math.min(p.birth!.to + 90, nowYear())
   return year >= start - window && year <= end + window
 }
 
-export function lifespan(p: { birth: number | null; death: number | null }): string {
-  const b = p.birth !== null ? formatCalendarYear(p.birth) : '?'
-  const d = p.death !== null ? formatCalendarYear(p.death) : ''
-  return `${b}–${d}`
+const ordinal = (n: number) => {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  return `${n}${(!teen && ['', 'st', 'nd', 'rd'][n % 10]) || 'th'}`
+}
+
+/** "1519", "44 BCE", "c. 1350", "1550s", "12th century", "2nd millennium BCE", "1135/1138". */
+export function formatHistoricDate({ from, to, circa }: HistoricDate): string {
+  if (from === to) return `${circa ? 'c. ' : ''}${formatCalendarYear(from)}`
+  // Centuries and decades as people count them, with no year 0.
+  const bce = to <= 0
+  const [first, last] = bce ? [1 - to, 1 - from] : [from, to]
+  const era = bce ? ' BCE' : ''
+  if (last - first === 9 && first % 10 === 0) return `${first}s${era}`
+  if (last - first === 99 && last % 100 === 0) return `${ordinal(last / 100)} century${era}`
+  if (last - first === 999 && last % 1000 === 0) return `${ordinal(last / 1000)} millennium${era}`
+  return `${formatCalendarYear(from)}/${formatCalendarYear(to)}`
+}
+
+/** "1452–1519"; "1950–" for the living; "?" for a date no one recorded. */
+export function lifespan(p: Pick<Person, 'birth' | 'death'>, now = nowYear()): string {
+  const living = !p.death && p.birth && now - p.birth.to < OLDEST_AGE
+  const birth = p.birth ? formatHistoricDate(p.birth) : '?'
+  return `${birth}–${p.death ? formatHistoricDate(p.death) : living ? '' : '?'}`
 }
 
 /** People around a year (computes the time window once for the whole list). */
@@ -176,5 +223,5 @@ export function eventsAround<T extends HistoryEvent>(list: T[], year: number): T
 }
 
 export function eventAround(e: HistoryEvent, year: number, window = timeWindow(year)): boolean {
-  return Math.abs(e.year - year) <= window
+  return year >= e.date.from - window && year <= e.date.to + window
 }

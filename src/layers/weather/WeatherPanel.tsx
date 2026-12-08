@@ -11,6 +11,7 @@ import {
   snap,
   temperatureProjection,
   weatherOn,
+  weatherSourceOn,
   type AnnualMean,
   type DailyWeather,
 } from '../../lib/openMeteo'
@@ -82,7 +83,7 @@ export function WeatherPanel({ place, year }: PanelProps) {
       {mode === 'beyond-projections' && (
         <p className="muted small">Climate projections here run to 2050.</p>
       )}
-      <SeaState lat={place.lat} lon={place.lon} />
+      {mode === 'forecast' && <SeaState lat={place.lat} lon={place.lon} />}
       {mode !== 'before-records' && mode !== 'beyond-projections' && (
         <p className="muted small">
           Weather data by <ExternalLink href="https://open-meteo.com/">Open-Meteo.com</ExternalLink>{' '}
@@ -177,7 +178,7 @@ function HistoricalDay({ lat, lon, year }: { lat: number; lon: number; year: num
                 d!.precip === 0 && 'no rain or snow',
               ]}
             </Separated>
-            <span className="muted small"> (ERA5 reanalysis)</span>
+            <span className="muted small"> ({weatherSourceOn(date)})</span>
           </p>
         )}
       </QueryStatus>

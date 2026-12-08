@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Map as MlMap } from 'maplibre-gl'
+import type { LatLon } from '../lib/geo'
 import type { Place } from '../state/store'
 
 export type LayerCategory =
@@ -30,6 +31,14 @@ export interface LayerDef {
   MapLayer?: ComponentType<MapLayerProps>
   /** The layer draws its own place marker (e.g. at an ancient position). */
   hidesPlaceMarker?: boolean
+  /**
+   * For a layer that draws the Earth of another time: the present-day place
+   * whose ground lay at a point of its map (a click there selects it), or
+   * what to say when none did.
+   */
+  placeAt?: (lat: number, lon: number, year: number) => Promise<LatLon | { none: string }>
+  /** And the reverse: where a present-day place's ground lies on its map (flights go there), if anywhere. */
+  mapPosition?: (lat: number, lon: number, year: number) => Promise<LatLon | null>
   Panel?: ComponentType<PanelProps>
   /**
    * Fetches what the layer's first use would otherwise wait for (shared
@@ -37,6 +46,11 @@ export interface LayerDef {
    * once the app is idle (src/layers/preload.ts): nothing per place, no API calls.
    */
   preload?: () => Promise<unknown>
+}
+
+/** The active layer, if any, whose map shows the Earth of another time at `year`. */
+export function pastLayer(layers: (LayerDef | undefined)[], year: number): LayerDef | undefined {
+  return layers.find((l) => l?.placeAt && layerSupports(l, year))
 }
 
 export function layerSupports(layer: LayerDef, year: number): boolean {

@@ -1,15 +1,33 @@
 import { memo, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from './ErrorBoundary'
+import { CloseIcon } from './icons'
 import { SectionLoading, useReportLoading } from './sectionLoading'
 import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
 import { useNearView } from '../lib/useNearView'
-import { layerSupports, type LayerDef } from '../layers/types'
+import { layerSupports, pastLayer, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
+
+/**
+ * What to do first, until a place is picked: the globe alone doesn't say it
+ * can be clicked. Gone for the rest of the visit once a place has been open.
+ */
+export function PlaceHint() {
+  const place = useAppStore((s) => s.place)
+  const [seen, setSeen] = useState(place !== null)
+  useEffect(() => useAppStore.subscribe((s) => s.place && setSeen(true)), [])
+  if (place || seen) return null
+  return (
+    <p className="place-hint panel small" role="note">
+      Tap or click anywhere on the globe to see what is known about it, then move the slider to
+      change the moment.
+    </p>
+  )
+}
 
 export function PlacePanel() {
   const panel = useRef<HTMLElement>(null)
@@ -31,6 +49,9 @@ export function PlacePanel() {
   if (!place) return null
 
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))
+  // When the map shows the Earth of another time, its section leads: it is what the map shows.
+  const past = pastLayer(panels, year)
+  if (past) panels.sort((a, b) => Number(b === past) - Number(a === past))
 
   return (
     <aside ref={panel} className="place-panel panel" aria-label="Selected place">
@@ -49,8 +70,8 @@ export function PlacePanel() {
             </p>
           )}
         </div>
-        <button aria-label="Close" onClick={() => setPlace(null)}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={() => setPlace(null)}>
+          <CloseIcon />
         </button>
       </header>
       {panels.length === 0 ? (

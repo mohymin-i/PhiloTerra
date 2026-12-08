@@ -20,6 +20,8 @@ export const BOLD_LABEL_FONT = ['Noto Sans Bold']
 type LayerWithoutSource = Omit<LayerSpecification, 'source'> & {
   type: string
   filter?: FilterSpecification
+  /** Where this layer goes instead of the hook's `beforeId` (undefined: on top). */
+  placeBefore?: string | undefined
 }
 
 /** A point per item, at `[lon, lat]`, with the given properties; EMPTY before data arrives. */
@@ -51,8 +53,10 @@ export function useGeoJsonLayer(
 ) {
   useEffect(() => {
     map.addSource(sourceId, { type: 'geojson', data: EMPTY })
-    for (const layer of layers) {
-      map.addLayer({ ...layer, source: sourceId } as LayerSpecification, beforeId)
+    for (const spec of layers) {
+      const { placeBefore, ...layer } = spec
+      const before = Object.hasOwn(spec, 'placeBefore') ? placeBefore : beforeId
+      map.addLayer({ ...layer, source: sourceId } as LayerSpecification, before)
     }
     return () => {
       for (const layer of layers) if (map.getLayer(layer.id)) map.removeLayer(layer.id)

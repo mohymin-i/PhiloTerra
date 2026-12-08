@@ -4,16 +4,8 @@
  * Dates are Gregorian, like everywhere in the app: events that historians
  * date in the Julian calendar are entered that way and converted.
  */
-import {
-  fromJulianCalendar,
-  gregorianYear,
-  HISTORICAL_MIN_YEAR,
-  maToYear,
-  nowYear,
-  type TimeMode,
-} from '../time/time'
+import { fromJulianCalendar, gregorianYear, maToYear, nowYear } from '../time/time'
 import type { Target } from '../state/store'
-import { DEEP_TIME_RELEASED } from '../features'
 
 export interface Destination {
   id: string
@@ -24,18 +16,17 @@ export interface Destination {
   zoom: number
   /** Astronomical decimal year, or 'now'. */
   when: number | 'now'
-  mode?: TimeMode
   layers: string[]
 }
 
-const ALL_DESTINATIONS: Destination[] = [
+export const DESTINATIONS: Destination[] = [
   {
     id: 'ides-of-march',
     title: 'The Ides of March, Rome',
     blurb:
-      '13 March 44 BCE (the Ides, 15 March, in the Julian calendar): Caesar is assassinated near the Theatre of Pompey.',
+      'On 13 March 44 BCE (the Ides, 15 March, in the Roman calendar) Caesar is assassinated in the hall beside Pompey’s theatre where the Senate is meeting.',
     lat: 41.8955,
-    lon: 12.4733,
+    lon: 12.4767,
     zoom: 13,
     when: fromJulianCalendar(-43, 3, 15, 10),
     layers: ['people', 'events', 'borders', 'sky'],
@@ -43,7 +34,8 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'giza',
     title: 'The Great Pyramid rises',
-    blurb: 'Giza around 2560 BCE, under the stars the builders aligned it to.',
+    blurb:
+      'Khufu’s reign is ending, around 2560 BCE. The pyramid’s sides face true north, probably lined up by the stars.',
     lat: 29.9792,
     lon: 31.1342,
     zoom: 13,
@@ -63,17 +55,18 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'pompeii',
     title: 'Vesuvius buries Pompeii',
-    blurb: 'The eruption of 79 CE, seen from the doomed town.',
+    blurb:
+      'Vesuvius erupts in 79 CE, on 24 August by tradition, though some scholars argue for that autumn.',
     lat: 40.7489,
     lon: 14.4848,
     zoom: 11,
-    when: fromJulianCalendar(79, 10, 24, 13),
+    when: fromJulianCalendar(79, 8, 24, 12),
     layers: ['volcanoes', 'events', 'people', 'borders'],
   },
   {
     id: 'angkor',
     title: 'Angkor Wat at its peak',
-    blurb: 'The Khmer capital around 1150, newly finished.',
+    blurb: 'The great temple of the Khmer capital is newly finished, around 1150.',
     lat: 13.4125,
     lon: 103.867,
     zoom: 12,
@@ -83,27 +76,29 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'timbuktu',
     title: 'Timbuktu under Mansa Musa',
-    blurb: 'The Mali Empire in 1324, when its ruler made his famous pilgrimage.',
+    blurb:
+      'In 1327 the ruler of Mali is back from his pilgrimage to Mecca, and the Djinguereber Mosque goes up.',
     lat: 16.7666,
     lon: -3.0026,
     zoom: 11,
-    when: gregorianYear(1324, 1, 1),
+    when: gregorianYear(1327, 1, 1),
     layers: ['borders', 'people', 'events', 'wikipedia'],
   },
   {
     id: 'forbidden-city',
     title: 'The Forbidden City opens',
-    blurb: 'Beijing in 1420, as the Ming court moves in.',
+    blurb:
+      'On New Year’s Day 1421, with its palace finished, Beijing becomes the capital of the Ming.',
     lat: 39.9163,
     lon: 116.3972,
     zoom: 13,
-    when: gregorianYear(1420, 6, 1),
+    when: fromJulianCalendar(1421, 2, 2, 4),
     layers: ['borders', 'events', 'wikipedia'],
   },
   {
     id: 'machu-picchu',
     title: 'Machu Picchu, Inca estate',
-    blurb: 'High in the Andes around 1450, under the southern sky.',
+    blurb: 'The Inca build an estate high in the Andes around 1450, under the southern sky.',
     lat: -13.1631,
     lon: -72.545,
     zoom: 13,
@@ -113,7 +108,8 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'constantinople',
     title: 'The fall of Constantinople',
-    blurb: '7 June 1453 (29 May in the Julian calendar): the end of the Byzantine Empire.',
+    blurb:
+      'On 7 June 1453 (29 May in the Julian calendar) the Ottomans take the city, and the Byzantine Empire ends.',
     lat: 41.0086,
     lon: 28.9802,
     zoom: 12,
@@ -123,7 +119,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'krakatoa',
     title: 'Krakatoa explodes',
-    blurb: '27 August 1883: one of the loudest sounds in recorded history.',
+    blurb: 'On 27 August 1883 the volcano makes one of the loudest sounds in recorded history.',
     lat: -6.102,
     lon: 105.423,
     zoom: 9,
@@ -143,7 +139,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'tunguska',
     title: 'The Tunguska event',
-    blurb: '30 June 1908: an airburst flattens 2,000 km² of Siberian forest.',
+    blurb: 'On 30 June 1908 an airburst flattens over 2,000 km² of Siberian forest.',
     lat: 60.886,
     lon: 101.894,
     zoom: 7,
@@ -153,7 +149,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'everest-1953',
     title: 'First ascent of Everest',
-    blurb: '29 May 1953: Tenzing Norgay and Edmund Hillary reach the top.',
+    blurb: 'On 29 May 1953 Tenzing Norgay and Edmund Hillary reach the summit.',
     lat: 27.9881,
     lon: 86.925,
     zoom: 11,
@@ -163,7 +159,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'apollo-11',
     title: 'Apollo 11 lifts off',
-    blurb: '16 July 1969, Cape Canaveral: see the weather on launch morning.',
+    blurb: 'See the weather at Kennedy Space Center on the morning of 16 July 1969.',
     lat: 28.6084,
     lon: -80.6043,
     zoom: 11,
@@ -173,7 +169,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'eclipse-2024',
     title: 'Total eclipse over Dallas',
-    blurb: '8 April 2024: totality crosses North America.',
+    blurb: 'On 8 April 2024 totality crosses North America.',
     lat: 32.78,
     lon: -96.8,
     zoom: 8,
@@ -182,8 +178,8 @@ const ALL_DESTINATIONS: Destination[] = [
   },
   {
     id: 'doggerland',
-    title: 'Doggerland, the lost land',
-    blurb: 'The North Sea floor was dry land, home to hunters, around 8000 BCE.',
+    title: 'Doggerland',
+    blurb: 'Around 8000 BCE the southern North Sea was dry land, home to hunters.',
     lat: 54.5,
     lon: 2.5,
     zoom: 5,
@@ -193,7 +189,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'aurora',
     title: 'Aurora over Tromsø',
-    blurb: 'Tonight’s northern lights forecast and sky, live.',
+    blurb: 'See tonight’s northern lights forecast and the sky above Tromsø.',
     lat: 69.65,
     lon: 18.96,
     zoom: 6,
@@ -203,7 +199,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'mauna-kea',
     title: 'Under the stars on Mauna Kea',
-    blurb: 'One of the darkest, clearest skies on Earth, tonight.',
+    blurb: 'Tonight’s sky from one of the darkest, clearest sites on Earth.',
     lat: 19.8207,
     lon: -155.468,
     zoom: 9,
@@ -213,7 +209,7 @@ const ALL_DESTINATIONS: Destination[] = [
   {
     id: 'reef',
     title: 'Life on the Great Barrier Reef',
-    blurb: 'Wildlife recorded around the reef, and the shape of the seafloor.',
+    blurb: 'See the wildlife people have recorded around the reef, and the shape of the seafloor.',
     lat: -16.92,
     lon: 145.77,
     zoom: 7,
@@ -228,26 +224,31 @@ const ALL_DESTINATIONS: Destination[] = [
     lon: -89.5,
     zoom: 2,
     when: maToYear(66),
-    mode: 'geologic',
+    layers: ['deeptime'],
+  },
+  {
+    id: 'seaway',
+    title: 'A sea across North America',
+    blurb:
+      '92 million years ago, the Western Interior Seaway splits North America from the Gulf of Mexico to the Arctic; Kansas lies under it.',
+    lat: 38.5,
+    lon: -98.5,
+    zoom: 2.2,
+    when: maToYear(92),
     layers: ['deeptime'],
   },
   {
     id: 'pangaea',
     title: 'Pangaea',
-    blurb: '250 million years ago, all the continents were one.',
+    blurb:
+      '250 million years ago, just after the greatest mass extinction, almost all the land is one supercontinent.',
     lat: 41.9,
     lon: 12.5,
     zoom: 1.4,
     when: maToYear(250),
-    mode: 'geologic',
     layers: ['deeptime'],
   },
 ]
-
-/** The trips on offer: deep-time ones wait until deep time is released (src/features.ts). */
-export const DESTINATIONS = ALL_DESTINATIONS.filter(
-  (d) => DEEP_TIME_RELEASED || d.mode !== 'geologic',
-)
 
 export function destinationTarget(d: Destination): Target {
   const year = d.when === 'now' ? nowYear() : d.when
@@ -255,7 +256,6 @@ export function destinationTarget(d: Destination): Target {
     view: { lat: d.lat, lon: d.lon, zoom: d.zoom },
     place: { lat: d.lat, lon: d.lon },
     year,
-    timeMode: d.mode ?? (year < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical'),
     activeLayers: d.layers,
   }
 }

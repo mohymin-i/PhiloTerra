@@ -71,6 +71,13 @@ export function isSunlit(
 
 const MIN_ELEVATION = 10
 
+/**
+ * The farthest from the equator a station rises 10° up: the ISS's orbit
+ * reaches 51.6° north and south, and from about 415 km up it climbs past 10°
+ * for anyone within 12.4° of the ground beneath it.
+ */
+export const MAX_PASS_LATITUDE = 64
+
 /** Passes above 10° within `days` of `from`, by stepping SGP4 every 20 s. */
 export function findPasses(
   name: string,

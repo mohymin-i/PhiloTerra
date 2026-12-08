@@ -1,2 +1,2 @@
-volcanoes.json: Global Volcanism Program, Smithsonian Institution, Volcanoes of the World (Holocene list).
+volcanoes.json: Global Volcanism Program, Smithsonian Institution, Volcanoes of the World (Holocene volcanoes and eruptions).
 elevation.bin: NOAA ETOPO1 (public domain) via ERDDAP, sampled every 15 arc-minutes. Int16 little-endian, 721x1441, row 0 = 90N, col 0 = 180W.

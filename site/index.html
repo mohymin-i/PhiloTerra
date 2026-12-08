@@ -6,7 +6,7 @@
     <title>PhiloTerra: any place on Earth, any moment in history</title>
     <meta
       name="description"
-      content="A free globe for exploring time. Pick a place and a date from 4000 BCE to today and see who lived there, what happened, which empire held it, the weather and the night sky."
+      content="A free globe for exploring time. Pick a place and a moment, from 540 million years ago to today, and see where its ground lay, who lived there, what happened, which empire held it, the weather and the night sky."
     />
     <meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -15,7 +15,7 @@
     <meta property="og:title" content="PhiloTerra: any place on Earth, any moment in history" />
     <meta
       property="og:description"
-      content="A free globe for exploring time: history, weather, climate and the night sky for any place, from 4000 BCE to today."
+      content="A free globe for exploring time: deep time, history, weather, climate and the night sky for any place, from 540 million years ago to today."
     />
     <meta property="og:image" content="https://mohymin-i.github.io/PhiloTerra/img/hero.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -442,37 +442,79 @@
     <main id="top">
       <div class="hero wrap">
         <p class="eyebrow">A globe for exploring time</p>
-        <h1>Any place on Earth. <span>Any moment in history.</span></h1>
+        <h1>Any place on Earth, <span>at any moment in history</span></h1>
         <p class="lede">
           Pick a spot and a date, from 4000 BCE to today. PhiloTerra shows who lived there, what
-          happened, which empire held it, the weather and climate, and the night sky overhead.
+          happened, which empire held it, the weather and climate, and the night sky overhead. Or go
+          back as far as 540 million years and follow its ground as the continents drift.
         </p>
         <div class="cta">
           <a class="button primary" href="app/">Open PhiloTerra</a>
           <a class="button" href="#moments">Jump to a moment</a>
         </div>
-        <p class="fine">Free. No account. Runs in your browser, on a computer or a phone.</p>
+        <p class="fine">
+          It’s free, needs no account and runs in your browser on a computer or a phone.
+        </p>
         <figure class="shot">
           <img
             src="img/hero.jpg"
             width="1440"
             height="900"
-            alt="PhiloTerra showing Europe in 1492: the borders of the Holy Roman Empire, France, the Papal States and their neighbours, with Rome selected and a panel listing Michelangelo, Raphael and others who died there."
+            alt="PhiloTerra showing Europe in July 1492: the Kingdom of France, the states of the Holy Roman Empire, the Papal States, the Crowns of Castile and Aragon and their neighbours, with Rome selected and a panel listing Michelangelo, Raphael and others who died there."
           />
         </figure>
       </div>
 
       <section id="moments">
         <div class="wrap">
-          <h2>Jump straight in</h2>
+          <h2>Highlights</h2>
           <p class="intro">
             Each link opens the globe at that place and moment, with the right layers already on.
             From there, drag the time slider or click anywhere else on Earth.
           </p>
           <ul class="moments">
             <li>
+              <a href="app/#v=1.6650,22.6639,1.40&p=41.90000,12.50000&t=-249998050&l=deeptime">
+                <span class="when">250 million years ago</span>
+                <span class="title">Pangaea</span>
+                <span class="blurb">Almost all the land is one supercontinent.</span>
+              </a>
+            </li>
+            <li>
+              <a href="app/#v=38.7603,-63.7357,2.20&p=38.50000,-98.50000&t=-91998050&l=deeptime">
+                <span class="when">92 million years ago</span>
+                <span class="title">A sea across North America</span>
+                <span class="blurb">The Western Interior Seaway splits the continent.</span>
+              </a>
+            </li>
+            <li>
+              <a href="app/#v=25.4889,-71.0580,2.00&p=21.40000,-89.50000&t=-65998050&l=deeptime">
+                <span class="when">66 million years ago</span>
+                <span class="title">The day the dinosaurs died</span>
+                <span class="blurb">An asteroid strikes what is now Mexico.</span>
+              </a>
+            </li>
+            <li>
               <a
-                href="app/#v=41.8955,12.4733,13.00&p=41.89550,12.47330&t=-42.804338&m=h&l=people,events,borders,sky"
+                href="app/#v=54.5000,2.5000,5.00&p=54.50000,2.50000&t=-7998.584932&l=sealevel,bathymetry"
+              >
+                <span class="when">8000 BCE</span>
+                <span class="title">Doggerland</span>
+                <span class="blurb">The southern North Sea is dry land, home to hunters.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=29.9792,31.1342,13.00&p=29.97920,31.13420&t=-2558.529110&l=borders,sky,events,wikipedia"
+              >
+                <span class="when">2560 BCE</span>
+                <span class="title">The Great Pyramid rises</span>
+                <span class="blurb">Giza, under the stars its builders lined it up with.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="app/#v=41.8955,12.4767,13.00&p=41.89550,12.47670&t=-42.804338&l=people,events,borders,sky"
               >
                 <span class="when">44 BCE</span>
                 <span class="title">The Ides of March, Rome</span>
@@ -481,52 +523,49 @@
             </li>
             <li>
               <a
-                href="app/#v=29.9792,31.1342,13.00&p=29.97920,31.13420&t=-2558.529110&m=h&l=borders,sky,events,wikipedia"
-              >
-                <span class="when">2560 BCE</span>
-                <span class="title">The Great Pyramid rises</span>
-                <span class="blurb">Giza, under the stars the builders aligned it to.</span>
-              </a>
-            </li>
-            <li>
-              <a
-                href="app/#v=40.7489,14.4848,11.00&p=40.74890,14.48480&t=79.806963&m=h&l=volcanoes,events,people,borders"
+                href="app/#v=40.7489,14.4848,11.00&p=40.74890,14.48480&t=79.639726&l=volcanoes,events,people,borders"
               >
                 <span class="when">79 CE</span>
                 <span class="title">Vesuvius buries Pompeii</span>
-                <span class="blurb">The eruption, seen from the doomed town.</span>
+                <span class="blurb">Vesuvius erupts over the town in 79 CE.</span>
               </a>
             </li>
             <li>
               <a
-                href="app/#v=41.0086,28.9802,12.00&p=41.00860,28.98020&t=1453.430822&m=h&l=borders,events,people"
+                href="app/#v=41.0086,28.9802,12.00&p=41.00860,28.98020&t=1453.430822&l=borders,events,people"
               >
                 <span class="when">1453</span>
                 <span class="title">The fall of Constantinople</span>
-                <span class="blurb">The end of the Byzantine Empire.</span>
+                <span class="blurb"
+                  >The Ottomans take the city, and the Byzantine Empire ends.</span
+                >
               </a>
             </li>
             <li>
               <a
-                href="app/#v=-6.1020,105.4230,9.00&p=-6.10200,105.42300&t=1883.652397&m=h&l=volcanoes,events,bathymetry"
+                href="app/#v=-6.1020,105.4230,9.00&p=-6.10200,105.42300&t=1883.652397&l=volcanoes,events,bathymetry"
               >
                 <span class="when">1883</span>
                 <span class="title">Krakatoa explodes</span>
-                <span class="blurb">One of the loudest sounds in recorded history.</span>
+                <span class="blurb"
+                  >The volcano makes one of the loudest sounds in recorded history.</span
+                >
               </a>
             </li>
             <li>
               <a
-                href="app/#v=28.6084,-80.6043,11.00&p=28.60840,-80.60430&t=1969.538531&m=h&l=weather,events,sky,wikipedia"
+                href="app/#v=28.6084,-80.6043,11.00&p=28.60840,-80.60430&t=1969.538531&l=weather,events,sky,wikipedia"
               >
                 <span class="when">1969</span>
                 <span class="title">Apollo 11 lifts off</span>
-                <span class="blurb">Cape Canaveral, and the weather on launch morning.</span>
+                <span class="blurb"
+                  >See the weather at Kennedy Space Center on launch morning.</span
+                >
               </a>
             </li>
             <li>
               <a
-                href="app/#v=32.7800,-96.8000,8.00&p=32.78000,-96.80000&t=2024.269888&m=h&l=sky,daynight,weather"
+                href="app/#v=32.7800,-96.8000,8.00&p=32.78000,-96.80000&t=2024.269888&l=sky,daynight,weather"
               >
                 <span class="when">2024</span>
                 <span class="title">Total eclipse over Dallas</span>
@@ -535,11 +574,13 @@
             </li>
             <li>
               <a
-                href="app/#v=69.6500,18.9600,6.00&p=69.65000,18.96000&m=h&l=aurora,sky,weather,daynight"
+                href="app/#v=69.6500,18.9600,6.00&p=69.65000,18.96000&l=aurora,sky,weather,daynight"
               >
                 <span class="when">Tonight</span>
                 <span class="title">Aurora over Tromsø</span>
-                <span class="blurb">The live northern lights forecast and sky.</span>
+                <span class="blurb"
+                  >See tonight’s northern lights forecast and the sky above Tromsø.</span
+                >
               </a>
             </li>
           </ul>
@@ -556,7 +597,7 @@
 
           <div class="feature">
             <div class="copy">
-              <h3>History, as it was</h3>
+              <h3>History</h3>
               <p>
                 Borders of countries and empires for the year you choose, with the notable people
                 who were born or died nearby and the events and foundings around that time.
@@ -565,7 +606,10 @@
                 <li>Historical borders from 3400 BCE to 2000, one country per place</li>
                 <li>People and events from Wikidata, filtered to your moment</li>
                 <li>A time slider that steps by the day, month, year or decade</li>
-                <li>Today's country: languages, capital, currency, living standards</li>
+                <li>
+                  The country there today, with its languages, capital, currency and living
+                  standards
+                </li>
               </ul>
             </div>
             <figure class="shot">
@@ -574,14 +618,42 @@
                 width="1440"
                 height="900"
                 loading="lazy"
-                alt="The globe in 1914, tinted by country and empire: the Russian Empire, Austria-Hungary, the Ottoman Empire, British Raj and colonial Africa."
+                alt="The globe in July 1914, tinted by country and empire: the German, Russian and Ottoman Empires, Austria-Hungary, the Republic of China, the British Raj and colonial Africa."
               />
             </figure>
           </div>
 
           <div class="feature">
             <div class="copy">
-              <h3>The night sky, then and now</h3>
+              <h3>The Earth in deep time</h3>
+              <p>
+                Switch the slider to Deep time and go back up to 540 million years: continents
+                gathering into Pangaea and breaking apart again, seas spreading over them, mountains
+                rising and wearing away.
+              </p>
+              <ul>
+                <li>Geologists' maps of each age, five million years apart (PALEOMAP)</li>
+                <li>The times between, carried along each tectonic plate</li>
+                <li>
+                  Where a place's ground lay, and whether it was ocean, sea, lowland or mountains
+                </li>
+                <li>The geologic periods, from the International Chronostratigraphic Chart</li>
+              </ul>
+            </div>
+            <figure class="shot">
+              <img
+                src="img/deep-time.jpg"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="Pangaea 250 million years ago: the supercontinent fills the globe, with the Tethys Ocean opening to the east. Rome is selected, and the panel says its ground lay near the equator, under a shallow tropical sea."
+              />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="copy">
+              <h3>The night sky</h3>
               <p>
                 Sunrise and sunset, the Moon's phase, the planets and the next eclipses for any
                 place and date, plus a planetarium you can turn and zoom.
@@ -629,7 +701,7 @@
 
           <div class="feature">
             <div class="copy">
-              <h3>The living planet</h3>
+              <h3>The Earth and its wildlife</h3>
               <p>
                 Layers for the Earth itself: where it shakes, where it erupts, what lives where and
                 how the coastline has moved.
@@ -654,7 +726,7 @@
 
           <div class="feature">
             <div class="copy">
-              <h3>Made to wander</h3>
+              <h3>Finding your way</h3>
               <p>
                 Search for a place, pick a highlight, or let Surprise me choose a moment for you.
                 Every view has its own link, so you can save it or send it to someone.
@@ -670,7 +742,7 @@
                 width="390"
                 height="844"
                 loading="lazy"
-                alt="PhiloTerra on a phone: Kyoto in 1600, with historical borders, events on the map and a panel saying the place was in Japan during the Warring States period."
+                alt="PhiloTerra on a phone: Kyoto in July 1582, with events on the map such as the Battle of Yamazaki, and a panel saying the place was in Warring States Japan."
               />
             </figure>
           </div>
@@ -678,21 +750,24 @@
           <div class="principles">
             <div>
               <h3>Free, with no account</h3>
-              <p>No sign-up, no ads, no tracking. Your saved views stay on your device.</p>
+              <p>
+                There’s nothing to sign up for, and the app shows no ads and tracks nothing. Your
+                saved views stay on your device.
+              </p>
             </div>
             <div>
               <h3>Open data</h3>
               <p>Built on free, open sources, credited below, and datasets bundled with the app.</p>
             </div>
             <div>
-              <h3>Honest about gaps</h3>
+              <h3>Missing data</h3>
               <p>When something can't be known or loaded, it says so instead of guessing.</p>
             </div>
             <div>
-              <h3>Yours to set</h3>
+              <h3>Settings</h3>
               <p>
-                Light or dark theme; metric, SI or imperial units, or each one on its own; a 12- or
-                24-hour clock.
+                Pick a light or dark theme, or import one of VS Code's from a file. Units can be
+                metric, SI or imperial, or chosen one by one, and the clock shows 12 or 24 hours.
               </p>
             </div>
           </div>
@@ -728,8 +803,7 @@
         <div class="wrap">
           <h2>Data and credits</h2>
           <p class="intro">
-            PhiloTerra stands on the work of these projects. Each panel in the app also names its
-            source.
+            PhiloTerra is built on these projects. Each panel in the app also names its source.
           </p>
           <ul class="credits">
             <li>
@@ -749,12 +823,14 @@
               <strong>People, events, countries:</strong>
               <a href="https://www.wikidata.org">Wikidata</a> (via
               <a href="https://qlever.dev">QLever</a>),
-              <a href="https://data.worldbank.org">World Bank</a>
+              <a href="https://data.worldbank.org">World Bank</a>,
+              <a href="https://www.naturalearthdata.com">Natural Earth</a>
             </li>
             <li>
               <strong>Historical borders:</strong>
               <a href="https://github.com/Seshat-Global-History-Databank/cliopatria">Cliopatria</a>,
-              Seshat Global History Databank (CC BY 4.0)
+              Seshat Global History Databank (CC BY 4.0), with coasts from
+              <a href="https://www.naturalearthdata.com">Natural Earth</a>
             </li>
             <li>
               <strong>Weather:</strong> <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0)
@@ -790,6 +866,17 @@
             </li>
             <li>
               <strong>Wildlife:</strong> <a href="https://www.inaturalist.org">iNaturalist</a>
+            </li>
+            <li>
+              <strong>Deep time:</strong> the PALEOMAP PaleoDEMs of Scotese &amp; Wright (2018; CC
+              BY 4.0, via
+              <a href="https://www.earthbyte.org/paleodem-resource-scotese-and-wright-2018/"
+                >EarthByte</a
+              >), on the
+              <a href="https://github.com/GPlates/plate-model-repo">PALEOMAP plate model</a>
+              (Scotese 2016); geologic periods from the
+              <a href="https://stratigraphy.org/chart">International Chronostratigraphic Chart</a>
+              (ICS)
             </li>
           </ul>
         </div>
