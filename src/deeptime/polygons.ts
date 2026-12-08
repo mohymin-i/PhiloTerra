@@ -51,10 +51,5 @@ export function ringContains(ring: Ring, lat: number, lon: number): boolean {
   return (crossings % 2 === 1) !== holdsNorthPole
 }
 
-export function polygonContains(p: PlatePolygon, lat: number, lon: number): boolean {
-  // Rings after the first are holes or further parts; GPlates' static polygons have only outer rings.
-  return p.rings.some((r) => ringContains(r, lat, lon))
-}
-
 /** Whether a polygon's crust existed at `ma`. */
 export const existsAt = (p: PlatePolygon, ma: number) => ma <= p.begin && ma >= p.end

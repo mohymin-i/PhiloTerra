@@ -14,7 +14,6 @@ import { randomBetween, randomUnitVector, seededRandom } from './random'
 
 export const CRUST = { oceanic: 0, continental: 1 } as const
 export const BOUNDARY = { none: 0, convergent: 1, divergent: 2, transform: 3 } as const
-export type BoundaryType = (typeof BOUNDARY)[keyof typeof BOUNDARY]
 
 export interface Plate {
   /** The axis it rotates around (its Euler pole), a unit vector. */
