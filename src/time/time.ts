@@ -349,6 +349,8 @@ export const historicalScale: TimeScale = piecewiseScale(() => [
  * deep-time maps (src/deeptime/) begin at the start of the Cambrian.
  */
 export const GEO_MAX_MA = 540
+/** Where deep time opens: the end of the Cretaceous, when the dinosaurs died out. */
+export const DEEP_TIME_DEFAULT_MA = 66
 
 /** The earliest year that can be shown (typed in, or in a link). */
 export const DEEP_TIME_MIN_YEAR = maToYear(GEO_MAX_MA)

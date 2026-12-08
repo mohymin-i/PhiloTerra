@@ -1,5 +1,12 @@
 import { QueryStatus } from '../../components/ui'
-import { atlas, landscape, snapMa, type MapInfo, type PaleoPosition } from '../../data/deepTime'
+import {
+  ago,
+  atlas,
+  landscape,
+  snapMa,
+  type MapInfo,
+  type PaleoPosition,
+} from '../../data/deepTime'
 import { sampleMap } from '../../deeptime/paleoMap'
 import { formatLatitude, formatLongitude } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
@@ -16,12 +23,6 @@ function climateZone(lat: number): string {
   if (a < 35) return 'in the subtropics'
   if (a < 60) return 'at mid-latitudes'
   return 'near the pole'
-}
-
-/** "66 million years ago", "2.5 million years ago", "300,000 years ago". */
-function ago(ma: number): string {
-  if (ma >= 1) return `${ma >= 10 ? Math.round(ma) : Number(ma.toFixed(1))} million years ago`
-  return `${(Math.round(ma * 100) * 10_000).toLocaleString('en')} years ago`
 }
 
 const mapName = (m: MapInfo) => `${m.name} (${m.ma} million years ago)`

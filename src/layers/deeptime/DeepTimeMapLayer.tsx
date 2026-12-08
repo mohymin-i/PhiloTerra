@@ -1,14 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addProtocol, removeProtocol } from 'maplibre-gl'
-import { MapLayerStatus } from '../../components/ui'
-import { atlas, snapMa } from '../../data/deepTime'
+import { ago, atlas, snapMa } from '../../data/deepTime'
 import { useAppStore } from '../../state/store'
-import { useQuery } from '../../lib/useQuery'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { baseLayerIds, bottomLayerId, hideBaseLayers } from '../../map/baseLayers'
 import { placeMarker } from '../../map/placeMarker'
-import { yearToMa } from '../../time/time'
+import { DEEP_TIME_DEFAULT_MA, maToYear, yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
+import { SurfaceKeeper, type SurfaceState } from './surfaceKeeper'
 import { DEEP_SEA, PROTOCOL, SurfaceLayers, TILE_URL } from './surfaceLayers'
 import { MAX_TILE_ZOOM, renderTile, tilePng } from './tiles'
 import { usePaleoPosition } from './usePaleoPosition'
@@ -57,8 +56,8 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
     }
   }, [map])
 
-  const surface = useQuery(`deepsurface:${ma}`, () => atlas.surfaceAt(ma))
-  const ready = surface.data?.ma === ma
+  const surface = useSurface(ma)
+  const ready = surface.surface?.ma === ma
   // Runs after the effect above, which sets up the layers on mount.
   useEffect(() => {
     if (ready) layers.current?.show(ma)
@@ -77,11 +76,61 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
     }
   }, [map, paleo])
 
+  return <SurfaceStatus state={surface} ma={ma} />
+}
+
+/** The surface at `ma`, kept trying through failures (see SurfaceKeeper). */
+function useSurface(ma: number): SurfaceState {
+  const [state, setState] = useState<SurfaceState>({
+    surface: null,
+    loading: true,
+    failedMa: null,
+    failing: false,
+    gaveUp: false,
+  })
+  const keeper = useRef<SurfaceKeeper | null>(null)
+  useEffect(() => {
+    const k = new SurfaceKeeper({
+      load: atlas.surfaceAt,
+      onChange: setState,
+      goTo: (to) => useAppStore.getState().setYear(maToYear(to)),
+      fallbackMa: DEEP_TIME_DEFAULT_MA,
+    })
+    keeper.current = k
+    return () => {
+      keeper.current = null
+      k.dispose()
+    }
+  }, [])
+  // Runs after the effect above, which makes the keeper on mount.
+  useEffect(() => keeper.current?.want(ma), [ma])
+  return state
+}
+
+function SurfaceStatus({ state, ma }: { state: SurfaceState; ma: number }) {
+  if (state.gaveUp) {
+    return (
+      <div className="map-status panel" role="alert">
+        Deep time couldn't load, after several tries. Restart PhiloTerra to try again.{' '}
+        <button className="link-button" onClick={() => location.reload()}>
+          Restart
+        </button>
+      </div>
+    )
+  }
+  const text =
+    state.failedMa !== null
+      ? `Couldn't load the Earth ${ago(state.failedMa)}, so this is ${ago(DEEP_TIME_DEFAULT_MA)}. Trying again…`
+      : state.failing
+        ? "Couldn't load the ancient Earth. Trying again…"
+        : state.loading
+          ? `Moving the continents to ${ago(ma)}…`
+          : null
   return (
-    <MapLayerStatus
-      query={surface}
-      what="the ancient Earth"
-      loading={`Moving the continents to ${ma} million years ago…`}
-    />
+    text && (
+      <div className="map-status panel" role="status">
+        {text}
+      </div>
+    )
   )
 }

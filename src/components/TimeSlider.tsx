@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { useAppStore } from '../state/store'
 import {
   formatCalendarYear,
+  DEEP_TIME_DEFAULT_MA,
   DEEP_TIME_MAX_YEAR,
   DEEP_TIME_MIN_YEAR,
   formatYear,
@@ -47,7 +48,7 @@ export function TimeSlider() {
     if (next === mode) return
     setRejected(null)
     // The mode follows the year: jump to a moment in the new range.
-    setYear(next === 'geologic' ? maToYear(66) : nowYear())
+    setYear(next === 'geologic' ? maToYear(DEEP_TIME_DEFAULT_MA) : nowYear())
   }
 
   function submitTyped() {

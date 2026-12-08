@@ -3,7 +3,7 @@ import { DeepTimePanel } from './DeepTimePanel'
 import { DeepTimeMapLayer } from './DeepTimeMapLayer'
 import { atlas, snapMa } from '../../data/deepTime'
 import { sampleMap } from '../../deeptime/paleoMap'
-import { HISTORICAL_MIN_YEAR, yearToMa } from '../../time/time'
+import { DEEP_TIME_DEFAULT_MA, HISTORICAL_MIN_YEAR, yearToMa } from '../../time/time'
 
 export const deepTimeLayer: LayerDef = {
   id: 'deeptime',
@@ -34,5 +34,7 @@ export const deepTimeLayer: LayerDef = {
     const p = await atlas.paleoPosition(lat, lon, snapMa(yearToMa(year)))
     return p.kind === 'moved' ? { lat: p.lat, lon: p.lon } : null
   },
-  preload: atlas.preload,
+  // The opening moment too, so switching to deep time shows it at once (and
+  // it is there to fall back on if another moment won't load).
+  preload: () => Promise.all([atlas.preload(), atlas.surfaceAt(DEEP_TIME_DEFAULT_MA)]),
 }

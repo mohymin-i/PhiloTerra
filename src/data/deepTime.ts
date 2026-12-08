@@ -28,6 +28,12 @@ export const atlas = createAtlas({
   binary: gunzipped,
 })
 
+/** "66 million years ago", "2.5 million years ago", "300,000 years ago". */
+export function ago(ma: number): string {
+  if (ma >= 1) return `${ma >= 10 ? Math.round(ma) : Number(ma.toFixed(1))} million years ago`
+  return `${(Math.round(ma * 100) * 10_000).toLocaleString('en')} years ago`
+}
+
 /**
  * Snaps a time to steps that move the plates less than the 1° maps show
  * (they move up to ~20 km in 100,000 years): 0.1 Myr until 10 Ma, then
