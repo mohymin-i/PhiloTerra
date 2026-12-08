@@ -5,7 +5,8 @@
  * doi:10.1038/s41597-025-04516-9; CC BY 4.0). Its polygons were traced from
  * historical atlases and regional sources onto one base map, about 7 km to a
  * pixel, and reviewed by Seshat's historians; each holds for a span of years,
- * and the map changes at the 508 years its sources depict.
+ * and the map changes at the 508 years its sources depict. Its few errors
+ * found so far are put right first (CORRECTIONS).
  *
  * Every span of years in which no border changes (a period) is cleaned into
  * a mosaic:
@@ -30,7 +31,6 @@
  *
  * mapshaper runs through npx at a pinned version, so the app doesn't depend on it.
  */
-import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -40,6 +40,7 @@ import type { Feature, MultiLineString, MultiPolygon, Polygon, Position } from '
 import { borderFileName } from '../src/data/bordersShared.ts'
 import { inRing, polygonParts } from '../src/lib/polygons.ts'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
+import { mapshaper } from './lib/mapshaper.ts'
 import { annotate, cutAtNecks, dropSlivers, ringWidth, type Polities } from './lib/mosaic.ts'
 
 const CLIOPATRIA_VERSION = 'v0.2.2'
@@ -50,7 +51,6 @@ const LAND =
 const ROOT = join(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'data', 'borders')
 const PERIODS_MODULE = join(ROOT, 'src', 'data', 'borderPeriods.ts')
-const MAPSHAPER = 'mapshaper@0.8.14'
 /**
  * TopoJSON grid: a hundred-thousandth of a file's extent, about 400 m
  * across the world, well under Cliopatria's ~7 km pixels.
@@ -68,6 +68,24 @@ const MAX_VERTICES = 60_000
 
 /** Cliopatria's years count BCE as negative with no year 0; the app's are astronomical (0 = 1 BCE). */
 const astronomical = (year: number) => (year < 0 ? year + 1 : year)
+
+/**
+ * Cliopatria's errors put right: land it gives one polity (`name`) that
+ * belonged to another (`to`) for a span of astronomical years (`until`
+ * exclusive). The polity's records in that span are handed over whole, so
+ * each correction must cover only records of the land in question.
+ */
+const CORRECTIONS = [
+  // Cliopatria leaves the Boulonnais (its only County of Auvergne after 1440)
+  // to its counts, the La Tour d'Auvergne, until 1502. The Treaty of Arras
+  // (1435) made it a fief of the Duke of Burgundy, and Louis XI annexed it to
+  // the royal domain in February 1477, giving the count the Lauragais for it.
+  { name: 'County of Auvergne', from: 1440, until: 1477, to: 'Duchy of Burgundy' },
+  { name: 'County of Auvergne', from: 1477, until: 1502, to: 'Kingdom of France' },
+  // Cliopatria starts the Tokugawa shogunate with the Battle of Sekigahara
+  // (1600); Tokugawa Ieyasu was made shōgun on 24 March 1603.
+  { name: 'Tokugawa Shogunate', from: 1600, until: 1603, to: 'Warring States Japan' },
+]
 
 /** A polity's borders for a span of years. */
 interface Row {
@@ -145,22 +163,6 @@ function unzip(zip: Buffer, extension: string): Buffer {
   throw new Error(`No ${extension} file in the archive`)
 }
 
-function mapshaper(...args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const run = spawn('npx', ['--yes', MAPSHAPER, ...args], {
-      shell: process.platform === 'win32',
-    })
-    let stderr = ''
-    run.stderr.on('data', (chunk) => (stderr += chunk))
-    run.on('error', reject)
-    run.on('close', (code) =>
-      code === 0
-        ? resolve()
-        : reject(new Error(`mapshaper ${args.join(' ')} failed: ${stderr.slice(-2000)}`)),
-    )
-  })
-}
-
 const readJson = async <T>(file: string) => JSON.parse(await readFile(file, 'utf8')) as T
 const collection = (features: unknown[]) => ({ type: 'FeatureCollection', features })
 
@@ -206,7 +208,36 @@ function readCliopatria(text: string): { rows: Row[]; groups: Group[] } {
   for (const { name, groups: of } of [...rows, ...groups]) {
     for (const g of of) if (!names.has(g)) throw new Error(`${name}: unknown group ${g}`)
   }
-  return { rows, groups }
+  return { rows: corrected(rows), groups }
+}
+
+/**
+ * The records with CORRECTIONS made: a record that runs past a correction's
+ * years is split there, and the part inside goes to the other polity, with
+ * that polity's details from its record nearest in time. A correction that
+ * finds nothing to change (a new Cliopatria release) stops the build.
+ */
+function corrected(rows: Row[]): Row[] {
+  for (const c of CORRECTIONS) {
+    const overlaps = (r: Row) => r.from < c.until && c.from < r.until
+    const targets = rows.filter((r) => r.name === c.to)
+    if (!rows.some((r) => r.name === c.name && overlaps(r)) || targets.length === 0) {
+      throw new Error(`Correction ${c.name} → ${c.to} (${c.from}–${c.until}) finds no records`)
+    }
+    const apart = (r: Row) => Math.max(0, r.from - c.until + 1, c.from - r.until + 1)
+    const like = targets.reduce((a, b) => (apart(b) < apart(a) ? b : a))
+    rows = rows.flatMap((r) => {
+      if (r.name !== c.name || !overlaps(r)) return [r]
+      const from = Math.max(r.from, c.from)
+      const until = Math.min(r.until, c.until)
+      return [
+        ...(r.from < from ? [{ ...r, until: from }] : []),
+        { ...r, from, until, name: c.to, wiki: like.wiki, groups: like.groups },
+        ...(until < r.until ? [{ ...r, from: until }] : []),
+      ]
+    })
+  }
+  return rows
 }
 
 /**
@@ -416,17 +447,20 @@ async function main() {
       const end = boundaries.find((y) => y > start) ?? END
       annotate(polities, tints)
       tints = new Map(polities.features.map((f) => [f.properties.NAME!, f.properties.COLOR!]))
-      const byName = new Map(active[i].map((r) => [r.name, r]))
+      // A polity can have several records at once (one handed it by a correction).
+      const byName = Map.groupBy(active[i], (r) => r.name)
       const groupsThen = groups.filter((g) => g.from <= start && start < g.until)
       const features = polities.features.map((f) => {
         const p = f.properties
-        const row = byName.get(p.NAME!)
-        if (!row) throw new Error(`${p.NAME} in ${start}: no record`)
+        const records = byName.get(p.NAME!)
+        if (!records) throw new Error(`${p.NAME} in ${start}: no record`)
+        const [row] = records
         const info: PolityInfo = {
           NAME: row.name,
           WIKI: row.wiki,
           ...memberships(row, groupsThen),
-          SPAN: [row.from, row.until],
+          // The years all its records hold: its borders change when any ends.
+          SPAN: [Math.max(...records.map((r) => r.from)), Math.min(...records.map((r) => r.until))],
           COLOR: p.COLOR!,
           LABEL_X: p.LABEL_X!,
           LABEL_Y: p.LABEL_Y!,
