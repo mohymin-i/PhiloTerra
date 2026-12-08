@@ -252,10 +252,34 @@ async function writeTiles(
 /** No one is known to have lived longer (Jeanne Calment, 122): a longer life is a mistake or a legend. */
 const LONGEST_LIFE = 122
 
+/**
+ * Birthplaces vandalised in Wikidata and not yet put right, by person: the
+ * wrong place, and the place and point that their English Wikipedia article
+ * and Wikidata give. A fix that finds the wrong place gone is reported, to be
+ * removed.
+ */
+const BIRTHPLACES: Record<number, { wrong: number; place: number; point: string }> = {
+  // Andy Murray: born in Glasgow, not in Chiriquí Province, Panama.
+  10125: { wrong: 739651, place: 4093, point: 'POINT(-4.25 55.8611)' },
+}
+
+function fixBirthplaces(rows: Row[]) {
+  for (const [id, fix] of Object.entries(BIRTHPLACES)) {
+    const wrong = rows.filter((r) => qid(r.item) === Number(id) && qid(r.bp) === fix.wrong)
+    if (wrong.length === 0)
+      console.warn(`Q${id}'s birthplace is no longer Q${fix.wrong}: remove its fix`)
+    for (const row of wrong) {
+      row.bp = `<http://www.wikidata.org/entity/Q${fix.place}>`
+      row.bcoord = fix.point
+    }
+  }
+}
+
 /** people row: [qid, name, birth, death, bLat, bLon, dLat, dLon, sitelinks], the dates as DateCells */
 async function buildPeople() {
   const rows = await query(PEOPLE_QUERY)
   console.log(`people: ${rows.length} rows`)
+  fixBirthplaces(rows)
   const births = await datesOf(PEOPLE, 'P569')
   const deaths = await datesOf(PEOPLE, 'P570')
   const kinds = await query(kindsQuery(`${PEOPLE} ?item wdt:P19|wdt:P20 ?place .`))
