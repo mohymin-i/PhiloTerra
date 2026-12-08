@@ -1,10 +1,13 @@
 /**
- * Country facts (self-hosted from Wikidata, see scripts/build-culture-data.ts)
- * and development indicators from the World Bank API (free, CORS-enabled,
- * cached for 30 days).
+ * Country facts (self-hosted from Wikidata, see scripts/build-culture-data.ts),
+ * the country a point lies in where the geocoder finds nothing (self-hosted
+ * Natural Earth outlines, scripts/build-country-shapes.ts), and development
+ * indicators from the World Bank API (free, CORS-enabled, cached for 30 days).
  */
 import { DAY, fetchJson } from '../lib/fetcher'
+import { bbox, inBox, inPart, polygonParts } from '../lib/polygons'
 import { dataUrl, loadOnce } from '../lib/selfHosted'
+import { topoFeatures, type Topology } from './topojson'
 
 export interface CountryFacts {
   name: string
@@ -34,6 +37,33 @@ export const preloadCountries = () => countries()
 /** Facts for an ISO 3166-1 alpha-2 code, or null for a code Wikidata has none for. */
 export async function countryFacts(iso: string): Promise<CountryFacts | null> {
   return (await countries())[iso.toUpperCase()] ?? null
+}
+
+/** Each country's outline parts, with their boxes to rule most out at once. */
+const countryShapes = loadOnce(async () => {
+  const topology = await fetchJson<Topology<{ ISO: string }>>(
+    dataUrl('culture/country-shapes.json'),
+    { ttlMs: 30 * DAY },
+  )
+  return topoFeatures(topology, 'countries').features.flatMap((f) =>
+    polygonParts(f.geometry).map((rings) => ({
+      iso: f.properties.ISO,
+      rings,
+      box: bbox(rings[0]),
+    })),
+  )
+})
+
+/**
+ * The ISO code of the country whose outline holds a point, by Natural
+ * Earth's de facto borders, or null: at sea, in Antarctica or in land
+ * whose holder is disputed.
+ */
+export async function countryAt(lat: number, lon: number): Promise<string | null> {
+  for (const { iso, rings, box } of await countryShapes()) {
+    if (inBox([lon, lat], box) && inPart(lon, lat, rings)) return iso
+  }
+  return null
 }
 
 const AND = new Intl.ListFormat('en-GB', { type: 'conjunction' })

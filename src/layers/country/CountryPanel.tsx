@@ -13,32 +13,30 @@ import {
   type Point,
 } from '../../data/culture'
 import { coordKey } from '../../lib/geo'
-import { AREA_SEARCH_KM, reverseGeocodeDetails, type PlaceDetails } from '../../lib/geocode'
-import { formatDistance, type Units } from '../../lib/units'
+import { reverseGeocodeDetails, type PlaceDetails } from '../../lib/geocode'
 import { useQuery } from '../../lib/useQuery'
-import { useAppStore } from '../../state/store'
 import { formatCalendarYear, withinDaysOfNow } from '../../time/time'
 import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
-/** Why no country is shown: nothing mapped within reach, or places on both sides of a border. */
-function noCountry(g: PlaceDetails, units: Units): string {
-  if (g.borderOf) {
-    return `Near the border of ${andList(g.borderOf)}, too far from any mapped place to tell which side.`
-  }
-  return `No country found within ${formatDistance(AREA_SEARCH_KM, units)}.`
+/**
+ * Why no country is shown: the point is in no country's outline and
+ * nothing mapped near it is in one either.
+ */
+function noCountry(g: PlaceDetails): string {
+  const near = g.borderOf ? `, near ${andList(g.borderOf)}` : ''
+  return `In no country${near}: open sea, Antarctica or disputed land.`
 }
 
 export function CountryPanel({ place, year }: PanelProps) {
-  const units = useAppStore((s) => s.units)
   // Same cached request the place name uses: no extra network cost.
   const geo = useQuery(`rev:${coordKey(place, 3)}`, () =>
     reverseGeocodeDetails(place.lat, place.lon),
   )
   return (
-    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty={(g) => noCountry(g, units)}>
+    <QueryStatus query={geo} isEmpty={(g) => !g.countryCode} empty={noCountry}>
       {(g) => <Country iso={g.countryCode!} year={year} />}
     </QueryStatus>
   )

@@ -137,7 +137,9 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
 - **Articles and photos:** [Wikipedia](https://www.wikipedia.org),
   [Wikimedia Commons](https://commons.wikimedia.org)
 - **People, events, countries:** [Wikidata](https://www.wikidata.org) (via
-  [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org)
+  [QLever](https://qlever.dev)), [World Bank](https://data.worldbank.org), and
+  [Natural Earth](https://www.naturalearthdata.com)'s country outlines (public domain) where
+  nothing nearby is mapped
 - **Historical borders:**
   [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History
   Databank (CC BY 4.0), cleaned into one map per period by `scripts/build-borders-data.ts`, which

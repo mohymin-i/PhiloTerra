@@ -34,6 +34,7 @@ export const CREDITS: Credit[] = [
     sources: [
       { name: 'Wikidata', url: 'https://www.wikidata.org', note: 'via QLever' },
       { name: 'World Bank', url: 'https://data.worldbank.org' },
+      { name: 'Natural Earth', url: 'https://www.naturalearthdata.com', note: 'country outlines' },
     ],
   },
   {

@@ -1,7 +1,10 @@
 /**
  * Place search and reverse geocoding through Photon (komoot), a free
  * OpenStreetMap geocoder that needs no key. Results are cached for 30 days.
+ * Where nothing is mapped near a point, Natural Earth's country outlines
+ * (countryAt) say which country it is in.
  */
+import { countryAt, countryFacts } from '../data/culture'
 import { DAY, fetchJson } from './fetcher'
 
 const PHOTON = 'https://photon.komoot.io'
@@ -107,7 +110,7 @@ export async function searchPlaces(query: string): Promise<GeocodeResult[]> {
  * How far around a point to look for the areas it lies in when nothing is
  * mapped within 1 km of it (Photon's own reach).
  */
-export const AREA_SEARCH_KM = 10
+const AREA_SEARCH_KM = 10
 
 export interface PlaceDetails {
   /** Display name, or null where nothing is mapped nearby (open sea, empty desert, ice). */
@@ -118,7 +121,8 @@ export interface PlaceDetails {
   state?: string
   country?: string
   /**
-   * With nothing mapped within 1 km, the countries of the places within
+   * With nothing mapped within 1 km and no country's outline around the
+   * point (disputed land), the countries of the places within
    * AREA_SEARCH_KM, when there is more than one: the point lies near their
    * border, too far from any place to tell which side.
    */
@@ -134,10 +138,16 @@ export async function reverseGeocodeDetails(lat: number, lon: number): Promise<P
   if (!p) {
     // Farmland, forest and desert can lie more than 1 km from anything
     // mapped. The areas the places further out share are the point's too.
-    const around = await fetchJson<PhotonResponse>(`${url}&radius=${AREA_SEARCH_KM}&limit=5`, {
-      ttlMs: 30 * DAY,
-    })
-    return sharedArea(around.features.map((f) => f.properties))
+    const [around, iso] = await Promise.all([
+      fetchJson<PhotonResponse>(`${url}&radius=${AREA_SEARCH_KM}&limit=5`, { ttlMs: 30 * DAY }),
+      countryAt(lat, lon),
+    ])
+    const area = sharedArea(around.features.map((f) => f.properties))
+    // The places may lie across a border, or be none: the outline that
+    // holds the point names its country, where there is one.
+    if (!iso || iso === area.countryCode) return area
+    const country = (await countryFacts(iso))?.name
+    return { name: country ?? null, countryCode: iso, country }
   }
   // A result that is itself a city (or state, country) names it in `name`.
   const own = (type: string) => (p.type === type ? p.name : undefined)
