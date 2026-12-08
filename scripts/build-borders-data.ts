@@ -35,12 +35,12 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { inflateRawSync } from 'node:zlib'
 import type { Feature, MultiLineString, MultiPolygon, Polygon, Position } from 'geojson'
 import { borderFileName } from '../src/data/bordersShared.ts'
 import { inRing, polygonParts } from '../src/lib/polygons.ts'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
 import { mapshaper } from './lib/mapshaper.ts'
+import { zipEntries } from './lib/zip.ts'
 import { annotate, cutAtNecks, dropSlivers, ringWidth, type Polities } from './lib/mosaic.ts'
 
 const CLIOPATRIA_VERSION = 'v0.2.2'
@@ -136,31 +136,6 @@ interface PeriodResult {
   end: number
   polities: Feature<Polygon | MultiPolygon, PolityInfo>[]
   lines: Position[][]
-}
-
-/** The one file in a zip archive with this extension (Cliopatria ships one GeoJSON). */
-function unzip(zip: Buffer, extension: string): Buffer {
-  let end = zip.length - 22
-  while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end--
-  if (end < 0) throw new Error('Not a zip archive')
-  let entry = zip.readUInt32LE(end + 16)
-  for (let i = zip.readUInt16LE(end + 10); i > 0; i--) {
-    if (zip.readUInt32LE(entry) !== 0x02014b50) throw new Error('Damaged zip directory')
-    const method = zip.readUInt16LE(entry + 10)
-    const size = zip.readUInt32LE(entry + 20)
-    const nameLength = zip.readUInt16LE(entry + 28)
-    const local = zip.readUInt32LE(entry + 42)
-    const name = zip.toString('utf8', entry + 46, entry + 46 + nameLength)
-    if (name.endsWith(extension)) {
-      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28)
-      const data = zip.subarray(start, start + size)
-      if (method === 0) return data
-      if (method === 8) return inflateRawSync(data)
-      throw new Error(`${name}: unsupported zip compression ${method}`)
-    }
-    entry += 46 + nameLength + zip.readUInt16LE(entry + 30) + zip.readUInt16LE(entry + 32)
-  }
-  throw new Error(`No ${extension} file in the archive`)
 }
 
 const readJson = async <T>(file: string) => JSON.parse(await readFile(file, 'utf8')) as T
@@ -415,7 +390,10 @@ async function main() {
   try {
     console.log(`Fetching Cliopatria ${CLIOPATRIA_VERSION} and Natural Earth's land…`)
     const zip = Buffer.from(await (await fetchWithRetry(CLIOPATRIA)).arrayBuffer())
-    const { rows, groups } = readCliopatria(unzip(zip, '.geojson').toString('utf8'))
+    // Cliopatria ships one GeoJSON file.
+    const geojson = zipEntries(zip).find((e) => e.name.endsWith('.geojson'))
+    if (!geojson) throw new Error('No GeoJSON file in the Cliopatria archive')
+    const { rows, groups } = readCliopatria(geojson.read().toString('utf8'))
     await writeFile(join(work, 'land.json'), await (await fetchWithRetry(LAND)).text())
 
     const boundaries = [...new Set(rows.flatMap((r) => [r.from, r.until]))]
