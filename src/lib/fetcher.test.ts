@@ -153,6 +153,37 @@ describe('fetcher retries', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(4)
   })
 
+  it('gives up after one retry while a service stays busy, and asks afresh next time', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'busy' }))
+    const cache = memoryCache()
+    const { fetchJson } = createFetcher({ fetchImpl, cache, retryDelayMs: 0 })
+    const check = () => {
+      throw new ServiceError('busy', true)
+    }
+    await expect(fetchJson('https://example.com/a', { check })).rejects.toThrow(ServiceError)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    await expect(fetchJson('https://example.com/a', { check })).rejects.toThrow(ServiceError)
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+    expect(cache.entries.size).toBe(0)
+  })
+
+  it('shares one checked request between callers asking at once', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'bad' }))
+      .mockResolvedValueOnce(jsonResponse({ ok: 1 }))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null })
+    const check = (d: unknown) => {
+      if ((d as { error?: string }).error) throw new ServiceError('bad')
+    }
+    const both = await Promise.allSettled([
+      fetchJson('https://example.com/a', { check }),
+      fetchJson('https://example.com/a', { check }),
+    ])
+    expect(both.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    expect(await fetchJson('https://example.com/a', { check })).toEqual({ ok: 1 })
+  })
+
   it('does not retry a request the server refused (4xx)', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, 404))
     const { fetchJson } = createFetcher({ fetchImpl, cache: null, retryDelayMs: 0 })
