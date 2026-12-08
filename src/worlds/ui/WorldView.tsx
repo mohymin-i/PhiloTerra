@@ -25,14 +25,16 @@ import { climateKey, geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
-import { RIVER_MIN } from '../vectors'
+import { CURRENT_STEP, RIVER_MIN, type CurrentLines } from '../vectors'
 import { AlmanacPanel } from './AlmanacPanel'
 import { HowItWorks } from './HowItWorks'
 import {
   addOverlays,
   BOUNDARY_COLORS,
+  CURRENT_COLORS,
   FIRST_OVERLAY,
   RIVER_COLOR,
+  setCurrentData,
   setOverlayData,
   setRiverData,
   showOverlays,
@@ -196,6 +198,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [side, setSide] = useState<Side | null>(null)
   const toggleSide = (which: Side) => setSide(side === which ? null : which)
   const [overlays, setOverlays] = useState<Record<Overlay, boolean>>({
+    currents: false,
     rivers: true,
     boundaries: true,
     motion: false,
@@ -300,6 +303,17 @@ function OpenWorld({ params }: { params: WorldParams }) {
   useEffect(() => {
     if (map && rivers && climateDrawn) setRiverData(map, rivers)
   }, [map, rivers, climateDrawn])
+  // And the ocean currents, which the winds (so the climate settings) drive.
+  const currentQuery = useQuery(
+    overlays.currents && shownKey ? `currents:${shownKey}:${frame}:${climate}` : null,
+    () => client.currents(shownKey!, frame, climate),
+  )
+  const currents = currentQuery.data
+  useEffect(() => {
+    if (map && currents !== undefined && climateDrawn) {
+      setCurrentData(map, currents ?? { type: 'FeatureCollection', features: [] })
+    }
+  }, [map, currents, climateDrawn])
   useEffect(() => {
     if (map) showOverlays(map, overlays, mode === 'plates')
   }, [map, overlays, mode])
@@ -434,6 +448,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 {(
                   [
                     ['rivers', 'Rivers'],
+                    ['currents', 'Ocean currents'],
                     ['boundaries', 'Plate boundaries'],
                     ['motion', 'Plate motion'],
                     ['hotspots', 'Hotspots'],
@@ -451,6 +466,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 ))}
               </div>
               {overlays.rivers && <RiverKey query={riverQuery} />}
+              {overlays.currents && <CurrentKey query={currentQuery} />}
               {overlays.boundaries && (
                 <ul className="world-key">
                   <li>
@@ -585,6 +601,47 @@ function RiverKey({ query }: { query: QueryResult<unknown> }) {
         {formatFlow(RIVER_MIN, units)}
       </li>
     </ul>
+  )
+}
+
+/** The currents' key, or why there are none or they couldn't be shown. */
+function CurrentKey({ query }: { query: QueryResult<CurrentLines | null> }) {
+  const units = useAppStore((s) => s.units)
+  if (query.error !== undefined) {
+    return (
+      <p className="muted" role="alert">
+        Couldn't work out the ocean currents.{' '}
+        <button className="link-button" onClick={query.retry}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+  if (query.loading) return <p className="muted">Working out the ocean currents…</p>
+  if (query.data === null) {
+    return (
+      <p className="muted" role="status">
+        No ocean currents: on a tidally locked world the winds blow straight in towards the point
+        under the star, which turns no currents in this model.
+      </p>
+    )
+  }
+  return (
+    <>
+      <ul className="world-key">
+        <li>
+          <span style={{ background: CURRENT_COLORS.warm }} /> Warm currents, heading polewards
+        </li>
+        <li>
+          <span style={{ background: CURRENT_COLORS.cold }} /> Cold currents, heading for the
+          equator
+        </li>
+      </ul>
+      <p className="muted">
+        Driven by the winds. Lines follow the water and crowd together where it runs strongest:{' '}
+        {formatFlow(CURRENT_STEP, units)} flows between each line and the next.
+      </p>
+    </>
   )
 }
 

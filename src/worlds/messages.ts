@@ -8,7 +8,7 @@ import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { FrameRegions } from './regions'
 import type { TileKind } from './tiles'
-import type { Rivers, WorldVectors } from './vectors'
+import type { CurrentLines, Rivers, WorldVectors } from './vectors'
 
 export interface WorldSummary {
   /** Names this build in tile URLs, so tiles of an older world are never mixed in. */
@@ -52,6 +52,7 @@ export type WorkerRequest =
     }
   | { id: number; type: 'vectors'; key: string; frame: number }
   | { id: number; type: 'rivers'; key: string; frame: number; climate: string }
+  | { id: number; type: 'currents'; key: string; frame: number; climate: string }
   | { id: number; type: 'climate'; key: string; frame: number; climate: string }
   | { id: number; type: 'almanac'; key: string; frame: number; climate: string }
   /** A tile no longer needed (by its request's id): dropped if not yet drawn, with no reply. */
@@ -63,6 +64,8 @@ export type WorkerResponse =
   | { id: number; type: 'probe'; probe: Probe }
   | { id: number; type: 'vectors'; vectors: WorldVectors }
   | { id: number; type: 'rivers'; rivers: Rivers }
+  /** Null on a tidally locked world, which has no wind-driven currents in this model. */
+  | { id: number; type: 'currents'; currents: CurrentLines | null }
   | { id: number; type: 'climate'; summary: ClimateSummary }
   | { id: number; type: 'almanac'; almanac: Almanac }
   | { id: number; type: 'error'; message: string }

@@ -115,6 +115,13 @@ function waterText(w: SpotWater, units: Units): string {
   return `${formatPrecipitation(w.runoffMm, units)} a year runs off, ${onward}`
 }
 
+/** The ocean current at a spot, in a few words. */
+function currentText(c: NonNullable<SpotClimate['current']>): string {
+  if (c.slack) return 'Barely moving'
+  const kind = { warm: 'A warm current', cold: 'A cold current', neutral: 'Flowing' }[c.kind]
+  return `${kind} towards the ${compass(c.towards)}`
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** The spot's climate: its zone, seasons, rain and wind, and a chart of the months. */
@@ -159,6 +166,12 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
         )}
         <dt>Wind</dt>
         <dd>Mostly from the {compass(c.windFrom)}</dd>
+        {c.current && (
+          <>
+            <dt>Current</dt>
+            <dd>{currentText(c.current)}</dd>
+          </>
+        )}
       </dl>
       <LineChart
         x={c.monthly.map((_, m) => m)}
