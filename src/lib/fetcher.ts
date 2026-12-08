@@ -101,7 +101,7 @@ interface FetcherDeps {
   appOrigin?: string | null
   /** Pause before retrying a transient failure. */
   retryDelayMs?: number
-  /** How long one request (with its body) may take before it counts as stalled. */
+  /** How long a request may wait for its response, or for more of its body, before it counts as stalled. */
   timeoutMs?: number
   /** How long a read from the on-device cache may take before the network is asked instead. */
   cacheReadTimeoutMs?: number
@@ -117,21 +117,47 @@ function isTransient(error: unknown): boolean {
 }
 
 /**
- * `work`, given an AbortSignal, or a FetchTimeout after `ms`. Without it a
- * stalled connection would leave a panel loading forever, and since requests
- * are shared while in flight, "Try again" would wait on the same stalled one.
+ * A response's bytes, however long they take, as long as they keep coming:
+ * waiting `ms` for the response, or for the next part of its body, fails as
+ * a FetchTimeout and stops the request. A stalled connection would otherwise
+ * leave a panel loading forever, and since requests are shared while in
+ * flight, "Try again" would wait on the same stalled one. A total time limit
+ * would instead fail big files, or any request queued behind others, on a
+ * slow connection that is still delivering.
  */
-function withTimeout<T>(url: string, ms: number, work: (signal: AbortSignal) => Promise<T>) {
+async function download(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  ms: number,
+): Promise<ArrayBuffer> {
   const controller = new AbortController()
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new FetchTimeout(url, ms)
-      controller.abort(error)
-      reject(error)
-    }, ms)
-  })
-  return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
+  const inTime = <T>(step: Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const error = new FetchTimeout(url, ms)
+        controller.abort(error)
+        reject(error)
+      }, ms)
+      step.then(resolve, reject).finally(() => clearTimeout(timer))
+    })
+  const res = await inTime(fetchImpl(url, { ...init, signal: controller.signal }))
+  if (!res.ok) throw await failure(url, res)
+  if (!res.body) return inTime(res.arrayBuffer())
+  const reader = res.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (let part = await inTime(reader.read()); !part.done; part = await inTime(reader.read())) {
+    parts.push(part.value)
+    size += part.value.length
+  }
+  const whole = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) {
+    whole.set(part, at)
+    at += part.length
+  }
+  return whole.buffer
 }
 
 const warned = new Set<string>()
@@ -260,12 +286,8 @@ export function createFetcher(deps: FetcherDeps = {}) {
     if (WIKIMEDIA_HOST.test(host)) headers.set('Api-User-Agent', USER_AGENT)
     const request = async () => {
       await waitForSlot(host)
-      // The body is read inside the time limit too: it can stall as well.
-      return withTimeout(url, timeoutMs, async (signal) => {
-        const res = await fetchImpl(url, { ...opts.init, headers, signal })
-        if (!res.ok) throw await failure(url, res)
-        return (await res.json()) as T
-      })
+      const bytes = await download(fetchImpl, url, { ...opts.init, headers }, timeoutMs)
+      return JSON.parse(new TextDecoder().decode(bytes)) as T
     }
     // Free services drop the odd request; one quiet retry saves a "Try again".
     const data = await request().catch(async (e: unknown) => {
@@ -316,46 +338,15 @@ export function createFetcher(deps: FetcherDeps = {}) {
   /**
    * Fetches a binary file (an image, a grid) whole, failing on HTTP errors.
    * These skip the JSON caches above; the browser's HTTP cache keeps them.
-   * A big file can take minutes on a slow connection, so only a stall counts:
-   * nothing arriving for `timeoutMs` fails as a FetchTimeout (and, like a
-   * dropped connection, is tried once more), so "Try again" never waits on a
-   * dead download.
+   * Like JSON, a download only fails when it stalls (see `download`), and is
+   * then tried once more.
    */
-  async function fetchFile(url: string): Promise<ArrayBuffer> {
-    const download = async () => {
-      const controller = new AbortController()
-      /** `step`, or a FetchTimeout (stopping the download) if it takes longer than `timeoutMs`. */
-      const inTime = <T>(step: Promise<T>) =>
-        new Promise<T>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            const error = new FetchTimeout(url, timeoutMs)
-            controller.abort(error)
-            reject(error)
-          }, timeoutMs)
-          step.then(resolve, reject).finally(() => clearTimeout(timer))
-        })
-      const res = await inTime(fetchImpl(url, { signal: controller.signal }))
-      if (!res.ok) throw await failure(url, res)
-      if (!res.body) return inTime(res.arrayBuffer())
-      const reader = res.body.getReader()
-      const parts: Uint8Array[] = []
-      let size = 0
-      for (let part = await inTime(reader.read()); !part.done; part = await inTime(reader.read())) {
-        parts.push(part.value)
-        size += part.value.length
-      }
-      const whole = new Uint8Array(size)
-      let at = 0
-      for (const part of parts) {
-        whole.set(part, at)
-        at += part.length
-      }
-      return whole.buffer
-    }
-    return download().catch(async (e: unknown) => {
+  function fetchFile(url: string): Promise<ArrayBuffer> {
+    const attempt = () => download(fetchImpl, url, {}, timeoutMs)
+    return attempt().catch(async (e: unknown) => {
       if (!isTransient(e)) throw e
       await new Promise((r) => setTimeout(r, retryDelayMs))
-      return download()
+      return attempt()
     })
   }
 

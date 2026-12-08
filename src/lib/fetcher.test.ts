@@ -165,6 +165,23 @@ describe('fetcher retries', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3)
   })
 
+  it('reads a JSON response however long it takes, as long as it keeps arriving', async () => {
+    vi.useFakeTimers()
+    let feed!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (feed = c) })
+    const fetchImpl = vi.fn(async () => new Response(body))
+    const { fetchJson } = createFetcher({ fetchImpl, cache: null, timeoutMs: 1000 })
+    const data = fetchJson('https://example.com/big.json')
+    // A big file on a slow or busy connection: well past the limit in all, never stalled.
+    for (const part of ['{"ok"', ':', 'true}']) {
+      await vi.advanceTimersByTimeAsync(900)
+      feed.enqueue(new TextEncoder().encode(part))
+    }
+    feed.close()
+    expect(await data).toEqual({ ok: true })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
   it('downloads a file however long it takes, as long as it keeps arriving', async () => {
     vi.useFakeTimers()
     let feed!: ReadableStreamDefaultController<Uint8Array>
