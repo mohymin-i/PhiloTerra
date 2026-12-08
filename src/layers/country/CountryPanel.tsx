@@ -3,6 +3,7 @@ import { LineChart } from '../../components/charts/LineChart'
 import {
   andList,
   countryFacts,
+  currenciesText,
   flagEmoji,
   formatPopulation,
   languagesText,
@@ -86,6 +87,8 @@ function Country({ iso, year }: { iso: string; year: number }) {
 
 function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
   const languages = languagesText(f)
+  const currencies = currenciesText(f)
+  const currencyCount = f.currencies.length + (f.regionalCurrencies?.length ?? 0)
   return (
     <dl className="facts">
       <dt>Country</dt>
@@ -107,10 +110,10 @@ function Facts({ iso, f }: { iso: string; f: CountryFacts }) {
           </dd>
         </>
       )}
-      {f.currencies.length > 0 && (
+      {currencies && (
         <>
-          <dt>Currency</dt>
-          <dd>{f.currencies.map((c) => `${c.name} (${c.code})`).join(', ')}</dd>
+          <dt>{currencyCount > 1 ? 'Currencies' : 'Currency'}</dt>
+          <dd>{currencies}</dd>
         </>
       )}
     </dl>

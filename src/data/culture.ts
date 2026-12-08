@@ -13,7 +13,15 @@ export interface CountryFacts {
   languages: string[]
   /** Those official in only part of it (Hawaiian, in Hawaii), when there are any. */
   regionalLanguages?: string[]
-  currencies: { code: string; name: string }[]
+  /** Currencies in use, the ones Wikidata gives no end for. */
+  currencies: Currency[]
+  /** Those of only part of the country (the CFP franc, in French Polynesia), when there are any. */
+  regionalCurrencies?: Currency[]
+}
+
+export interface Currency {
+  code: string
+  name: string
 }
 
 const countries = loadOnce(() =>
@@ -34,21 +42,32 @@ const AND = new Intl.ListFormat('en-GB', { type: 'conjunction' })
 export const andList = (names: string[]) => AND.format(names)
 
 /**
- * A country's official languages in words: the nationwide ones, then those
- * official in only part of it ("Dutch, English; Papiamento in part of the
- * country"). Wikidata gives the United States only the latter. Null if it
- * gives none at all.
+ * Names for the whole country, then those for only part of it ("Dutch,
+ * English; Papiamento in part of the country"), or null with neither.
  */
-export function languagesText({ languages, regionalLanguages = [] }: CountryFacts): string | null {
-  const nationwide = languages.length > 0 ? languages.join(', ') : null
+function byReachText(whole: string[], partly: string[]): string | null {
+  const nationwide = whole.length > 0 ? whole.join(', ') : null
   const regional =
-    regionalLanguages.length === 0
+    partly.length === 0
       ? null
-      : regionalLanguages.length === 1
-        ? `${regionalLanguages[0]} in part of the country`
-        : `${andList(regionalLanguages)}, each in part of the country`
+      : partly.length === 1
+        ? `${partly[0]} in part of the country`
+        : `${andList(partly)}, each in part of the country`
   return nationwide && regional ? `${nationwide}; ${regional}` : (nationwide ?? regional)
 }
+
+/**
+ * A country's official languages in words (Wikidata gives the United
+ * States only regional ones), or null if it gives none at all.
+ */
+export const languagesText = (f: CountryFacts) =>
+  byReachText(f.languages, f.regionalLanguages ?? [])
+
+const currencyName = (c: Currency) => `${c.name} (${c.code})`
+
+/** A country's currencies in words ("euro (EUR); CFP franc (XPF) in part of the country"), or null. */
+export const currenciesText = (f: CountryFacts) =>
+  byReachText(f.currencies.map(currencyName), (f.regionalCurrencies ?? []).map(currencyName))
 
 /** Flag emoji from an ISO code (regional indicator symbols). */
 export function flagEmoji(iso: string): string {

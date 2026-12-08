@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flagEmoji, formatPopulation, languagesText, valueAt } from './culture'
+import { currenciesText, flagEmoji, formatPopulation, languagesText, valueAt } from './culture'
 
 describe('culture helpers', () => {
   it('builds flag emoji from ISO codes', () => {
@@ -53,5 +53,22 @@ describe('official languages', () => {
 
   it('are left out when Wikidata gives none', () => {
     expect(languagesText(facts([]))).toBeNull()
+  })
+})
+
+describe('currencies', () => {
+  const euro = { code: 'EUR', name: 'euro' }
+  const cfp = { code: 'XPF', name: 'CFP franc' }
+  const facts = { name: 'France', capitals: [], languages: [], currencies: [euro] }
+
+  it('show their codes, nationwide ones first', () => {
+    expect(currenciesText(facts)).toBe('euro (EUR)')
+    expect(currenciesText({ ...facts, regionalCurrencies: [cfp] })).toBe(
+      'euro (EUR); CFP franc (XPF) in part of the country',
+    )
+  })
+
+  it('are left out when Wikidata gives none in use', () => {
+    expect(currenciesText({ ...facts, currencies: [] })).toBeNull()
   })
 })
