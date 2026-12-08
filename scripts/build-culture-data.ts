@@ -4,7 +4,8 @@
  * (CC0). Small and slow-changing, so it is self-hosted rather than fetched
  * per place. Languages and currencies of only part of a country (Hawaiian,
  * in Hawaii; the CFP franc, in French Polynesia) are kept apart from the
- * nationwide ones.
+ * nationwide ones. Wikidata's errors found so far are put right
+ * (LANGUAGE_FIXES).
  *
  *   node scripts/build-culture-data.ts
  */
@@ -131,6 +132,30 @@ function byReach(tsv: string, valueOf: (cells: string[]) => string | null) {
   }
 }
 
+/**
+ * Official languages Wikidata has wrong, by country: what it gives (checked
+ * on every build, so a fix made there is reported and this one can go) and
+ * what the country's law says.
+ */
+const LANGUAGE_FIXES: Record<string, { wikidata: string[]; languages: string[] }> = {
+  // Constitution of the Philippines (1987), art. XIV sec. 7: Filipino and,
+  // "until otherwise provided by law", English. Taglish is their mixture.
+  PH: { wikidata: ['English', 'Filipino', 'Taglish'], languages: ['English', 'Filipino'] },
+  // Basic Law of Hong Kong, art. 9, and the Official Languages Ordinance:
+  // Chinese and English. Wikidata ranks Standard Chinese above both.
+  HK: { wikidata: ['Standard Chinese'], languages: ['Chinese', 'English'] },
+  // Putonghua is Standard Chinese's name in Chinese.
+  CN: { wikidata: ['Putonghua'], languages: ['Standard Chinese'] },
+}
+
+function fixedLanguages(iso: string, found: string[]): string[] {
+  const fix = LANGUAGE_FIXES[iso]
+  if (!fix) return found
+  if (fix.wikidata.join() === found.join()) return fix.languages
+  console.warn(`${iso}: Wikidata now gives ${found.join(', ')}; check LANGUAGE_FIXES`)
+  return found
+}
+
 const languagesOf = byReach(await query(LANGUAGES), ([lang]) => lang || null)
 const currenciesOf = byReach(await query(CURRENCIES), ([name, code]) =>
   name && code ? `${code}\t${name}` : null,
@@ -150,7 +175,7 @@ for (const [iso, a] of [...byIso].sort()) {
   countries[iso] = {
     name,
     capitals: [...a.capitals].sort(),
-    languages: languages.whole,
+    languages: fixedLanguages(iso, languages.whole),
     ...(languages.partly.length > 0 && { regionalLanguages: languages.partly }),
     currencies: currencies.whole.map(currency),
     ...(currencies.partly.length > 0 && { regionalCurrencies: currencies.partly.map(currency) }),
