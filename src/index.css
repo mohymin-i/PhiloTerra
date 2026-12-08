@@ -33,6 +33,8 @@
   /* The design is square-cornered throughout: no border-radius anywhere. */
   --control-h: 40px;
   --gutter: 12px;
+  /* The map credits' height, kept up to date by GlobeMap's measureCredits. */
+  --attribution-h: 24px;
   /* Notches and home indicators on phones (and future iOS/Android builds). */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -446,7 +448,7 @@ h3 {
   left: calc(var(--gutter) + var(--safe-left));
   right: calc(110px + var(--safe-right));
   /* Leaves room for the map attribution underneath. */
-  bottom: calc(var(--gutter) + 26px + var(--safe-bottom));
+  bottom: calc(var(--gutter) + var(--attribution-h) + 2px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -677,7 +679,7 @@ h3 {
   }
   .place-panel {
     /* No zoom buttons here, but a taller time slider. */
-    bottom: calc(163px + var(--safe-bottom));
+    bottom: calc(139px + var(--attribution-h) + var(--safe-bottom));
   }
   .place-panel summary {
     padding: 11px 0;
@@ -702,7 +704,7 @@ h3 {
     --panel-w: min(360px, 45vw);
   }
   .place-panel {
-    bottom: calc(var(--gutter) + 26px + var(--safe-bottom));
+    bottom: calc(var(--gutter) + var(--attribution-h) + 2px + var(--safe-bottom));
     width: var(--panel-w);
   }
   .bottom-stack {

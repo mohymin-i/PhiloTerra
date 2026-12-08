@@ -43,6 +43,7 @@ export function GlobeMap() {
       attributionControl: { compact: true },
     })
     const stopMovingControls = addControls(m)
+    const stopMeasuringCredits = measureCredits(m)
     m.on('moveend', (e) => {
       // The default view, only fitted to the screen (from the first fit on,
       // through resizes), stays the default: kept out of the link, it fits
@@ -120,6 +121,7 @@ export function GlobeMap() {
 
     return () => {
       stopMovingControls()
+      stopMeasuringCredits()
       centring.current?.stop()
       centring.current = null
       tileRetry.current?.stop()
@@ -276,4 +278,24 @@ function MapChildren({
       })}
     </div>
   )
+}
+
+/**
+ * Keeps `--attribution-h` at the height of the map's credits, so the time
+ * slider and the place panel sit above them however many lines they take
+ * (on a phone the credits of several sources wrap onto two lines until the
+ * first drag folds them away).
+ */
+function measureCredits(m: MlMap): () => void {
+  const credits = m.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
+  if (!credits) return () => {}
+  const root = document.documentElement
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--attribution-h', `${credits.offsetHeight}px`)
+  })
+  observer.observe(credits)
+  return () => {
+    observer.disconnect()
+    root.style.removeProperty('--attribution-h')
+  }
 }
