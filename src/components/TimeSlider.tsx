@@ -72,8 +72,11 @@ function Timeline() {
     (s) => s.timeHistory.future.length > 0 && s.year === s.timeHistory.present,
   )
   const [typed, setTyped] = useState('')
-  // Why the typed date was turned away, or null.
-  const [rejected, setRejected] = useState<string | null>(null)
+  // Why the typed date was turned away, and the moment on screen then: the
+  // note goes once the timeline moves on (a drag, Today, Undo).
+  const [turnedAway, setTurnedAway] = useState<{ why: string; year: number } | null>(null)
+  const rejected = turnedAway?.year === year ? turnedAway.why : null
+  const setRejected = (why: string | null) => setTurnedAway(why === null ? null : { why, year })
   const scale = scaleFor(mode)
   const position = Math.round(scale.toPosition(year) * STEPS)
 
