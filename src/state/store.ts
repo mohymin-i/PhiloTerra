@@ -78,6 +78,7 @@ export const DEFAULT_LAYERS = [
   'species',
   'sealevel',
   'country',
+  'landforms',
 ]
 
 const initial = readUrlState(typeof window === 'undefined' ? '' : window.location.hash)

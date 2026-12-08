@@ -78,6 +78,16 @@ export const CREDITS: Credit[] = [
         url: 'https://open-meteo.com/en/docs/elevation-api',
         note: 'via Open-Meteo',
       },
+      {
+        name: 'Mapzen Terrain Tiles',
+        url: 'https://registry.opendata.aws/terrain-tiles/',
+        note: 'shaded relief, on AWS Open Data',
+      },
+      {
+        name: 'Natural Earth',
+        url: 'https://www.naturalearthdata.com',
+        note: 'names of mountains, deserts and other landforms',
+      },
     ],
   },
   { what: 'Wildlife', sources: [{ name: 'iNaturalist', url: 'https://www.inaturalist.org' }] },

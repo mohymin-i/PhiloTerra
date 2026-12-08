@@ -156,6 +156,11 @@ PhiloTerra is built on the work of these projects; each panel in the app also na
   [Smithsonian Global Volcanism Program](https://volcano.si.edu)
 - **Oceans and terrain:** [GEBCO](https://www.gebco.net),
   [NOAA ETOPO](https://www.ncei.noaa.gov/products/etopo-global-relief-model), Copernicus DEM
+- **Mountains and landforms:** shaded relief from
+  [Mapzen's Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data; the
+  names of ranges, deserts, plains and peaks from
+  [Natural Earth](https://www.naturalearthdata.com)'s physical labels (public domain), linked to
+  Wikipedia through Wikidata by `scripts/build-landforms.ts`, and closer in, OpenStreetMap's peaks
 - **Wildlife:** [iNaturalist](https://www.inaturalist.org)
 - **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
   [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the

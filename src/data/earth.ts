@@ -1,8 +1,10 @@
 /**
  * Living-Earth data: earthquakes (USGS, live), volcanoes and sea depth
- * (self-hosted snapshots, see scripts/build-earth-data.ts), land elevation
- * (Open-Meteo), species (iNaturalist) and a sea-level timeline.
+ * (self-hosted snapshots, see scripts/build-earth-data.ts), the names of
+ * landforms (scripts/build-landforms.ts), land elevation (Open-Meteo),
+ * species (iNaturalist) and a sea-level timeline.
  */
+import type { FeatureCollection, LineString, Point } from 'geojson'
 import { DAY, HOUR, MINUTE, fetchFile, fetchJson } from '../lib/fetcher'
 import { distanceKm } from '../lib/geo'
 import { clamp, interpolate } from '../lib/math'
@@ -130,6 +132,40 @@ type VolcanoRow = [
   string | null,
   EruptionRow[],
 ]
+
+// ---------------------------------------------------------------- landforms
+
+export type LandformKind =
+  | 'mountains'
+  | 'desert'
+  | 'upland'
+  | 'lowland'
+  | 'valley'
+  | 'wetland'
+  | 'peninsula'
+  | 'peak'
+  | 'depression'
+  | 'pass'
+
+export interface LandformProperties {
+  name: string
+  kind: LandformKind
+  /** What it is, in words: "Mountain range", "Salt pan". */
+  what: string
+  /** The zoom its name appears from. */
+  minzoom: number
+  /** Its English Wikipedia article, where it has one. */
+  wiki?: string
+  /** Peaks, depressions and passes: metres above (or below) sea level. */
+  elevation?: number
+}
+
+/** Names of the world's ranges, deserts, plains, peaks…: a curve down each long area, a point for the rest. */
+export type Landforms = FeatureCollection<LineString | Point, LandformProperties>
+
+export function loadLandforms(): Promise<Landforms> {
+  return fetchJson<Landforms>(dataUrl('earth/landforms.json'), { ttlMs: 30 * DAY })
+}
 
 export async function loadVolcanoes(): Promise<Volcano[]> {
   const rows = await fetchJson<VolcanoRow[]>(dataUrl('earth/volcanoes.json'), { ttlMs: 30 * DAY })

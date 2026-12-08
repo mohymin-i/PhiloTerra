@@ -11,6 +11,7 @@ import { dayNightLayer } from './daynight'
 import { deepTimeLayer } from './deeptime'
 import { eventsLayer } from './events'
 import { graticuleLayer } from './graticule'
+import { landformsLayer } from './landforms'
 import { peopleLayer } from './people'
 import { nightLightsLayer } from './nightlights'
 import { photosLayer } from './photos'
@@ -35,6 +36,7 @@ export const LAYERS: LayerDef[] = [
   deepTimeLayer,
   earthquakesLayer,
   volcanoesLayer,
+  landformsLayer,
   speciesLayer,
   seaLevelLayer,
   bathymetryLayer,
