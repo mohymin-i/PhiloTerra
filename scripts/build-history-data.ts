@@ -43,10 +43,20 @@ const PEOPLE = `?item wdt:P31 wd:Q5 ; wikibase:sitelinks ?links .
     ?item wdt:P31 ?legend
   }`
 
+/**
+ * An item's name in English or, failing that, its name for all languages
+ * ("mul"): Wikidata is moving names that read the same everywhere ("Marie
+ * Curie") there, leaving no English label of their own.
+ */
+const NAME = `OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
+  OPTIONAL { ?item rdfs:label ?mul . FILTER(LANG(?mul) = "mul") }
+  BIND(COALESCE(?en, ?mul) AS ?label)
+  FILTER(BOUND(?label))`
+
 const PEOPLE_QUERY = `${PREFIXES}
 SELECT ?item ?label ?bp ?bcoord ?dp ?dcoord ?links WHERE {
   ${PEOPLE}
-  ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
+  ${NAME}
   OPTIONAL { ?item wdt:P19 ?bp . ?bp wdt:P625 ?bcoord }
   OPTIONAL { ?item wdt:P20 ?dp . ?dp wdt:P625 ?dcoord }
 }`
@@ -57,7 +67,7 @@ const EVENTS = `?item wikibase:sitelinks ?links ; wdt:P625 ?coord .
 const EVENTS_QUERY = `${PREFIXES}
 SELECT ?item ?label ?coord ?links WHERE {
   ${EVENTS}
-  ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
+  ${NAME}
   { ?item p:P585 ?s } UNION { ?item p:P580 ?s } UNION { ?item p:P571 ?s }
 }`
 
@@ -74,7 +84,7 @@ SELECT DISTINCT ?item ?date ?precision ?circa WHERE {
 const kindsQuery = (places: string) => `${PREFIXES}
 SELECT ?place (MAX(?m2) AS ?area) (GROUP_CONCAT(DISTINCT ?kind; SEPARATOR="|") AS ?kinds) WHERE {
   ${places}
-  ?place wdt:P31 ?k . ?k rdfs:label ?kind . FILTER(LANG(?kind) = "en")
+  ?place wdt:P31 ?k . ?k rdfs:label ?kind . FILTER(LANG(?kind) = "en" || LANG(?kind) = "mul")
   OPTIONAL { ?place p:P2046/psn:P2046/wikibase:quantityAmount ?m2 }
   MINUS { ?place wdt:P31/wdt:P279* wd:Q486972 }
 } GROUP BY ?place`
@@ -98,7 +108,7 @@ async function query(sparql: string): Promise<Row[]> {
 
 const qid = (uri: string) => Number(uri.match(/\/Q(\d+)>$/)?.[1] ?? NaN)
 
-/** "Plato"@en → Plato (with TSV/SPARQL escapes undone). */
+/** "Plato"@en or "Marie Curie"@mul → the name (with TSV/SPARQL escapes undone). */
 function label(cell: string): string {
   const m = cell.match(/^"(.*)"(@[\w-]+)?$/)
   return (m ? m[1] : cell).replace(/\\(["\\tn])/g, (_, c) =>
