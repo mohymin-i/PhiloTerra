@@ -203,7 +203,8 @@ function Plates({ a, show, units }: { a: Almanac; show: Show; units: Units }) {
       <section>
         <h4>Plates</h4>
         <p className="small">
-          One solid shell: the planet is too small to keep plates moving, as on Mars.
+          The crust is one solid shell, since the planet is too small to keep plates moving, as on
+          Mars.
         </p>
       </section>
     )
@@ -253,9 +254,9 @@ function ClimateFacts({ a, show, units }: { a: Almanac; show: Show; units: Units
       <section>
         <h4>Climate</h4>
         <p className="small">
-          Too hot: this close to its star the oceans boil away (a runaway greenhouse, like Venus).
-          This simple climate model can’t say how hot the surface gets, or where any rain falls; the
-          seas above are the basins the water would fill.
+          This close to its star the oceans boil away in a runaway greenhouse, as on Venus. This
+          simple climate model can’t say how hot the surface gets, or where any rain falls; the seas
+          above are the basins the water would fill.
         </p>
       </section>
     )

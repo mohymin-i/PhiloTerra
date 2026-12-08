@@ -129,8 +129,8 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
   if (c.regime === 'runaway') {
     return (
       <p className="small">
-        Too hot for oceans: this close to its star the water has boiled away, and this simple
-        climate model can’t say how hot it gets here.
+        This close to its star the water has boiled away, and this simple climate model can’t say
+        how hot it gets here.
       </p>
     )
   }

@@ -36,7 +36,8 @@ export function ExploreMenu() {
 
   function update(list: Bookmark[]) {
     setBookmarks(list)
-    if (!saveBookmarks(list)) setNote("This browser won't keep saved views (private mode?).")
+    if (!saveBookmarks(list))
+      setNote("This browser won't keep saved views. A private window may be the reason.")
   }
 
   async function onSurprise() {
@@ -94,7 +95,7 @@ export function ExploreMenu() {
               >
                 <span>Invent a planet</span>
                 <span className="muted small">
-                  A made-up world: see how plates, crust and the ocean floor shape it.
+                  Make up a planet and watch its moving plates shape the land and sea.
                 </span>
               </button>
             )}
@@ -104,7 +105,7 @@ export function ExploreMenu() {
             {note && <p className="muted small">{note}</p>}
             {bookmarks.length === 0 ? (
               <p className="muted small">
-                Keeps the place, moment and layers on this device, to come back to.
+                Keeps this place and moment on this device, with the layers you have on.
               </p>
             ) : (
               <ul>

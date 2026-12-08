@@ -57,7 +57,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Settings" onClose={onClose} className="settings-dialog">
       <p className="muted small settings-intro">
-        Kept on this device. Shared links carry the place, time and layers, not these.
+        These stay on this device and are left out of shared links.
       </p>
       <Section title="Appearance">
         <ThemeSettings />
@@ -116,7 +116,10 @@ function ThemeSettings() {
     setProblem(null)
     try {
       const kept = addTheme(await readThemeFile(file))
-      if (!kept) setProblem('This browser won’t keep the theme after you leave (private mode?).')
+      if (!kept)
+        setProblem(
+          'This browser won’t keep the theme after you leave. A private window may be the reason.',
+        )
     } catch (error) {
       if (!(error instanceof ThemeError)) throw error
       setProblem(error.message)
@@ -325,7 +328,7 @@ function StoredData() {
     setBusy(true)
     try {
       await clearCache()
-      setStatus('Cleared. Places will load from the network again.')
+      setStatus('The cache is empty, so places will load from the network again.')
     } catch (e) {
       console.warn('PhiloTerra: clearing the cache failed', e)
       setStatus('This browser didn’t let the cache be cleared.')
@@ -355,7 +358,10 @@ function StoredData() {
           {status}
         </p>
       )}
-      <Row name="Reset settings" about="Theme, units and clock as they were on your first visit.">
+      <Row
+        name="Reset settings"
+        about="Puts the theme, units and clock back as they were on your first visit."
+      >
         <button onClick={resetPreferences}>Reset</button>
       </Row>
     </>
@@ -367,8 +373,8 @@ function About() {
     <>
       <p className="small">
         PhiloTerra shows what is known about any place on Earth at any moment: its articles, weather
-        and climate, night sky, history and land. A personal, non-commercial project built on free
-        and open data.
+        and climate, night sky, history and land. It is a personal, non-commercial project built on
+        free and open data.
       </p>
       <dl className="credits small">
         {CREDITS.map((c) => (

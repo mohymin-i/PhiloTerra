@@ -26,7 +26,7 @@ export const deepTimeLayer: LayerDef = {
     return {
       none:
         sampleMap(surface.heights, lat, lon) < 0
-          ? "This sea floor can't be traced to today's Earth: the plate model carries back the continents but only part of the ocean floor, and much of that floor has since sunk into the mantle."
+          ? "The plate model carries back the continents and only part of the ocean floor, so this sea floor can't be traced to today's Earth. Much of the old floor has sunk into the mantle since."
           : "The plate model can't trace this ground to today's Earth.",
     }
   },

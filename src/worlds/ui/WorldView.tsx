@@ -482,7 +482,9 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 </ul>
               )}
               {overlays.motion && (
-                <p className="muted">Arrows: where the ground will be in 20 million years.</p>
+                <p className="muted">
+                  The arrows point to where the ground will be in 20 million years.
+                </p>
               )}
             </details>
             {WORLD_HISTORY_RELEASED && (
@@ -621,8 +623,8 @@ function CurrentKey({ query }: { query: QueryResult<CurrentLines | null> }) {
   if (query.data === null) {
     return (
       <p className="muted" role="status">
-        No ocean currents: on a tidally locked world the winds blow straight in towards the point
-        under the star, which turns no currents in this model.
+        There are no ocean currents. On a tidally locked world the winds blow straight in towards
+        the point under the star, which turns no currents in this model.
       </p>
     )
   }
@@ -664,8 +666,8 @@ function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
   if (s.regime === 'runaway') {
     return (
       <p role="status">
-        Too hot: this close to its star the oceans boil away (a runaway greenhouse, like Venus).
-        This simple climate model can’t say how hot the surface gets.
+        This close to its star the oceans boil away in a runaway greenhouse, as on Venus. This
+        simple climate model can’t say how hot the surface gets.
       </p>
     )
   }

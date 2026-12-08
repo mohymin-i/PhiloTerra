@@ -395,8 +395,8 @@ export function explain(
       'sea floods in to start a new ocean, as the Red Sea did; East Africa’s rift valleys are at ' +
       'an earlier stage.',
     transform: () =>
-      `${capitalise(mine)} and ${other} grind past each other here at ${rate}, neither making ` +
-      'crust nor destroying it. The plates stick, strain builds up, and it is released in ' +
+      `${capitalise(mine)} and ${other} grind past each other here at ${rate}, without ` +
+      'making or destroying crust. The plates stick, strain builds up, and it is released in ' +
       'earthquakes, as along the San Andreas Fault.',
     'hotspot-island': () =>
       'A plume of hot rock rising from deep in the mantle melts its way up here and builds a ' +

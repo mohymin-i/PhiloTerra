@@ -62,8 +62,8 @@ export function SkyPanel({ place, year }: PanelProps) {
       <dl className="facts">
         <dt>Sun</dt>
         <dd>
-          {sun.polar === 'day' && 'Midnight sun: up all day'}
-          {sun.polar === 'night' && 'Polar night: does not rise'}
+          {sun.polar === 'day' && 'Up all day (midnight sun)'}
+          {sun.polar === 'night' && 'Doesn’t rise (polar night)'}
           {!sun.polar && (
             <>
               rises {time(sun.sunrise)}, sets {time(sun.sunset)}
@@ -94,7 +94,7 @@ export function SkyPanel({ place, year }: PanelProps) {
         <dt>Sky darkness</dt>
         <dd>
           {lightFactor === 0 ? (
-            'Naturally dark: before electric lighting'
+            'Naturally dark, before electric lighting'
           ) : (
             <QueryStatus query={bortle} empty="">
               {(today) => {

@@ -19,7 +19,7 @@ const BORTLE_LIMIT = [7.6, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.1, 4.0]
 
 export const BORTLE_LABELS = [
   'excellent dark sky',
-  'truly dark sky',
+  'typical dark sky',
   'rural sky',
   'rural/suburban transition',
   'suburban sky',
