@@ -174,10 +174,20 @@ interface WikidataEntity {
   sitelinks?: Record<string, { title: string }>
 }
 
-/** For comparing names: case, accents and spacing set aside ("Ile-de-France" is "Île-de-France"). */
+/**
+ * For comparing names: case, accents, spacing and typographic marks set
+ * aside ("Ile-de-France" is "Île-de-France", "Hawke’s Bay" is "Hawke's Bay").
+ */
 export function sameName(a: string, b: string): boolean {
   const norm = (s: string) =>
-    s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+    s
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/[‘’ʼ`´]/g, "'")
+      .replace(/\p{Pd}/gu, '-')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim()
   return norm(a) === norm(b)
 }
 
@@ -197,24 +207,29 @@ const ISO_COUNTRY = /^[A-Z]{2}$/
  * ISO code `countryCode`, or on the country where there is no state or no
  * article on it. Wikidata finds it: the items with an ISO 3166-2 code (P300:
  * states, provinces, regions) in that country with that name in English.
- * Null if the country isn't known to Wikidata or has no English article.
+ * Some codes belong to more than one item (the Netherlands and the Kingdom
+ * of the Netherlands): a state may lie in any of them, and the best match
+ * stands for the country. Null if the country isn't known to Wikidata or
+ * has no English article.
  */
 export async function regionArticle(
   state: string | undefined,
   countryCode: string,
 ): Promise<RegionArticle | null> {
   if (!ISO_COUNTRY.test(countryCode)) return null
-  const [country] = await searchItems(`haswbstatement:P297=${countryCode}`, 1, 365 * DAY)
+  const countries = await searchItems(`haswbstatement:P297=${countryCode}`, 5, 365 * DAY)
+  const country = countries[0]
   if (!country) return null
+  const inCountry = countries.map((id) => `P17=${id}`).join('|')
   const name = state?.replace(/["\\]/g, '').trim()
   const candidates = name
-    ? await searchItems(`"${name}" haswbstatement:P17=${country} haswbstatement:P300`, 5, 30 * DAY)
+    ? await searchItems(`"${name}" haswbstatement:${inCountry} haswbstatement:P300`, 5, 30 * DAY)
     : []
   const url = `${WIKIDATA_API}?${new URLSearchParams({
     action: 'wbgetentities',
     format: 'json',
     origin: '*',
-    ids: [...candidates, country].join('|'),
+    ids: [...new Set([...candidates, country])].join('|'),
     props: 'labels|aliases|sitelinks',
     languages: `${WIKI_LANG}|mul`,
     sitefilter: `${WIKI_LANG}wiki`,
