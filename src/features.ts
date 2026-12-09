@@ -17,3 +17,11 @@ export const WORLDS_RELEASED: boolean = import.meta.env.DEV
  * the chart of a spot's height through time.
  */
 export const WORLD_HISTORY_RELEASED = false
+
+/**
+ * Accounts (src/account/): optional sign-in with an email address, and the
+ * Account button's Saved articles and Notepad tabs. Shown in the dev server
+ * only until those tabs work and a Firebase project is set up
+ * (src/account/config.ts).
+ */
+export const ACCOUNTS_RELEASED: boolean = import.meta.env.DEV

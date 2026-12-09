@@ -325,6 +325,7 @@ h3 {
   position: relative;
 }
 .layer-menu,
+.account-menu,
 .settings-menu {
   position: relative;
 }
@@ -1441,6 +1442,7 @@ button.primary {
 }
 .explore-menu > button,
 .layer-menu > button,
+.account-menu > button,
 .settings-menu > button {
   white-space: nowrap;
   height: calc(var(--control-h) - 2px);
@@ -1467,22 +1469,38 @@ button.primary {
 }
 .explore-menu > button:hover,
 .layer-menu > button:hover,
+.account-menu > button:hover,
 .settings-menu > button:hover {
   background: var(--hover);
 }
 /* An open menu's button keeps an accent underline, like VS Code's active tab. */
 .explore-menu > button[aria-expanded='true'],
 .layer-menu > button[aria-expanded='true'],
+.account-menu > button[aria-expanded='true'],
 .settings-menu > button[aria-expanded='true'] {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* The gear: a square button the height of the bar. */
+/* The account and the gear: square buttons the height of the bar. */
+.account-menu > button,
 .settings-menu > button {
   display: grid;
   place-items: center;
   width: calc(var(--control-h) - 2px);
   padding: 0;
+}
+/* Signed in: a small accent square in the corner. */
+.account-menu > button[data-signed-in='true'] {
+  position: relative;
+}
+.account-menu > button[data-signed-in='true']::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
 }
 select {
   height: var(--control-h);
@@ -1581,21 +1599,21 @@ select option {
   }
 }
 
-/* Settings: sections of rows, each a name and what it does beside its control. */
+/* Dialog sections (DialogSection), and Settings' rows: a name and what it does beside its control. */
 .settings-intro {
   margin: 12px 0 0;
 }
-.settings-section {
+.dialog-section {
   padding: 16px 0 4px;
 }
-.settings-section + .settings-section {
+.dialog-section + .dialog-section {
   border-top: 1px solid var(--divider);
   margin-top: 12px;
 }
-.settings-section > h3 {
+.dialog-section > h3 {
   margin-bottom: 8px;
 }
-.settings-section p {
+.dialog-section p {
   margin: 8px 0 0;
 }
 .setting-row {
@@ -1729,4 +1747,114 @@ select option {
   .credits dd {
     margin-bottom: 8px;
   }
+}
+
+/* Tabs (src/components/Tabs.tsx): a row like VS Code's, the chosen one underlined. */
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--panel-border);
+}
+.tabs [role='tab'] {
+  flex: none;
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tabs [role='tab']:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tabs [role='tab'][aria-selected='true'] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.tabs [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+.tab-panel:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The account dialog: its tabs stay at the top while its content scrolls. */
+.account-dialog .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 0 8px;
+  background: var(--bg);
+}
+.account-dialog .tab-panel {
+  padding-top: 12px;
+}
+.account-dialog .tab-panel > p {
+  margin: 0 0 10px;
+}
+.account-dialog .tab-panel > .dialog-section:first-child {
+  padding-top: 0;
+}
+.account-dialog .dialog-section > button {
+  margin-top: 8px;
+}
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 380px;
+}
+.account-form h3,
+.account-form p {
+  margin: 0;
+}
+.account-form .primary {
+  margin: 0;
+}
+.field,
+.password-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field input {
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 0;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  align-self: flex-start;
+  cursor: pointer;
+}
+.account-form button[type='submit'],
+.account-actions button,
+.account-button {
+  min-height: var(--control-h);
+  padding: 0 14px;
+}
+.account-form button[type='submit'],
+.account-button {
+  align-self: flex-start;
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-email {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+button.danger {
+  border-color: var(--error);
+  background: var(--error-soft);
 }

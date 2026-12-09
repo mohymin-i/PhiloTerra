@@ -4,6 +4,9 @@ import { SearchBox } from './components/SearchBox'
 import { ExploreMenu } from './components/ExploreMenu'
 import { LayerMenu } from './components/LayerMenu'
 import { SettingsMenu } from './components/SettingsMenu'
+import { AccountMenu } from './components/AccountMenu'
+import { resumeAccount } from './account/store'
+import { ACCOUNTS_RELEASED } from './features'
 import { PlaceHint, PlacePanel } from './components/PlacePanel'
 import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
@@ -15,6 +18,8 @@ export default function App() {
   useEffect(() => startUrlSync(), [])
   // Shared data and code for the layers that are on, so the first place opens quickly.
   useEffect(() => preloadLayers(useAppStore.getState().activeLayers), [])
+  // Whoever was signed in here stays signed in.
+  useEffect(() => (ACCOUNTS_RELEASED ? resumeAccount() : undefined), [])
 
   return (
     <div className="app">
@@ -27,6 +32,7 @@ export default function App() {
         <SearchBox />
         <ExploreMenu />
         <LayerMenu />
+        {ACCOUNTS_RELEASED && <AccountMenu />}
         <SettingsMenu />
       </div>
       <div className="bottom-stack">

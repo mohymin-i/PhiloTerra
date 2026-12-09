@@ -40,7 +40,8 @@ A map you can read through time. At any spot on the globe you should be able to:
 
 ## Principles
 
-- Free for everyone: no account, no keys, only free and open data, credited in the app.
+- Free for everyone: no account needed (an optional one will keep saved articles and notes across
+  devices), no keys, only free and open data, credited in the app.
 - Runs on any modern browser, on computers and phones, and later as native iOS and Android apps.
 - Honest about gaps: if something can't be known or loaded, the app says so instead of guessing.
 
@@ -50,5 +51,7 @@ A map you can read through time. At any spot on the globe you should be able to:
    water and air) and watch geology happen on it: plates drift, mountains rise and wear down,
    climate, biomes and rivers follow, and each landform links to a place on Earth that formed the
    same way (in progress).
-2. **Guided tours** through places and moments, once everything else is in place.
-3. **Native apps** for iOS and Android.
+2. **Accounts:** optional sign-in with an email address, so saved Wikipedia articles and a notepad
+   follow you to every device (in progress: signing in works; the two tabs are still to come).
+3. **Guided tours** through places and moments, once everything else is in place.
+4. **Native apps** for iOS and Android.

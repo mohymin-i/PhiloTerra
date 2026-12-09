@@ -93,6 +93,28 @@ out comes from the built-in theme of that type. Importing a theme of the same na
 }
 ```
 
+## Accounts
+
+Accounts are in progress. They will be optional, letting people keep saved articles and notes on
+every device they sign in on. Sign-in uses an email address and password, on Firebase
+Authentication's free Spark plan. Until the Saved articles and Notepad tabs work, the Account button
+shows only in the development server (`ACCOUNTS_RELEASED` in `src/features.ts`).
+
+To set them up:
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com), on the free
+   Spark plan. It doesn't need Google Analytics.
+2. In **Build › Authentication › Sign-in method**, turn on **Email/Password**, leaving "Email link"
+   off.
+3. In **Project settings › General › Your apps**, add a **Web** app. Copy its `firebaseConfig` into
+   `FIREBASE_CONFIG` in [`src/account/config.ts`](src/account/config.ts). Its values are public:
+   they only name the project.
+4. Optional: in **Authentication › Templates**, set the sender's name and the wording of the
+   password-reset email. In the Google Cloud console, under **APIs & Services › Credentials**, you
+   can limit the project's browser key to your site's address and `localhost`.
+
+Until then, the Account tab says that accounts aren't set up.
+
 ## How it's built
 
 A static, browser-only React + TypeScript app with [MapLibre GL](https://maplibre.org) in globe
@@ -178,6 +200,8 @@ See [about.md](about.md) for the original idea. Coming later:
 - **Invented worlds:** make up a planet (its star, orbit, size and more) and watch plates,
   climate and rivers shape it, with links to the places on Earth that formed the same way (in
   progress)
+- **Accounts:** optional sign-in with an email address, to keep saved articles and notes on
+  every device (in progress)
 - **Guided tours** through places and moments
 - Native iOS and Android apps
 
