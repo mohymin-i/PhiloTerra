@@ -22,6 +22,7 @@ function fakeService() {
     signOut: vi.fn(),
     sendPasswordReset: vi.fn(),
     deleteAccount: vi.fn(),
+    data: vi.fn(),
   }
   return {
     service,

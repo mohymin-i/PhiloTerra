@@ -52,6 +52,7 @@ A map you can read through time. At any spot on the globe you should be able to:
    climate, biomes and rivers follow, and each landform links to a place on Earth that formed the
    same way (in progress).
 2. **Accounts:** optional sign-in with an email address, so saved Wikipedia articles and a notepad
-   follow you to every device (in progress: signing in works; the two tabs are still to come).
+   follow you to every device (in progress: built, to be released once tried on a real Firebase
+   project).
 3. **Guided tours** through places and moments, once everything else is in place.
 4. **Native apps** for iOS and Android.

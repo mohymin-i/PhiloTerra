@@ -107,3 +107,16 @@ export function PersonIcon() {
     </Icon>
   )
 }
+
+/** A bookmark ribbon, filled once saved. */
+export function BookmarkIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <Icon size={18}>
+      <path
+        d="M6.5 3.5h11v17L12 16l-5.5 4.5z"
+        strokeLinejoin="round"
+        fill={filled ? 'currentColor' : 'none'}
+      />
+    </Icon>
+  )
+}

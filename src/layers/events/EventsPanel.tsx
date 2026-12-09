@@ -1,5 +1,7 @@
 import { AroundList } from '../../components/AroundList'
+import { SaveArticleButton } from '../../components/SaveArticleButton'
 import { ExternalLink } from '../../components/ui'
+import { wikidataArticleId } from '../../account/records'
 import { eventsAround, eventsNear, formatHistoricDate, type HistoryEvent } from '../../data/history'
 import { distanceKm } from '../../lib/geo'
 import { formatDistance } from '../../lib/units'
@@ -30,12 +32,24 @@ export function EventsPanel({ place, year }: PanelProps) {
       noneNow="Nothing recorded near here around this time"
     >
       {(e) => (
-        <>
-          <ExternalLink href={wikidataArticleUrl(e.id)}>{e.name}</ExternalLink>
-          <p className="muted small">
-            {describe(e)} · {formatDistance(distanceKm(place.lat, place.lon, e.lat, e.lon), units)}
-          </p>
-        </>
+        <div className="item">
+          <div className="item-text">
+            <ExternalLink href={wikidataArticleUrl(e.id)}>{e.name}</ExternalLink>
+            <p className="muted small">
+              {describe(e)} ·{' '}
+              {formatDistance(distanceKm(place.lat, place.lon, e.lat, e.lon), units)}
+            </p>
+          </div>
+          <SaveArticleButton
+            article={{
+              id: wikidataArticleId(e.id),
+              title: e.name,
+              url: wikidataArticleUrl(e.id),
+              description: describe(e),
+              thumbnail: null,
+            }}
+          />
+        </div>
       )}
     </AroundList>
   )

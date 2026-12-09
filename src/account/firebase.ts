@@ -1,7 +1,9 @@
 /**
- * The account service on Firebase Authentication, with email and password.
- * The only module that loads Firebase; `store.ts` imports it lazily, so the
- * SDK downloads only when someone opens their account or was signed in.
+ * The account service on Firebase Authentication, with email and password,
+ * and Cloud Firestore for what each person keeps (`firestore.ts`, loaded once
+ * someone is signed in). The only modules that load Firebase; `store.ts`
+ * imports this one lazily, so the SDK downloads only when someone opens
+ * their account or was signed in.
  */
 import { initializeApp, type FirebaseOptions } from 'firebase/app'
 import {
@@ -26,7 +28,8 @@ export function connectFirebase(config: FirebaseOptions): AccountService {
   // the bundle is smaller and sign-in also works inside a native app's web
   // view, which has no popups. The session is kept in IndexedDB, or in
   // localStorage where IndexedDB is unavailable.
-  const auth = initializeAuth(initializeApp(config), {
+  const app = initializeApp(config)
+  const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence],
   })
   return {
@@ -58,9 +61,11 @@ export function connectFirebase(config: FirebaseOptions): AccountService {
         user,
         EmailAuthProvider.credential(accountUser(user).email, password),
       )
-      // Once saved articles and notes are kept with the account, delete them here first.
+      const { deleteAllData } = await import('./firestore')
+      await deleteAllData(app, user.uid)
       await deleteUser(user)
     },
+    data: async (user) => (await import('./firestore')).firestoreData(app, user.id),
   }
 }
 

@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { useAccountDialog, type AccountTab } from '../account/dialog'
 import { accountErrorCode, accountErrorMessage } from '../account/errors'
 import { useAccountStore } from '../account/store'
 import { SignedIn, SignInForms } from './AccountForms'
+import { LibraryProblemNote } from './AccountParts'
 import { Dialog } from './Dialog'
 import { PersonIcon } from './icons'
+import { NotepadTab } from './NotepadTab'
+import { SavedArticlesTab } from './SavedArticlesTab'
 import { Tabs } from './Tabs'
-
-type AccountTab = 'saved' | 'notes' | 'account'
 
 const TABS = [
   { id: 'saved', label: 'Saved articles' },
@@ -14,44 +16,33 @@ const TABS = [
   { id: 'account', label: 'Account' },
 ] as const satisfies readonly { id: AccountTab; label: string }[]
 
-/** The account button in the top bar, and the dialog it opens. */
+/**
+ * The account button in the top bar, and the dialog it opens (also opened by
+ * a Save button that needs a sign-in, through `useAccountDialog`).
+ */
 export function AccountMenu() {
-  const [open, setOpen] = useState(false)
-  // Chosen on first opening (the Account tab, unless signed in); then the last one shown.
-  const [tab, setTab] = useState<AccountTab | null>(null)
+  const tab = useAccountDialog((s) => s.tab)
+  const { open, show, close } = useAccountDialog.getState()
   const email = useAccountStore((s) => (s.status.kind === 'signed-in' ? s.status.user.email : null))
 
   return (
     <div className="account-menu panel">
       <button
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={tab !== null}
         aria-label={email ? `Account: signed in as ${email}` : 'Account'}
         title={email ? `Signed in as ${email}` : 'Account'}
         data-signed-in={email !== null}
-        onClick={() => {
-          useAccountStore.getState().start()
-          setTab((t) => t ?? (email ? 'saved' : 'account'))
-          setOpen(true)
-        }}
+        onClick={() => open()}
       >
         <PersonIcon />
       </button>
-      {open && tab && (
-        <Dialog title="My PhiloTerra" onClose={() => setOpen(false)} className="account-dialog">
-          <Tabs label="My PhiloTerra" tabs={TABS} selected={tab} onSelect={setTab}>
-            {tab === 'saved' && (
-              <ComingSoon onSignIn={() => setTab('account')}>
-                Keep the Wikipedia articles you come across, to read later on any device you sign in
-                on. Saving articles is on its way.
-              </ComingSoon>
-            )}
-            {tab === 'notes' && (
-              <ComingSoon onSignIn={() => setTab('account')}>
-                Jot down notes as you explore, kept with your account on every device you sign in
-                on. The notepad is on its way.
-              </ComingSoon>
-            )}
+      {tab && (
+        <Dialog title="My PhiloTerra" onClose={close} className="account-dialog">
+          <Tabs label="My PhiloTerra" tabs={TABS} selected={tab} onSelect={show}>
+            <LibraryProblemNote className="account-problem small" />
+            {tab === 'saved' && <SavedArticlesTab />}
+            {tab === 'notes' && <NotepadTab />}
             {tab === 'account' && <AccountTab />}
           </Tabs>
         </Dialog>
@@ -60,27 +51,16 @@ export function AccountMenu() {
   )
 }
 
-/** A tab that isn't built yet: what it will do, and a way to sign in meanwhile. */
-function ComingSoon({ onSignIn, children }: { onSignIn: () => void; children: ReactNode }) {
-  const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
-  return (
-    <>
-      <p>{children}</p>
-      {!signedIn && (
-        <>
-          <p className="muted small">It will need an account, which is free.</p>
-          <button className="account-button" onClick={onSignIn}>
-            Sign in or create an account
-          </button>
-        </>
-      )}
-    </>
-  )
+/** Above the map while the dialog is closed: a change to saved articles or notes that wasn't stored. */
+export function AccountProblem() {
+  const closed = useAccountDialog((s) => s.tab === null)
+  return closed ? <LibraryProblemNote className="map-status panel" /> : null
 }
 
 function AccountTab() {
   const status = useAccountStore((s) => s.status)
   const start = useAccountStore((s) => s.start)
+  const reason = useAccountDialog((s) => s.reason)
   // What just happened (signed out, deleted), shown over the sign-in form that follows.
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -114,10 +94,12 @@ function AccountTab() {
     case 'signed-out':
       return (
         <>
-          {notice && (
+          {notice ? (
             <p className="small" role="status">
               {notice}
             </p>
+          ) : (
+            reason && <p className="small">{reason}</p>
           )}
           <SignInForms service={status.service} />
         </>

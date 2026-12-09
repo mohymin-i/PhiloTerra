@@ -4,7 +4,7 @@ import { SearchBox } from './components/SearchBox'
 import { ExploreMenu } from './components/ExploreMenu'
 import { LayerMenu } from './components/LayerMenu'
 import { SettingsMenu } from './components/SettingsMenu'
-import { AccountMenu } from './components/AccountMenu'
+import { AccountMenu, AccountProblem } from './components/AccountMenu'
 import { resumeAccount } from './account/store'
 import { ACCOUNTS_RELEASED } from './features'
 import { PlaceHint, PlacePanel } from './components/PlacePanel'
@@ -35,6 +35,7 @@ export default function App() {
         {ACCOUNTS_RELEASED && <AccountMenu />}
         <SettingsMenu />
       </div>
+      {ACCOUNTS_RELEASED && <AccountProblem />}
       <div className="bottom-stack">
         <PlaceHint />
         <PlacePanel />

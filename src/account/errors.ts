@@ -1,7 +1,8 @@
 /**
  * Plain words for what went wrong with an account action. Firebase's errors
- * carry a code such as "auth/invalid-email"; this reads it without importing
- * Firebase, so the main bundle stays without the SDK.
+ * carry a code: "auth/invalid-email" from sign-in, "permission-denied" from
+ * Firestore. This reads it without importing Firebase, so the main bundle
+ * stays without the SDK.
  */
 
 /** Firebase's code for an error, or null for any other error. */
@@ -12,6 +13,9 @@ export function accountErrorCode(error: unknown): string | null {
 
 const WRONG_PASSWORD = "The email address or password isn't right."
 const SETUP = "This app's account service isn't set up correctly, so accounts can't be used yet."
+const OFFLINE = "Couldn't reach the account service. Check your connection and try again."
+const LIMIT = "The account service's free daily limit has been reached. Try again tomorrow."
+const DATABASE = "This app's account database isn't set up correctly, so nothing can be kept yet."
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-email': "That isn't an email address. Check it for typos.",
@@ -27,24 +31,36 @@ const MESSAGES: Record<string, string> = {
   'auth/user-not-found': WRONG_PASSWORD,
   'auth/user-mismatch': WRONG_PASSWORD,
   'auth/too-many-requests': 'Too many tries in a short time. Wait a few minutes, then try again.',
-  'auth/network-request-failed':
-    "Couldn't reach the account service. Check your connection and try again.",
+  'auth/network-request-failed': OFFLINE,
   'auth/user-disabled': 'This account has been switched off.',
   'auth/user-token-expired': 'You have been signed out. Sign in again to go on.',
   'auth/requires-recent-login': 'For your safety, sign out and in again, then try once more.',
-  'auth/quota-exceeded':
-    "The account service's free daily limit has been reached. Try again tomorrow.",
+  'auth/quota-exceeded': LIMIT,
   'auth/operation-not-allowed': SETUP,
   'auth/invalid-api-key': SETUP,
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.': SETUP,
   'auth/configuration-not-found': SETUP,
   'auth/project-not-found': SETUP,
   'auth/unauthorized-domain': "This website isn't allowed to use the account service.",
+  // Firestore's codes, for saved articles and notes.
+  unavailable: OFFLINE,
+  'deadline-exceeded': OFFLINE,
+  'resource-exhausted': LIMIT,
+  unauthenticated: 'You have been signed out. Sign in again to go on.',
+  // Rules not published, or no database made yet (README, "Accounts").
+  'permission-denied': DATABASE,
+  'not-found': DATABASE,
+  'failed-precondition': DATABASE,
 }
 
 /** A password that isn't the account's, when the email address is already known. */
 export function isWrongPassword(error: unknown): boolean {
   return MESSAGES[accountErrorCode(error) ?? ''] === WRONG_PASSWORD
+}
+
+/** The words for a Firebase error, or '' for any other, where a Try again button says enough. */
+export function accountErrorDetail(error: unknown): string {
+  return accountErrorCode(error) ? accountErrorMessage(error) : ''
 }
 
 export function accountErrorMessage(error: unknown): string {

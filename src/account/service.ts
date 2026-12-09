@@ -1,7 +1,7 @@
 /**
- * What the app needs from an account service, so the sign-in provider
- * (Firebase today, `firebase.ts`) stays behind one small adapter that a
- * native build or a test can replace.
+ * What the app needs from an account service, so the provider (Firebase
+ * today: `firebase.ts`, with `firestore.ts` for what's kept) stays behind one
+ * small adapter that a native build or a test can replace.
  */
 
 /** A signed-in person, as the app sees them. */
@@ -24,6 +24,52 @@ export interface AccountService {
   signOut(): Promise<void>
   /** Emails a link to choose a new password. Succeeds whether or not the address has an account. */
   sendPasswordReset(email: string): Promise<void>
-  /** Deletes the signed-in account, after checking its password again. */
+  /** Deletes the signed-in account and everything kept with it, after checking its password again. */
   deleteAccount(password: string): Promise<void>
+  /** What the signed-in person keeps: their saved articles and notes. */
+  data(user: AccountUser): Promise<AccountData>
+}
+
+/** Where and when something was kept: a view to go back to. */
+export interface SavedView {
+  /** The view as a URL hash (src/state/url.ts): map, place, moment and layers. */
+  hash: string
+  /** The chosen place's name, or null if none was chosen or it had no name yet. */
+  place: string | null
+  year: number
+}
+
+/** A Wikipedia article kept to read later. */
+export interface SavedArticle {
+  /** Stable per article (`wikipediaArticleId`, `wikidataArticleId`), so saving it again keeps one. */
+  id: string
+  title: string
+  url: string
+  description: string | null
+  thumbnail: string | null
+  view: SavedView
+  /** When it was saved, in ms since 1970. */
+  savedAt: number
+}
+
+/** A note from the notepad, with the view it was started at. */
+export interface Note {
+  id: string
+  text: string
+  view: SavedView
+  /** In ms since 1970. */
+  createdAt: number
+  updatedAt: number
+}
+
+/** The signed-in person's saved articles and notes, where the provider keeps them. */
+export interface AccountData {
+  articles(): Promise<SavedArticle[]>
+  /** Adds the article, or replaces the one with its id. */
+  putArticle(article: SavedArticle): Promise<void>
+  deleteArticle(id: string): Promise<void>
+  notes(): Promise<Note[]>
+  /** Adds the note, or replaces the one with its id. */
+  putNote(note: Note): Promise<void>
+  deleteNote(id: string): Promise<void>
 }

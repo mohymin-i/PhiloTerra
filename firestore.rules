@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Who may read and write what in PhiloTerra's account database: each person's
+// saved articles and notes (src/account/firestore.ts), theirs alone. Nothing
+// else is open. The size limits are LIMITS in src/account/records.ts: keep the
+// two in step. Publish these in the Firebase console, under Firestore
+// Database › Rules (README, "Accounts").
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isOptionalText(value, max) {
+      return value == null || isText(value, max);
+    }
+
+    // Exactly these fields, no more and no fewer.
+    function hasFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Where something was kept: the app's link hash, the place's name and the year.
+    function isView(view) {
+      return view is map
+        && hasFields(view, ['hash', 'place', 'year'])
+        && isText(view.hash, 2000)
+        && isOptionalText(view.place, 300)
+        && view.year is number;
+    }
+
+    function isArticle(data) {
+      return hasFields(data, ['title', 'url', 'description', 'thumbnail', 'view', 'savedAt'])
+        && isText(data.title, 500)
+        && isText(data.url, 2000)
+        && isOptionalText(data.description, 1000)
+        && isOptionalText(data.thumbnail, 2000)
+        && isView(data.view)
+        && data.savedAt is number;
+    }
+
+    function isNote(data) {
+      return hasFields(data, ['text', 'view', 'createdAt', 'updatedAt'])
+        && isText(data.text, 20000)
+        && isView(data.view)
+        && data.createdAt is number
+        && data.updatedAt is number;
+    }
+
+    match /users/{userId}/articles/{articleId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isArticle(request.resource.data);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isNote(request.resource.data);
+    }
+  }
+}
