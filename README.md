@@ -166,6 +166,9 @@ Every push to `main` runs the checks in `.github/workflows/ci.yml` and publishes
 
 PhiloTerra is built on the work of these projects; each panel in the app also names its source.
 
+The [MIT license](LICENSE) covers PhiloTerra's own code. The data, maps, articles and photos
+credited here stay under their providers' licenses and terms.
+
 - **Map:** [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org),
   © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - **Places:** [Photon](https://photon.komoot.io) by komoot
