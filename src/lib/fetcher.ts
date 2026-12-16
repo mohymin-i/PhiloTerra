@@ -6,7 +6,15 @@
  *  - a minimum interval per host, to respect free APIs' fair-use limits
  *  - the Api-User-Agent header that Wikimedia asks clients to send
  */
-import { createStore, delMany, entries, get as idbGet, keys, set as idbSet } from 'idb-keyval'
+import {
+  clear as idbClear,
+  createStore,
+  delMany,
+  entries,
+  get as idbGet,
+  keys,
+  set as idbSet,
+} from 'idb-keyval'
 
 export interface CacheEntry {
   expires: number
@@ -22,6 +30,8 @@ export interface PersistentCache {
    * tidying never has to load the responses themselves.
    */
   prune?(isStale: (key: string, expires: number | undefined) => boolean): Promise<void>
+  /** Remove every entry (Settings › Clear stored data). */
+  clear?(): Promise<void>
 }
 
 /**
@@ -64,6 +74,24 @@ export interface FetchOptions {
   /** How long a response stays valid. Defaults to one day. */
   ttlMs?: number
   init?: RequestInit
+  /**
+   * Throws if a response that parsed is still a failure (APIs that answer
+   * errors with HTTP 200, as Wikimedia's do), so it is neither cached nor
+   * returned. A failure the server calls temporary is asked again once.
+   */
+  check?: (data: unknown) => void
+}
+
+/** A service's own report, in a successful HTTP response, that it failed. */
+export class ServiceError extends Error {
+  /** The service is overloaded: asking again shortly may work. */
+  readonly transient: boolean
+
+  constructor(message: string, transient = false) {
+    super(message)
+    this.name = 'ServiceError'
+    this.transient = transient
+  }
 }
 
 export const MINUTE = 60_000
@@ -91,7 +119,7 @@ interface FetcherDeps {
   appOrigin?: string | null
   /** Pause before retrying a transient failure. */
   retryDelayMs?: number
-  /** How long one request (with its body) may take before it counts as stalled. */
+  /** How long a request may wait for its response, or for more of its body, before it counts as stalled. */
   timeoutMs?: number
   /** How long a read from the on-device cache may take before the network is asked instead. */
   cacheReadTimeoutMs?: number
@@ -102,26 +130,53 @@ function isTransient(error: unknown): boolean {
   return (
     error instanceof TypeError ||
     error instanceof FetchTimeout ||
-    (error instanceof FetchError && (error.status >= 500 || error.status === 429))
+    (error instanceof FetchError && (error.status >= 500 || error.status === 429)) ||
+    (error instanceof ServiceError && error.transient)
   )
 }
 
 /**
- * `work`, given an AbortSignal, or a FetchTimeout after `ms`. Without it a
- * stalled connection would leave a panel loading forever, and since requests
- * are shared while in flight, "Try again" would wait on the same stalled one.
+ * A response's bytes, however long they take, as long as they keep coming:
+ * waiting `ms` for the response, or for the next part of its body, fails as
+ * a FetchTimeout and stops the request. A stalled connection would otherwise
+ * leave a panel loading forever, and since requests are shared while in
+ * flight, "Try again" would wait on the same stalled one. A total time limit
+ * would instead fail big files, or any request queued behind others, on a
+ * slow connection that is still delivering.
  */
-function withTimeout<T>(url: string, ms: number, work: (signal: AbortSignal) => Promise<T>) {
+async function download(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  ms: number,
+): Promise<ArrayBuffer> {
   const controller = new AbortController()
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new FetchTimeout(url, ms)
-      controller.abort(error)
-      reject(error)
-    }, ms)
-  })
-  return Promise.race([work(controller.signal), timeout]).finally(() => clearTimeout(timer))
+  const inTime = <T>(step: Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const error = new FetchTimeout(url, ms)
+        controller.abort(error)
+        reject(error)
+      }, ms)
+      step.then(resolve, reject).finally(() => clearTimeout(timer))
+    })
+  const res = await inTime(fetchImpl(url, { ...init, signal: controller.signal }))
+  if (!res.ok) throw await failure(url, res)
+  if (!res.body) return inTime(res.arrayBuffer())
+  const reader = res.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (let part = await inTime(reader.read()); !part.done; part = await inTime(reader.read())) {
+    parts.push(part.value)
+    size += part.value.length
+  }
+  const whole = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) {
+    whole.set(part, at)
+    at += part.length
+  }
+  return whole.buffer
 }
 
 const warned = new Set<string>()
@@ -162,6 +217,9 @@ function idbCache(): PersistentCache | null {
         const orphans = dates.map(([k]) => k).filter((k) => !present.has(k))
         if (stale.length) await delMany(stale, store)
         if (stale.length || orphans.length) await delMany([...stale, ...orphans], expiry)
+      },
+      clear: async () => {
+        await Promise.all([idbClear(store), idbClear(expiry)])
       },
     }
   } catch (e) {
@@ -247,12 +305,10 @@ export function createFetcher(deps: FetcherDeps = {}) {
     if (WIKIMEDIA_HOST.test(host)) headers.set('Api-User-Agent', USER_AGENT)
     const request = async () => {
       await waitForSlot(host)
-      // The body is read inside the time limit too: it can stall as well.
-      return withTimeout(url, timeoutMs, async (signal) => {
-        const res = await fetchImpl(url, { ...opts.init, headers, signal })
-        if (!res.ok) throw await failure(url, res)
-        return (await res.json()) as T
-      })
+      const bytes = await download(fetchImpl, url, { ...opts.init, headers }, timeoutMs)
+      const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes))
+      opts.check?.(parsed)
+      return parsed as T
     }
     // Free services drop the odd request; one quiet retry saves a "Try again".
     const data = await request().catch(async (e: unknown) => {
@@ -300,21 +356,35 @@ export function createFetcher(deps: FetcherDeps = {}) {
     )
   }
 
-  return { fetchJson, prune }
+  /**
+   * Fetches a binary file (an image, a grid) whole, failing on HTTP errors.
+   * These skip the JSON caches above; the browser's HTTP cache keeps them.
+   * Like JSON, a download only fails when it stalls (see `download`), and is
+   * then tried once more.
+   */
+  function fetchFile(url: string): Promise<ArrayBuffer> {
+    const attempt = () => download(fetchImpl, url, {}, timeoutMs)
+    return attempt().catch(async (e: unknown) => {
+      if (!isTransient(e)) throw e
+      await new Promise((r) => setTimeout(r, retryDelayMs))
+      return attempt()
+    })
+  }
+
+  /**
+   * Forget every stored response, in memory and on the device; requests in
+   * flight still finish. Rejects if the device's storage refuses.
+   */
+  async function clear(): Promise<void> {
+    memory.clear()
+    await persistent?.clear?.()
+  }
+
+  return { fetchJson, fetchFile, prune, clear }
 }
 
 const shared = createFetcher()
-export const { fetchJson } = shared
-
-/**
- * Fetches a binary file (an image, a grid) and fails on HTTP errors. These
- * skip the JSON caches above; the browser's HTTP cache keeps them.
- */
-export async function fetchFile(url: string): Promise<Response> {
-  const res = await fetch(url)
-  if (!res.ok) throw await failure(url, res)
-  return res
-}
+export const { fetchJson, fetchFile, clear: clearCache } = shared
 
 // Tidy on-device storage once per session, when the browser is idle.
 if (typeof window !== 'undefined') {

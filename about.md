@@ -23,15 +23,20 @@ A map you can read through time. At any spot on the globe you should be able to:
   and today's country: languages, capital, currency, population and living standards.
 - **Weather and climate:** the week's forecast, the recorded weather on any day since 1940, with
   rain and snowfall apart, projections to 2050, 1991–2020 normals and the sea state.
+- **Deep time:** the Earth from 540 million years ago until history begins, 12,000 years ago,
+  from geologists' maps of each age (Scotese & Wright's PaleoDEMs, five million years apart), with
+  the times between drawn by carrying each map along its tectonic plates; where a place's ground lay
+  then, and whether it was sea floor, shallow sea, lowland or mountains.
 - **The sky:** sunrise, sunset and twilight, the Moon, planets and eclipses, a planetarium, how dark
   the sky is, space station passes and the aurora forecast.
 - **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and sea level through
   time, Earth at night and the day–night line.
 - **Getting around:** search, curated moments, Surprise me, saved views and a shareable link for
   every view.
-- **Settings:** light, dark or the device's theme, in a look borrowed from VS Code and Wikipedia
-  (built to take imported themes, like VS Code's, later); metric, SI or imperial units, or each
-  quantity on its own; a 12- or 24-hour clock.
+- **Settings:** light, dark or the device's theme, in a look borrowed from VS Code and Wikipedia, or
+  a theme imported from a file, such as a VS Code colour theme; metric, SI or imperial units, or
+  each quantity on its own; a 12- or 24-hour clock; clearing the data kept on the device; and the
+  sources it is all built on.
 
 ## Principles
 
@@ -41,11 +46,9 @@ A map you can read through time. At any spot on the globe you should be able to:
 
 ## Roadmap
 
-1. **Deep time:** the continents through hundreds of millions of years (built, held back for now).
-2. **Custom themes:** import a theme file, in the shape of a VS Code colour theme.
-3. **Invented worlds:** a side feature for play. Make up a planet (its star, orbit, size, tilt,
+1. **Invented worlds:** a side feature for play. Make up a planet (its star, orbit, size, tilt,
    water and air) and watch geology happen on it: plates drift, mountains rise and wear down,
    climate, biomes and rivers follow, and each landform links to a place on Earth that formed the
    same way (in progress).
-4. **Guided tours** through places and moments, once everything else is in place.
-5. **Native apps** for iOS and Android.
+2. **Guided tours** through places and moments, once everything else is in place.
+3. **Native apps** for iOS and Android.

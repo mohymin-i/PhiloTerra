@@ -2,9 +2,10 @@
  * Map overlays for a moment of a world's history, as GeoJSON: the plate
  * boundaries (by type), arrows for how the plates are moving, the hotspots
  * and the names of places, built in the worker for each frame; and the
- * rivers, for each frame and climate.
+ * rivers and ocean currents, for each frame and climate.
  */
 import type { Feature, FeatureCollection, LineString, MultiLineString, Point } from 'geojson'
+import { currentKind, currentsGrid, type CurrentKind, type Currents } from './currents'
 import { icosphere, nearestCell, vectorToLatLon, type Grid } from './grid'
 import type { Frame } from './history'
 import type { Hydrology } from './hydrology'
@@ -296,6 +297,167 @@ export function riverLines(grid: Grid, elevation: Int16Array, water: Hydrology):
       properties: { flow: Math.round(discharge[c]) },
       geometry: { type: 'LineString', coordinates },
     })
+  }
+  return { type: 'FeatureCollection', features }
+}
+
+/** Streamlines are drawn this far apart in the water they carry, m³/s (Earth's Gulf Stream gets ~4). */
+export const CURRENT_STEP = 5e6
+/** Arrowheads every this many pieces of a line (~1,500 km on Earth), each this long (radians, ~90 km). */
+const CURRENT_ARROW_EVERY = 7
+const CURRENT_ARROW = 0.014
+
+export type CurrentLines = FeatureCollection<LineString, { kind: CurrentKind }>
+
+/**
+ * The currents as streamlines: contours of the transport streamfunction,
+ * every CURRENT_STEP, so each pair of neighbouring lines carries that much
+ * water between them and the lines crowd together where the flow is
+ * strong. Each runs the way the water flows (higher ψ on its right),
+ * coloured by where its water comes from, with arrowheads along it.
+ */
+export function currentLines(currents: Currents): CurrentLines {
+  const grid = currentsGrid()
+  const { xyz, triangles } = grid
+  const { psi } = currents
+  // Pieces of contour through each triangle, keyed by the edges they cross.
+  interface Piece {
+    from: string
+    to: string
+    a: Vec3
+    b: Vec3
+  }
+  const pieces: Piece[] = []
+  const crossing = (i: number, j: number, level: number, index: number): [string, Vec3] => {
+    const t = (level - psi[i]) / (psi[j] - psi[i])
+    const p: Vec3 = [0, 0, 0]
+    for (let k = 0; k < 3; k++) p[k] = xyz[3 * i + k] + t * (xyz[3 * j + k] - xyz[3 * i + k])
+    return [`${Math.min(i, j)}:${Math.max(i, j)}:${index}`, p]
+  }
+  for (let f = 0; f < triangles.length / 3; f++) {
+    const corners = [triangles[3 * f], triangles[3 * f + 1], triangles[3 * f + 2]]
+    const values = corners.map((c) => psi[c])
+    const low = Math.min(...values)
+    const high = Math.max(...values)
+    // Levels halfway between steps, so none runs along the coast of the
+    // largest landmass, where ψ is 0.
+    for (
+      let index = Math.ceil(low / CURRENT_STEP - 0.5);
+      (index + 0.5) * CURRENT_STEP < high;
+      index++
+    ) {
+      const level = (index + 0.5) * CURRENT_STEP
+      const ends: [string, Vec3][] = []
+      for (let e = 0; e < 3; e++) {
+        const i = corners[e]
+        const j = corners[(e + 1) % 3]
+        if (psi[i] < level !== psi[j] < level) ends.push(crossing(i, j, level, index))
+      }
+      if (ends.length !== 2) continue
+      // Higher ψ on the right of the way it runs: right is along × up.
+      const hi = corners[values.indexOf(high)]
+      const [[ka, a], [kb, b]] = ends
+      const along = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+      const up = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]
+      const right = [
+        along[1] * up[2] - along[2] * up[1],
+        along[2] * up[0] - along[0] * up[2],
+        along[0] * up[1] - along[1] * up[0],
+      ]
+      const toHigh = [0, 1, 2].map((k) => xyz[3 * hi + k] - up[k])
+      const forward = right[0] * toHigh[0] + right[1] * toHigh[1] + right[2] * toHigh[2] > 0
+      pieces.push(forward ? { from: ka, to: kb, a, b } : { from: kb, to: ka, a: b, b: a })
+    }
+  }
+  // Chain the pieces into lines, end to start.
+  const byStart = new Map<string, number>()
+  const ends = new Set<string>()
+  pieces.forEach((p, i) => {
+    byStart.set(p.from, i)
+    ends.add(p.to)
+  })
+  const used = new Uint8Array(pieces.length)
+  const lines: Vec3[][] = []
+  const follow = (first: number) => {
+    const line: Vec3[] = [pieces[first].a]
+    for (
+      let i: number | undefined = first;
+      i !== undefined && !used[i];
+      i = byStart.get(pieces[i].to)
+    ) {
+      used[i] = 1
+      line.push(pieces[i].b)
+    }
+    if (line.length > 2) lines.push(line)
+  }
+  // Lines that start somewhere (at the edge of a degenerate patch) first, then closed loops.
+  pieces.forEach((p, i) => {
+    if (!ends.has(p.from)) follow(i)
+  })
+  pieces.forEach((_, i) => {
+    if (!used[i]) follow(i)
+  })
+
+  const features: CurrentLines['features'] = []
+  const kindOf = (a: Vec3, b: Vec3): CurrentKind => {
+    const step = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    const length = Math.hypot(step[0], step[1], step[2]) || 1
+    const z = (a[2] + b[2]) / 2
+    // Northward: the step's share along the local north, (−z x, −z y, x² + y²)/√(x² + y²).
+    const x = (a[0] + b[0]) / 2
+    const y = (a[1] + b[1]) / 2
+    const horizontal = Math.hypot(x, y) || 1e-9
+    const north =
+      (-z * x * step[0] - z * y * step[1] + horizontal * horizontal * step[2]) / horizontal
+    return currentKind(Math.sqrt(Math.max(0, length * length - north * north)), north, z)
+  }
+  const push = (points: Vec3[], kind: CurrentKind) => {
+    const coordinates: Lonlat[] = []
+    for (const [x, y, z] of points) {
+      const next = toLonLat(x, y, z)
+      coordinates.push(coordinates.length ? segment(coordinates.at(-1)!, next)[1] : next)
+    }
+    features.push({
+      type: 'Feature',
+      properties: { kind },
+      geometry: { type: 'LineString', coordinates },
+    })
+  }
+  for (const line of lines) {
+    // Each piece's kind, by the heading over a few pieces around it, so a
+    // wiggle doesn't change its colour.
+    const kinds = line.slice(1).map((_, i) => {
+      const a = line[Math.max(0, i - 2)]
+      const b = line[Math.min(line.length - 1, i + 3)]
+      return kindOf(a, b)
+    })
+    let start = 0
+    for (let i = 1; i <= kinds.length; i++) {
+      if (i < kinds.length && kinds[i] === kinds[start]) continue
+      // (Runs overlap by a point, so the line stays joined.)
+      push(line.slice(start, i + 1), kinds[start])
+      start = i
+    }
+    // Arrowheads: two barbs back from a point, ±25° either side of the way it runs.
+    for (let i = CURRENT_ARROW_EVERY; i < line.length; i += 2 * CURRENT_ARROW_EVERY) {
+      const tip = line[i]
+      const back = [0, 1, 2].map((k) => line[i - 1][k] - tip[k])
+      const tl = Math.hypot(tip[0], tip[1], tip[2])
+      const t = tip.map((v) => v / tl)
+      // Back along the line, flattened onto the surface, and the side direction.
+      const dot = back[0] * t[0] + back[1] * t[1] + back[2] * t[2]
+      const flat = back.map((v, k) => v - dot * t[k])
+      const fl = Math.hypot(flat[0], flat[1], flat[2]) || 1
+      const b = flat.map((v) => v / fl)
+      const side = [t[1] * b[2] - t[2] * b[1], t[2] * b[0] - t[0] * b[2], t[0] * b[1] - t[1] * b[0]]
+      const barb = (sign: number): Vec3 => {
+        const p = [0, 1, 2].map(
+          (k) => t[k] + CURRENT_ARROW * (Math.cos(0.44) * b[k] + sign * Math.sin(0.44) * side[k]),
+        )
+        return [p[0], p[1], p[2]]
+      }
+      push([barb(1), [t[0], t[1], t[2]], barb(-1)], kinds[Math.min(kinds.length - 1, i - 1)])
+    }
   }
   return { type: 'FeatureCollection', features }
 }

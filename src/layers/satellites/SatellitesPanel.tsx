@@ -3,7 +3,7 @@ import { QueryStatus } from '../../components/ui'
 import { coordKey } from '../../lib/geo'
 import { compass } from '../../lib/geo'
 import { formatSolarDate, formatSolarTime } from '../../sky/astro'
-import { stationPasses, type Pass } from '../../sky/satellites'
+import { MAX_PASS_LATITUDE, stationPasses, type Pass } from '../../sky/satellites'
 import { useQuery } from '../../lib/useQuery'
 import { useAppStore } from '../../state/store'
 import { yearToDate } from '../../time/time'
@@ -23,7 +23,7 @@ export function SatellitesPanel({ place, year }: PanelProps) {
       query={query}
       isEmpty={(p) => p.length === 0}
       empty={
-        Math.abs(place.lat) > 60
+        Math.abs(place.lat) > MAX_PASS_LATITUDE
           ? 'No passes here: the stations orbit too far from the poles to rise 10° above the horizon this far north or south.'
           : 'No passes above 10° in the next 3 days.'
       }

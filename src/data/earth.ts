@@ -1,8 +1,10 @@
 /**
  * Living-Earth data: earthquakes (USGS, live), volcanoes and sea depth
- * (self-hosted snapshots, see scripts/build-earth-data.ts), land elevation
- * (Open-Meteo), species (iNaturalist) and a sea-level timeline.
+ * (self-hosted snapshots, see scripts/build-earth-data.ts), the names of
+ * landforms (scripts/build-landforms.ts), land elevation (Open-Meteo),
+ * species (iNaturalist) and a sea-level timeline.
  */
+import type { FeatureCollection, LineString, Point } from 'geojson'
 import { DAY, HOUR, MINUTE, fetchFile, fetchJson } from '../lib/fetcher'
 import { distanceKm } from '../lib/geo'
 import { clamp, interpolate } from '../lib/math'
@@ -69,15 +71,20 @@ export async function quakesForYear(year: number): Promise<Quake[]> {
   return toQuakes(c)
 }
 
-/** The strongest earthquakes within `radiusKm` since 1900. */
+/**
+ * The strongest earthquakes within `radiusKm` from 1900 to the end of the
+ * calendar year `until` (astronomical), or to now if `until` is null.
+ */
 export async function strongestQuakesNear(
   lat: number,
   lon: number,
+  until: number | null,
   radiusKm = 300,
 ): Promise<Quake[]> {
   const url =
     `${USGS}/fdsnws/event/1/query?format=geojson&latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}` +
-    `&maxradiuskm=${radiusKm}&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=8`
+    `&maxradiuskm=${radiusKm}&minmagnitude=5&starttime=1900-01-01&orderby=magnitude&limit=8` +
+    (until === null ? '' : `&endtime=${until + 1}-01-01`)
   return toQuakes(await fetchJson<UsgsCollection>(url, { ttlMs: 30 * DAY }))
 }
 
@@ -86,20 +93,83 @@ export async function strongestQuakesNear(
 export interface Volcano {
   id: number
   name: string
-  type: string
-  /** Astronomical year of the last known eruption, or null if unknown. */
+  /** The GVP's primary type (stratovolcano, caldera…), or null where it gives none. */
+  type: string | null
+  /**
+   * Astronomical year of the last known eruption (its end, if it ran on), or
+   * null if unknown. Some volcanoes have one without a dated eruption below.
+   */
   lastEruption: number | null
-  country: string
+  country: string | null
   lon: number
   lat: number
-  summary: string
+  /** The GVP's geological summary, shortened; null if it has none. */
+  summary: string | null
+  /** Its confirmed eruptions, oldest first (empty where none are dated). */
+  eruptions: Eruption[]
 }
 
-type VolcanoRow = [number, string, string, number | null, string, number, number, string]
+export interface Eruption {
+  /** Astronomical year it began. */
+  start: number
+  /** Year it ended: the same as `start` when the GVP gives no end. */
+  end: number
+  /** The start is dated only roughly (radiocarbon, ash layers) or bounded ("before 1570"). */
+  approximate: boolean
+}
+
+/** As scripts/build-earth-data.ts writes it: [start], [start, end] or [start, end, 1] if rough. */
+type EruptionRow = [number, number?, 1?]
+
+type VolcanoRow = [
+  number,
+  string,
+  string | null,
+  number | null,
+  string | null,
+  number,
+  number,
+  string | null,
+  EruptionRow[],
+]
+
+// ---------------------------------------------------------------- landforms
+
+export type LandformKind =
+  | 'mountains'
+  | 'desert'
+  | 'upland'
+  | 'lowland'
+  | 'valley'
+  | 'wetland'
+  | 'peninsula'
+  | 'peak'
+  | 'depression'
+  | 'pass'
+
+export interface LandformProperties {
+  name: string
+  kind: LandformKind
+  /** What it is, in words: "Mountain range", "Salt pan". */
+  what: string
+  /** The zoom its name appears from. */
+  minzoom: number
+  /** Its English Wikipedia article, where it has one. */
+  wiki?: string
+  /** Peaks, depressions and passes: metres above (or below) sea level. */
+  elevation?: number
+}
+
+/** Names of the world's ranges, deserts, plains, peaks…: a curve down each long area, a point for the rest. */
+export type Landforms = FeatureCollection<LineString | Point, LandformProperties>
+
+export function loadLandforms(): Promise<Landforms> {
+  return fetchJson<Landforms>(dataUrl('earth/landforms.json'), { ttlMs: 30 * DAY })
+}
 
 export async function loadVolcanoes(): Promise<Volcano[]> {
   const rows = await fetchJson<VolcanoRow[]>(dataUrl('earth/volcanoes.json'), { ttlMs: 30 * DAY })
-  return rows.map(([id, name, type, lastEruption, country, lon, lat, summary]) => ({
+  return rows.map(([id, name, type, lastEruption, country, lon, lat, summary, eruptions]) => ({
     id,
     name,
     type,
@@ -108,7 +178,41 @@ export async function loadVolcanoes(): Promise<Volcano[]> {
     lon,
     lat,
     summary,
+    eruptions: eruptions.map(([start, end = start, rough]) => ({
+      start,
+      end,
+      approximate: rough === 1,
+    })),
   }))
+}
+
+/** How far back an eruption still makes a volcano "recently active" on the map. */
+export const RECENT_YEARS = 100
+
+/**
+ * A volcano at a moment, from its dated eruptions: erupting that year, or its
+ * last eruption before. Years, not days: an eruption counts as going on
+ * through the years it began and ended in.
+ */
+export function eruptionState(
+  v: Volcano,
+  year: number,
+): { erupting: Eruption } | { last: Eruption } | null {
+  const y = Math.floor(year)
+  let last: Eruption | null = null
+  for (const e of v.eruptions) {
+    if (e.start > y) break
+    if (e.end >= y) return { erupting: e }
+    if (!last || e.end > last.end) last = e
+  }
+  return last && { last }
+}
+
+/** Had it erupted within RECENT_YEARS up to the year (or was it erupting then)? */
+export function recentlyActive(v: Volcano, year: number): boolean {
+  const state = eruptionState(v, year)
+  if (!state) return false
+  return 'erupting' in state || state.last.end >= Math.floor(year) - RECENT_YEARS
 }
 
 export function volcanoesNear(all: Volcano[], lat: number, lon: number, radiusKm = 150) {
@@ -132,7 +236,7 @@ export async function landElevation(lat: number, lon: number): Promise<number> {
 const GRID_ROWS = 721
 const GRID_COLS = 1441
 const elevationGrid = loadOnce(async () => {
-  return new Int16Array(await (await fetchFile(dataUrl('earth/elevation.bin'))).arrayBuffer())
+  return new Int16Array(await fetchFile(dataUrl('earth/elevation.bin')))
 })
 
 /** Coarse (0.25°) elevation including sea depth, from the self-hosted ETOPO grid. */
@@ -159,9 +263,12 @@ export async function elevationAt(
 // ---------------------------------------------------------------- sea level
 
 /**
- * Global mean sea level relative to today (m), approximate. After the last
- * ice age: a simplified deglaciation curve; 1900–2020: observed rise; future:
- * IPCC AR6 median projections (SSP2-4.5, intermediate emissions).
+ * Global mean sea level relative to 2020 (m), approximate. After the last ice
+ * age: a simplified deglaciation curve, level from about 2,000 years ago to
+ * 1900 (within ~0.1 m: Kopp et al. 2016); 1900–2020: observed rise (IPCC AR6:
+ * 0.20 m over 1901–2018, 3.7 mm a year lately); future: AR6's median
+ * projections for intermediate emissions (SSP2-4.5: 0.20, 0.56 and 0.92 m
+ * above 1995–2014), less the ~0.05 m risen between then and 2020.
  */
 const SEA_LEVEL: [number, number][] = [
   [1950 - 26_000, -130],
@@ -173,13 +280,13 @@ const SEA_LEVEL: [number, number][] = [
   [1950 - 8_000, -15],
   [1950 - 7_000, -5],
   [1950 - 6_000, -2],
-  [1950 - 2_000, 0],
+  [1950 - 2_000, -0.2],
   [1900, -0.2],
-  [2000, -0.04],
+  [2000, -0.07],
   [2020, 0],
-  [2050, 0.2],
-  [2100, 0.56],
-  [2150, 0.92],
+  [2050, 0.15],
+  [2100, 0.51],
+  [2150, 0.87],
 ]
 export const SEA_LEVEL_RANGE = [SEA_LEVEL[0][0], SEA_LEVEL[SEA_LEVEL.length - 1][0]] as const
 

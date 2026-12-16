@@ -1,12 +1,28 @@
 /**
- * Wikipedia and Wikimedia Commons, through their free Action APIs (no key).
- * Coordinates are rounded to ~100 m so nearby clicks share cache entries.
+ * Wikipedia, Wikidata and Wikimedia Commons, through their free Action APIs
+ * (no key). Coordinates are rounded to ~100 m so nearby clicks share cache entries.
  */
-import { DAY, fetchJson } from './fetcher'
+import { DAY, fetchJson, ServiceError, type FetchOptions } from './fetcher'
 import { distanceKm } from './geo'
 
 const WIKI_LANG = 'en'
 const WIKIPEDIA = `https://${WIKI_LANG}.wikipedia.org`
+const WIKIPEDIA_API = `${WIKIPEDIA}/w/api.php`
+const WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
+
+/** Error codes Wikimedia gives when it is busy, not when the request is wrong. */
+const BUSY = new Set(['cirrussearch-too-busy-error', 'maxlag', 'ratelimited', 'readonly'])
+
+/** Wikimedia's APIs report failures in an HTTP 200 answer: throw them, so they aren't cached. */
+export function checkWikimedia(data: unknown): void {
+  const error = (data as { error?: { code?: string; info?: string } } | null)?.error
+  if (!error) return
+  throw new ServiceError(`Wikimedia API: ${error.info ?? error.code}`, BUSY.has(error.code ?? ''))
+}
+
+/** fetchJson for Wikimedia's APIs. */
+const fetchWiki = <T>(url: string, opts: Omit<FetchOptions, 'check'>) =>
+  fetchJson<T>(url, { ...opts, check: checkWikimedia })
 
 const coord = (lat: number, lon: number) => `${lat.toFixed(3)}|${lon.toFixed(3)}`
 
@@ -25,6 +41,8 @@ export interface Article {
   lat: number
   lon: number
   distanceKm: number
+  /** Length of the article's text in words, if the search index has it (new pages may not be in it yet). */
+  words?: number
 }
 
 interface GeoPage {
@@ -36,26 +54,30 @@ interface GeoPage {
   thumbnail?: { source: string }
 }
 
-/** Wikipedia articles within `radiusM` metres (API maximum 10 km), nearest first. */
+/** Articles asked for around a place; at most the search API's 50 per request, for their lengths. */
+const NEARBY_LIMIT = 30
+
+/** Wikipedia articles within `radiusM` metres (API maximum 10 km), nearest first, with their lengths. */
 export async function nearbyArticles(
   lat: number,
   lon: number,
   radiusM = 10_000,
 ): Promise<Article[]> {
-  const url = queryUrl(`${WIKIPEDIA}/w/api.php`, {
+  const url = queryUrl(WIKIPEDIA_API, {
     generator: 'geosearch',
     ggscoord: coord(lat, lon),
     ggsradius: String(radiusM),
-    ggslimit: '30',
+    ggslimit: String(NEARBY_LIMIT),
     prop: 'coordinates|pageimages|description|info',
     inprop: 'url',
     piprop: 'thumbnail',
     pithumbsize: '120',
     colimit: 'max',
   })
-  const res = await fetchJson<{ query?: { pages: GeoPage[] } }>(url, { ttlMs: 7 * DAY })
-  return (res.query?.pages ?? [])
-    .filter((p) => p.coordinates?.[0])
+  const res = await fetchWiki<{ query?: { pages: GeoPage[] } }>(url, { ttlMs: 7 * DAY })
+  const pages = (res.query?.pages ?? []).filter((p) => p.coordinates?.[0])
+  const words = await wordCounts(pages.map((p) => p.pageid))
+  return pages
     .map((p) => {
       const c = p.coordinates![0]
       return {
@@ -67,9 +89,178 @@ export async function nearbyArticles(
         lat: c.lat,
         lon: c.lon,
         distanceKm: distanceKm(lat, lon, c.lat, c.lon),
+        words: words.get(p.pageid),
       }
     })
     .sort((a, b) => a.distanceKm - b.distanceKm)
+}
+
+/** The length in words of each article, from the search index, in one request (up to 50 pages). */
+async function wordCounts(pageIds: number[]): Promise<Map<number, number>> {
+  if (pageIds.length === 0) return new Map()
+  const url = queryUrl(WIKIPEDIA_API, {
+    list: 'search',
+    srsearch: `pageid:${pageIds.join('|')}`,
+    srprop: 'wordcount',
+    srlimit: '50',
+  })
+  type Res = { query?: { search: { pageid: number; wordcount: number }[] } }
+  const res = await fetchWiki<Res>(url, { ttlMs: 7 * DAY })
+  return new Map(res.query?.search.map((r) => [r.pageid, r.wordcount]))
+}
+
+/** Articles shorter than about this many words are stubs: listed apart, not recommended. */
+export const SHORT_ARTICLE_WORDS = 200
+
+/** How many of the nearest articles are recommended. */
+export const RECOMMENDED_NEARBY = 2
+
+export interface NearbyChoice {
+  /** The nearest articles that aren't stubs. */
+  recommended: Article[]
+  /** The other articles that aren't stubs, nearest first. */
+  more: Article[]
+  /** Stubs (under SHORT_ARTICLE_WORDS words), nearest first. */
+  short: Article[]
+}
+
+/**
+ * Splits articles (nearest first) into the nearest few worth reading, the
+ * rest, and the stubs. An article whose length isn't known isn't known to be
+ * a stub, so it is kept with the others. `skip` leaves out an article shown
+ * elsewhere (the region's own).
+ */
+export function chooseNearby(
+  articles: Article[],
+  skip?: number,
+  count = RECOMMENDED_NEARBY,
+): NearbyChoice {
+  const shown = articles.filter((a) => a.pageId !== skip)
+  const isShort = (a: Article) => a.words !== undefined && a.words < SHORT_ARTICLE_WORDS
+  const long = shown.filter((a) => !isShort(a))
+  return {
+    recommended: long.slice(0, count),
+    more: long.slice(count),
+    short: shown.filter(isShort),
+  }
+}
+
+/** The English Wikipedia article on the state or province a place lies in, or on its country. */
+export interface RegionArticle {
+  pageId: number
+  title: string
+  description?: string
+  url: string
+  thumbnail?: string
+  /** Whether it is the state's (or province's) article, or the country's, for want of one. */
+  level: 'state' | 'country'
+}
+
+/** Wikidata's search, for item ids ("Q30"), best match first. */
+async function searchItems(query: string, limit: number, ttlMs: number): Promise<string[]> {
+  const url = queryUrl(WIKIDATA_API, {
+    list: 'search',
+    srsearch: query,
+    srlimit: String(limit),
+    srprop: '',
+  })
+  const res = await fetchWiki<{ query?: { search: { title: string }[] } }>(url, { ttlMs })
+  return res.query?.search.map((r) => r.title) ?? []
+}
+
+interface WikidataEntity {
+  labels?: Record<string, { value: string }>
+  aliases?: Record<string, { value: string }[]>
+  sitelinks?: Record<string, { title: string }>
+}
+
+/**
+ * For comparing names: case, accents, spacing and typographic marks set
+ * aside ("Ile-de-France" is "Île-de-France", "Hawke’s Bay" is "Hawke's Bay").
+ */
+export function sameName(a: string, b: string): boolean {
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/[‘’ʼ`´]/g, "'")
+      .replace(/\p{Pd}/gu, '-')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim()
+  return norm(a) === norm(b)
+}
+
+/** Whether an item is called `name` in English (or in the label shared by all languages). */
+export function isCalled(entity: WikidataEntity, name: string): boolean {
+  const names = [
+    ...Object.values(entity.labels ?? {}).map((l) => l.value),
+    ...Object.values(entity.aliases ?? {}).flatMap((list) => list.map((a) => a.value)),
+  ]
+  return names.some((n) => sameName(n, name))
+}
+
+const ISO_COUNTRY = /^[A-Z]{2}$/
+
+/**
+ * The article on the state or province named `state` in the country with
+ * ISO code `countryCode`, or on the country where there is no state or no
+ * article on it. Wikidata finds it: the items with an ISO 3166-2 code (P300:
+ * states, provinces, regions) in that country with that name in English.
+ * Some codes belong to more than one item (the Netherlands and the Kingdom
+ * of the Netherlands): a state may lie in any of them, and the best match
+ * stands for the country. Null if the country isn't known to Wikidata or
+ * has no English article.
+ */
+export async function regionArticle(
+  state: string | undefined,
+  countryCode: string,
+): Promise<RegionArticle | null> {
+  if (!ISO_COUNTRY.test(countryCode)) return null
+  const countries = await searchItems(`haswbstatement:P297=${countryCode}`, 5, 365 * DAY)
+  const country = countries[0]
+  if (!country) return null
+  const inCountry = countries.map((id) => `P17=${id}`).join('|')
+  const name = state?.replace(/["\\]/g, '').trim()
+  const candidates = name
+    ? await searchItems(`"${name}" haswbstatement:${inCountry} haswbstatement:P300`, 5, 30 * DAY)
+    : []
+  const url = `${WIKIDATA_API}?${new URLSearchParams({
+    action: 'wbgetentities',
+    format: 'json',
+    origin: '*',
+    ids: [...new Set([...candidates, country])].join('|'),
+    props: 'labels|aliases|sitelinks',
+    languages: `${WIKI_LANG}|mul`,
+    sitefilter: `${WIKI_LANG}wiki`,
+  })}`
+  const { entities } = await fetchWiki<{ entities: Record<string, WikidataEntity> }>(url, {
+    ttlMs: 30 * DAY,
+  })
+  const enwiki = (id: string) => entities[id]?.sitelinks?.[`${WIKI_LANG}wiki`]?.title
+  // A search matches words anywhere in an item: only one called by the state's name will do.
+  const own = candidates.find((id) => enwiki(id) && isCalled(entities[id], name!))
+  const title = own ? enwiki(own) : enwiki(country)
+  if (!title) return null
+
+  const info = queryUrl(WIKIPEDIA_API, {
+    titles: title,
+    prop: 'pageimages|description|info',
+    inprop: 'url',
+    piprop: 'thumbnail',
+    pithumbsize: '120',
+  })
+  type Res = { query?: { pages: (Omit<GeoPage, 'coordinates'> & { missing?: boolean })[] } }
+  const page = (await fetchWiki<Res>(info, { ttlMs: 7 * DAY })).query?.pages[0]
+  if (!page || page.missing) return null
+  return {
+    pageId: page.pageid,
+    title: page.title,
+    description: page.description,
+    url: page.fullurl,
+    thumbnail: page.thumbnail?.source,
+    level: own ? 'state' : 'country',
+  }
 }
 
 export interface Photo {
@@ -121,7 +312,7 @@ export async function nearbyPhotos(lat: number, lon: number, radiusM = 2000): Pr
     iiurlwidth: '320',
     iiextmetadatafilter: 'Artist|LicenseShortName',
   })
-  const res = await fetchJson<{ query?: { pages: CommonsPage[] } }>(url, { ttlMs: 7 * DAY })
+  const res = await fetchWiki<{ query?: { pages: CommonsPage[] } }>(url, { ttlMs: 7 * DAY })
   return (res.query?.pages ?? []).flatMap((p) => {
     const info = p.imageinfo?.[0]
     if (!info?.thumburl) return []
@@ -243,11 +434,11 @@ export function pickNatureLinks(
 export async function natureArticles(areas: (string | null | undefined)[]): Promise<NatureLink[]> {
   const candidates = natureCandidates(areas)
   if (candidates.length === 0) return []
-  const url = queryUrl(`${WIKIPEDIA}/w/api.php`, {
+  const url = queryUrl(WIKIPEDIA_API, {
     redirects: '1',
     titles: candidates.map((c) => c.title).join('|'),
   })
-  return pickNatureLinks(candidates, await fetchJson<TitleQuery>(url, { ttlMs: 30 * DAY }))
+  return pickNatureLinks(candidates, await fetchWiki<TitleQuery>(url, { ttlMs: 30 * DAY }))
 }
 
 /** Wikipedia's search for a name (for names that may not be article titles). */

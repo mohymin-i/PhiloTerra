@@ -38,6 +38,14 @@ describe('units', () => {
     expect(formatTemperatureChange(-0.4, si)).toBe('−0.4 K')
   })
 
+  it('never shows a rounded small negative as "-0"', () => {
+    expect(formatTemperature(-0.4, metric)).toBe('0°C')
+    expect(formatTemperature(-0.04, metric, 1)).toBe('0.0°C')
+    expect(formatTemperature(-0.6, metric)).toBe('-1°C')
+    expect(formatTemperatureChange(-0.04, metric)).toBe('0.0°C')
+    expect(formatTemperatureChange(0, metric)).toBe('0.0°C')
+  })
+
   it('gives rain and snow their own units', () => {
     expect(formatPrecipitation(25.4, imperial)).toBe('1.0 in')
     expect(formatPrecipitation(2, imperial)).toBe('0.08 in')

@@ -9,6 +9,7 @@
 import type { Noise3 } from './noise'
 import { KOPPEN_COLORS, SURFACE_COLORS, ZONE_CODES } from './biomes'
 import { sampleIndex, sampleSmooth } from './raster'
+import { encodeTerrarium, mercatorLatitude } from '../map/terrarium'
 
 export interface WorldRaster {
   width: number
@@ -47,24 +48,6 @@ export const CLIMATE_KINDS: readonly TileKind[] = ['surface', 'temperature', 'ra
 export const TILE_SIZE = 256
 /** Detail octaves for the panel's figures (about what zoom 9 shows). */
 export const PROBE_OCTAVES = 7
-
-/** Latitude of a point `t` (0 top – 1 bottom) down the Web Mercator square. */
-export function mercatorLatitude(t: number): number {
-  return (Math.atan(Math.sinh(Math.PI * (1 - 2 * t))) * 180) / Math.PI
-}
-
-/** Terrarium: height + 32768 m spread over red (×256), green (×1) and blue (×1/256). */
-export function encodeTerrarium(metres: number, out: Uint8ClampedArray, offset: number): void {
-  const v = Math.max(0, Math.min(65535.99, metres + 32768))
-  out[offset] = Math.floor(v / 256)
-  out[offset + 1] = Math.floor(v) % 256
-  out[offset + 2] = Math.floor((v - Math.floor(v)) * 256)
-  out[offset + 3] = 255
-}
-
-export function decodeTerrarium(r: number, g: number, b: number): number {
-  return r * 256 + g + b / 256 - 32768
-}
 
 /** How many detail octaves a pixel this wide (radians) can show: none until it is under half the grid spacing. */
 export function detailOctaves(spacing: number, pixel: number): number {

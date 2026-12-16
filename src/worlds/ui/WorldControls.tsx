@@ -12,6 +12,7 @@ import {
   type StarType,
   type WorldParams,
 } from '../params'
+import { CloseIcon } from '../../components/icons'
 
 /** A logarithmic slider position (0–1000) for a value in [min, max], and back. */
 const toLog = (v: number, [min, max]: readonly [number, number]) =>
@@ -87,17 +88,17 @@ export function WorldControls({
   const zone = `linear-gradient(to right, transparent ${toLog(inner, RANGES.distanceAu) / 10}%, var(--zone-fill) ${toLog(inner, RANGES.distanceAu) / 10}%, var(--zone-fill) ${toLog(outer, RANGES.distanceAu) / 10}%, transparent ${toLog(outer, RANGES.distanceAu) / 10}%)`
   const place =
     params.distanceAu < inner
-      ? 'Too close: its oceans would boil away (a runaway greenhouse, like Venus).'
+      ? 'This close, its oceans would boil away in a runaway greenhouse, as on Venus.'
       : params.distanceAu > outer
-        ? 'Too far: even a thick CO₂ atmosphere couldn’t keep water from freezing.'
-        : 'In the habitable zone: liquid water is possible.'
+        ? 'This far out, even a thick CO₂ atmosphere couldn’t keep water from freezing.'
+        : 'It’s in the habitable zone, where water can stay liquid.'
 
   return (
     <aside className="world-about world-controls panel" aria-label="The planet's settings">
       <header>
         <h3>Planet</h3>
-        <button aria-label="Close" onClick={onClose}>
-          ×
+        <button className="icon-button" aria-label="Close" onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
 
@@ -139,7 +140,7 @@ export function WorldControls({
         onChange={(v) => set({ radiusEarths: round(v, 2) })}
         note={
           d.tectonics === 'stagnant-lid'
-            ? 'Too small to keep plates moving: its crust is one solid shell, like Mars’s.'
+            ? 'It’s too small to keep plates moving, so its crust is one solid shell, like Mars’s.'
             : `Gravity ${round(d.gravity / 9.81, 2)}× Earth’s.`
         }
       />
@@ -154,7 +155,7 @@ export function WorldControls({
         onChange={(p) => set({ dayHours: round(fromLog(p, RANGES.dayHours), 1) })}
         note={
           d.tidallyLocked
-            ? 'Tidally locked: tides have stopped its spin, so one side always faces the star.'
+            ? 'Tides have stopped its spin, so one side always faces the star (it’s tidally locked).'
             : `${d.circulationCells} wind belt${d.circulationCells === 1 ? '' : 's'} in each hemisphere (Earth has 3).`
         }
       />
@@ -166,7 +167,7 @@ export function WorldControls({
         max={RANGES.tiltDeg[1]}
         step={0.5}
         onChange={(v) => set({ tiltDeg: v })}
-        note="Sets the seasons: Earth’s 23.4° gives summer and winter."
+        note="The tilt sets the seasons: Earth’s 23.4° gives it summer and winter."
       />
       <Slider
         label="Water"

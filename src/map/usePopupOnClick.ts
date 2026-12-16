@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { Popup, type Map as MlMap, type MapLayerMouseEvent } from 'maplibre-gl'
 
 export interface PopupContent {
@@ -18,11 +18,13 @@ export function usePopupOnClick(
   layerId: string,
   content: (properties: Record<string, unknown>) => PopupContent,
 ) {
+  // The latest `content`, so a popup opened after a units change uses the new units.
+  const contentOf = useEffectEvent((properties: Record<string, unknown>) => content(properties))
   useEffect(() => {
     const onClick = (e: MapLayerMouseEvent) => {
       const f = e.features?.[0]
-      if (!f || f.geometry.type !== 'Point') return
-      const c = content(f.properties as Record<string, unknown>)
+      if (!f) return
+      const c = contentOf(f.properties as Record<string, unknown>)
       const root = document.createElement('div')
       const title = document.createElement(c.url ? 'a' : 'strong')
       title.textContent = c.title
@@ -39,7 +41,10 @@ export function usePopupOnClick(
         root.append(d)
       }
       new Popup({ offset: 8 })
-        .setLngLat(f.geometry.coordinates as [number, number])
+        // At a point feature, or where a line's label was clicked.
+        .setLngLat(
+          f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : e.lngLat,
+        )
         .setDOMContent(root)
         .addTo(map)
     }
@@ -47,7 +52,5 @@ export function usePopupOnClick(
     return () => {
       map.off('click', layerId, onClick)
     }
-    // `content` is a pure formatter; re-binding on every render isn't needed.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [map, layerId])
 }

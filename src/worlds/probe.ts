@@ -1,5 +1,6 @@
 /** What the panel shows about one spot on a world, at one moment of its history. */
 import { mod } from '../lib/math'
+import { currentAt, currentKind, SLACK, type CurrentKind, type Currents } from './currents'
 import { latLonToVector, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
 import { koppen, type Zone } from './biomes'
@@ -57,6 +58,12 @@ export interface SpotClimate {
   ice: boolean
   /** Where the prevailing wind blows from, degrees clockwise from north. */
   windFrom: number
+  /**
+   * At sea, the ocean current: which way it flows (degrees clockwise from
+   * north), whether it is warm or cold, and whether it is barely moving.
+   * Absent on land, and on a tidally locked world, which has none.
+   */
+  current?: { towards: number; kind: CurrentKind; slack: boolean }
   regime: Climate['regime']
   /** Where its water goes (on land). */
   water?: SpotWater
@@ -89,6 +96,8 @@ export function probe(
   climate?: Climate,
   water?: Hydrology,
   regions?: FrameRegions,
+  /** The ocean currents, asked for only at sea (they take a moment to work out the first time). */
+  currents?: () => Currents | null,
 ): Probe {
   const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
@@ -113,6 +122,7 @@ export function probe(
   // The height drawn on the map at this very spot, which can differ from
   // its cell's by a coast.
   const elevation = surfaceHeight(raster, lat, lon, x, y, z, PROBE_OCTAVES)
+  const sea = currents && elevation <= 0 ? currents() : null
   return {
     elevation,
     crust: frame.crust[cell] === CRUST.continental ? 'continental' : 'oceanic',
@@ -131,7 +141,27 @@ export function probe(
       ma: frames.map((f) => f.ma),
       elevation: frames.map((f) => f.elevation[cell]),
     },
-    climate: climate && spotClimate(climate, cell, grid.count, frame.elevation, water),
+    climate: climate && {
+      ...spotClimate(climate, cell, grid.count, frame.elevation, water),
+      current: sea ? spotCurrent(sea, x, y, z, lat) : undefined,
+    },
+  }
+}
+
+function spotCurrent(
+  currents: Currents,
+  x: number,
+  y: number,
+  z: number,
+  lat: number,
+): SpotClimate['current'] {
+  const flow = currentAt(currents, x, y, z)
+  if (!flow) return undefined
+  const [east, north] = flow
+  return {
+    towards: mod((Math.atan2(east, north) * 180) / Math.PI, 360),
+    kind: currentKind(east, north, lat),
+    slack: Math.hypot(east, north) < SLACK,
   }
 }
 

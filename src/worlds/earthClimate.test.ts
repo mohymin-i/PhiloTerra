@@ -11,10 +11,11 @@
  * ground is a few degrees too cold. Rain up slopes is uneven: inland slopes
  * rising over 600 m get 1.4–1.9 times Earth's share of the rain upwind, the
  * Andes by the equator up to 16 m a year where Earth has 1–4 m, yet coasts
- * in the westerlies (Norway, Patagonia) a third to two thirds of theirs. Winters at 50–80° are ~6 °C too cold:
- * no currents keep seas such as the Norwegian Sea open, so they freeze over
- * and the coasts beside them take the ice's cold. So the rivers of Siberia and Central
- * Asia come out several times too big. At this grid's ~110 km, the low
+ * in the westerlies (Norway, Patagonia) a third to two thirds of theirs.
+ * Winters at 50–80° are ~6 °C too cold: the ocean currents (currents.ts)
+ * carry no heat in this climate, so seas such as the Norwegian Sea freeze
+ * over and the coasts beside them take the ice's cold. So the rivers of
+ * Siberia and Central Asia come out several times too big. At this grid's ~110 km, the low
  * sills of flat basins are averaged away, so the Amazon and Congo basins
  * hold lakes where Earth has floodplains and swamps.
  */

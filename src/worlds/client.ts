@@ -16,7 +16,7 @@ import type {
 import type { WorldParams } from './params'
 import type { Probe } from './probe'
 import type { TileKind } from './tiles'
-import type { Rivers, WorldVectors } from './vectors'
+import type { CurrentLines, Rivers, WorldVectors } from './vectors'
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }
 /** Frames of a build's history ready so far, and why it stopped if it did. */
@@ -145,6 +145,13 @@ export class WorldClient {
     const r = await this.send({ type: 'rivers', key, frame, climate })
     if (r.type !== 'rivers') throw new Error(`Unexpected reply: ${r.type}`)
     return r.rivers
+  }
+
+  /** The ocean currents at a moment, for climate settings (null on a tidally locked world). */
+  async currents(key: string, frame: number, climate: string): Promise<CurrentLines | null> {
+    const r = await this.send({ type: 'currents', key, frame, climate })
+    if (r.type !== 'currents') throw new Error(`Unexpected reply: ${r.type}`)
+    return r.currents
   }
 
   async climate(key: string, frame: number, climate: string): Promise<ClimateSummary> {

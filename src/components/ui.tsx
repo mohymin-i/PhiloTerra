@@ -15,7 +15,8 @@ export function QueryStatus<T>({
 }: {
   query: QueryResult<T>
   isEmpty?: (data: T) => boolean
-  empty: ReactNode
+  /** What to say when `isEmpty`, perhaps depending on what was loaded. */
+  empty: ReactNode | ((data: T) => ReactNode)
   children: (data: T) => ReactNode
 }) {
   useReportLoading(query.loading)
@@ -39,7 +40,9 @@ export function QueryStatus<T>({
     )
   }
   if (query.data === undefined) return null
-  if (isEmpty?.(query.data)) return <p className="muted small">{empty}</p>
+  if (isEmpty?.(query.data)) {
+    return <p className="muted small">{typeof empty === 'function' ? empty(query.data) : empty}</p>
+  }
   return <>{children(query.data)}</>
 }
 

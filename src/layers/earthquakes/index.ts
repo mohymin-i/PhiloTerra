@@ -7,7 +7,7 @@ export const earthquakesLayer: LayerDef = {
   name: 'Earthquakes',
   category: 'Earth',
   description:
-    "Last week's earthquakes near the present; otherwise that year's magnitude 6+ quakes (USGS, since 1900).",
+    "Last week's earthquakes when the timeline is near today, and each year's quakes of magnitude 6 or more back to 1900 (USGS).",
   supportsYear: (year) => year >= 1900,
   Panel: EarthquakesPanel,
   MapLayer: EarthquakesMapLayer,

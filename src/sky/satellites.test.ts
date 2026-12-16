@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { json2satrec } from 'satellite.js'
-import { findPasses, isSunlit } from './satellites'
+import { MAX_PASS_LATITUDE, findPasses, isSunlit } from './satellites'
 import { auroraOutlook, type AuroraGrid } from './aurora'
 import iss from './iss.fixture.json'
 
@@ -24,6 +24,13 @@ describe('space station passes', () => {
 
   it('never passes above 10° far outside its 51.6° inclination', () => {
     expect(findPasses('ISS', satrec, { lat: -85, lon: 0 }, epoch, 2)).toHaveLength(0)
+  })
+
+  it('rises 10° up as far from the equator as MAX_PASS_LATITUDE, and no farther', () => {
+    const near = { lat: MAX_PASS_LATITUDE - 1, lon: 10 }
+    const beyond = { lat: MAX_PASS_LATITUDE + 1, lon: 10 }
+    expect(findPasses('ISS', satrec, near, epoch, 3).length).toBeGreaterThan(0)
+    expect(findPasses('ISS', satrec, beyond, epoch, 3)).toHaveLength(0)
   })
 
   it('detects Earth shadow', () => {

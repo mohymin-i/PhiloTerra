@@ -3,6 +3,7 @@ import { useDismiss } from '../lib/useDismiss'
 import { LAYERS } from '../layers/registry'
 import { layerSupports, type LayerCategory } from '../layers/types'
 import { useAppStore } from '../state/store'
+import { LayersIcon } from './icons'
 
 export function LayerMenu() {
   const [open, setOpen] = useState(false)
@@ -18,8 +19,16 @@ export function LayerMenu() {
 
   return (
     <div className="layer-menu panel" ref={menu}>
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        Layers {shown > 0 && `(${shown})`}
+      <button className="menu-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <LayersIcon />
+        <span className="menu-label">Layers</span>
+        {shown > 0 && (
+          <span className="count">
+            <span className="sr-only">, </span>
+            {shown}
+            <span className="sr-only"> on</span>
+          </span>
+        )}
       </button>
       {open && (
         <div className="layer-list">
@@ -29,18 +38,19 @@ export function LayerMenu() {
               {layers.map((l) => {
                 const available = layerSupports(l, year)
                 return (
-                  <label
-                    key={l.id}
-                    className={available ? '' : 'unavailable'}
-                    title={l.description}
-                  >
+                  <label key={l.id} className={available ? '' : 'unavailable'}>
                     <input
                       type="checkbox"
                       checked={active.includes(l.id)}
                       onChange={() => toggleLayer(l.id)}
                     />
-                    {l.name}
-                    {!available && <span className="muted small"> (not at this time)</span>}
+                    <span className="layer-text">
+                      <span className="layer-name">
+                        {l.name}
+                        {!available && <span className="muted small">Not at this time</span>}
+                      </span>
+                      <span className="muted small">{l.description}</span>
+                    </span>
                   </label>
                 )
               })}

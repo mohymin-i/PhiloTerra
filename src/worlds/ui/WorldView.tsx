@@ -25,14 +25,16 @@ import { climateKey, geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { encodeWorld } from '../url'
-import { RIVER_MIN } from '../vectors'
+import { CURRENT_STEP, RIVER_MIN, type CurrentLines } from '../vectors'
 import { AlmanacPanel } from './AlmanacPanel'
 import { HowItWorks } from './HowItWorks'
 import {
   addOverlays,
   BOUNDARY_COLORS,
+  CURRENT_COLORS,
   FIRST_OVERLAY,
   RIVER_COLOR,
+  setCurrentData,
   setOverlayData,
   setRiverData,
   showOverlays,
@@ -196,12 +198,17 @@ function OpenWorld({ params }: { params: WorldParams }) {
   const [side, setSide] = useState<Side | null>(null)
   const toggleSide = (which: Side) => setSide(side === which ? null : which)
   const [overlays, setOverlays] = useState<Record<Overlay, boolean>>({
+    currents: false,
     rivers: true,
     boundaries: true,
     motion: false,
     hotspots: true,
     names: true,
   })
+  // The key starts folded where it would cover most of the map (phones, short screens).
+  const [keyOpen, setKeyOpen] = useState(
+    () => !window.matchMedia('(max-width: 700px), (max-height: 500px)').matches,
+  )
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MlMap | null>(null)
   const [layers, setLayers] = useState<WorldLayers | null>(null)
@@ -236,11 +243,16 @@ function OpenWorld({ params }: { params: WorldParams }) {
       attributionControl: false,
     })
     m.getContainer().style.background = SPACE
-    const corner = window.matchMedia('(max-width: 700px)').matches ? 'top-right' : 'bottom-right'
-    m.addControl(
-      new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches }),
-      corner,
-    )
+    // On phones the spot's panel is a sheet over the bottom: the compass goes up top,
+    // and moves when the phone turns.
+    const nav = new NavigationControl({ showZoom: !window.matchMedia('(pointer: coarse)').matches })
+    const upright = window.matchMedia('(max-width: 700px)')
+    const placeNav = () => {
+      if (m.hasControl(nav)) m.removeControl(nav)
+      m.addControl(nav, upright.matches ? 'top-right' : 'bottom-right')
+    }
+    placeNav()
+    upright.addEventListener('change', placeNav)
     const worldLayers = new WorldLayers(m, setDrawn, FIRST_OVERLAY)
     m.on('style.load', () => {
       m.setProjection({ type: 'globe' })
@@ -253,6 +265,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
       if (keyRef.current) setSpot({ key: keyRef.current, lat, lon: lng })
     })
     return () => {
+      upright.removeEventListener('change', placeNav)
       worldLayers.dispose()
       setLayers(null)
       setMap(null)
@@ -290,6 +303,17 @@ function OpenWorld({ params }: { params: WorldParams }) {
   useEffect(() => {
     if (map && rivers && climateDrawn) setRiverData(map, rivers)
   }, [map, rivers, climateDrawn])
+  // And the ocean currents, which the winds (so the climate settings) drive.
+  const currentQuery = useQuery(
+    overlays.currents && shownKey ? `currents:${shownKey}:${frame}:${climate}` : null,
+    () => client.currents(shownKey!, frame, climate),
+  )
+  const currents = currentQuery.data
+  useEffect(() => {
+    if (map && currents !== undefined && climateDrawn) {
+      setCurrentData(map, currents ?? { type: 'FeatureCollection', features: [] })
+    }
+  }, [map, currents, climateDrawn])
   useEffect(() => {
     if (map) showOverlays(map, overlays, mode === 'plates')
   }, [map, overlays, mode])
@@ -409,13 +433,22 @@ function OpenWorld({ params }: { params: WorldParams }) {
         )}
         {summary && shownKey && (
           <div className={side ? 'world-bottom beside' : 'world-bottom'}>
-            <div className="world-legend panel small">
+            <details className="world-legend panel small" open={keyOpen}>
+              <summary
+                onClick={(e) => {
+                  e.preventDefault()
+                  setKeyOpen(!keyOpen)
+                }}
+              >
+                Map key
+              </summary>
               <p>{MODES.find((m) => m.value === mode)!.legend}</p>
               {CLIMATE_MODES.includes(mode) && <ClimateNote summary={climateSummary} />}
               <div className="world-overlays" role="group" aria-label="Show on the map">
                 {(
                   [
                     ['rivers', 'Rivers'],
+                    ['currents', 'Ocean currents'],
                     ['boundaries', 'Plate boundaries'],
                     ['motion', 'Plate motion'],
                     ['hotspots', 'Hotspots'],
@@ -433,6 +466,7 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 ))}
               </div>
               {overlays.rivers && <RiverKey query={riverQuery} />}
+              {overlays.currents && <CurrentKey query={currentQuery} />}
               {overlays.boundaries && (
                 <ul className="world-key">
                   <li>
@@ -448,9 +482,11 @@ function OpenWorld({ params }: { params: WorldParams }) {
                 </ul>
               )}
               {overlays.motion && (
-                <p className="muted">Arrows: where the ground will be in 20 million years.</p>
+                <p className="muted">
+                  The arrows point to where the ground will be in 20 million years.
+                </p>
               )}
-            </div>
+            </details>
             {WORLD_HISTORY_RELEASED && (
               <WorldTimeSlider
                 frame={frame}
@@ -570,6 +606,47 @@ function RiverKey({ query }: { query: QueryResult<unknown> }) {
   )
 }
 
+/** The currents' key, or why there are none or they couldn't be shown. */
+function CurrentKey({ query }: { query: QueryResult<CurrentLines | null> }) {
+  const units = useAppStore((s) => s.units)
+  if (query.error !== undefined) {
+    return (
+      <p className="muted" role="alert">
+        Couldn't work out the ocean currents.{' '}
+        <button className="link-button" onClick={query.retry}>
+          Try again
+        </button>
+      </p>
+    )
+  }
+  if (query.loading) return <p className="muted">Working out the ocean currents…</p>
+  if (query.data === null) {
+    return (
+      <p className="muted" role="status">
+        There are no ocean currents. On a tidally locked world the winds blow straight in towards
+        the point under the star, which turns no currents in this model.
+      </p>
+    )
+  }
+  return (
+    <>
+      <ul className="world-key">
+        <li>
+          <span style={{ background: CURRENT_COLORS.warm }} /> Warm currents, heading polewards
+        </li>
+        <li>
+          <span style={{ background: CURRENT_COLORS.cold }} /> Cold currents, heading for the
+          equator
+        </li>
+      </ul>
+      <p className="muted">
+        Driven by the winds. Lines follow the water and crowd together where it runs strongest:{' '}
+        {formatFlow(CURRENT_STEP, units)} flows between each line and the next.
+      </p>
+    </>
+  )
+}
+
 /** The climate's regime and global averages, under a climate map's legend. */
 function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
   const units = useAppStore((s) => s.units)
@@ -589,8 +666,8 @@ function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
   if (s.regime === 'runaway') {
     return (
       <p role="status">
-        Too hot: this close to its star the oceans boil away (a runaway greenhouse, like Venus).
-        This simple climate model can’t say how hot the surface gets.
+        This close to its star the oceans boil away in a runaway greenhouse, as on Venus. This
+        simple climate model can’t say how hot the surface gets.
       </p>
     )
   }

@@ -17,11 +17,9 @@ import {
   quantile,
   type World,
 } from './tectonics'
+import { decodeTerrarium, encodeTerrarium, mercatorLatitude } from '../map/terrarium'
 import {
-  decodeTerrarium,
   detailOctaves,
-  encodeTerrarium,
-  mercatorLatitude,
   plateColorSlots,
   renderTile,
   surfaceHeight,

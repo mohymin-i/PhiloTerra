@@ -1,0 +1,64 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { CloseIcon } from './icons'
+
+/**
+ * A modal dialog on the browser's own <dialog>: it keeps focus inside, makes
+ * the page behind inert and closes on Escape. It also closes with its ×
+ * button or a press on the dimmed page around it. On phones it fills the
+ * screen (index.css).
+ */
+export function Dialog({
+  title,
+  onClose,
+  children,
+  className = '',
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  className?: string
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  // Where a press began: a drag from inside that ends on the backdrop isn't a press on it.
+  const pressedOn = useRef<EventTarget | null>(null)
+
+  useEffect(() => {
+    const dialog = ref.current!
+    const before = document.activeElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      // Back to what opened it, for keyboard and screen-reader users.
+      if (before instanceof HTMLElement) before.focus()
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      className={`dialog ${className}`}
+      aria-labelledby={titleId}
+      // Escape: closed by the owner, which unmounts the dialog.
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onPointerDown={(e) => (pressedOn.current = e.target)}
+      onClick={(e) => {
+        // The dialog element itself is only hit on its backdrop: its content fills it.
+        if (e.target === e.currentTarget && pressedOn.current === e.currentTarget) onClose()
+      }}
+    >
+      <div className="dialog-frame">
+        <header className="dialog-header">
+          <h2 id={titleId}>{title}</h2>
+          <button className="icon-button" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </header>
+        <div className="dialog-body">{children}</div>
+      </div>
+    </dialog>
+  )
+}

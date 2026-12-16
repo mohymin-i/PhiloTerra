@@ -1,22 +1,21 @@
 import { AroundList } from '../../components/AroundList'
 import { ExternalLink } from '../../components/ui'
-import { eventsAround, eventsNear, type HistoryEvent } from '../../data/history'
+import { eventsAround, eventsNear, formatHistoricDate, type HistoryEvent } from '../../data/history'
 import { distanceKm } from '../../lib/geo'
 import { formatDistance } from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
 import { wikidataArticleUrl } from '../../lib/wiki'
-import { formatCalendarYear } from '../../time/time'
 import type { PanelProps } from '../types'
 
 function describe(e: HistoryEvent): string {
-  const y = formatCalendarYear(e.year)
-  return e.kind === 'founded' ? `founded/built ${y}` : y
+  const date = formatHistoricDate(e.date)
+  return e.kind === 'founded' ? `dates from ${date}` : date
 }
 
 /** Around a year, in date order (all time stays most notable first). */
 const inDateOrder = (all: HistoryEvent[], year: number) =>
-  eventsAround(all, year).sort((a, b) => a.year - b.year)
+  eventsAround(all, year).sort((a, b) => a.date.from - b.date.from)
 
 export function EventsPanel({ place, year }: PanelProps) {
   const units = useAppStore((s) => s.units)

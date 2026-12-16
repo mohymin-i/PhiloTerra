@@ -1,7 +1,19 @@
 import { QueryStatus } from '../../components/ui'
-import { periodAt, snapMa } from '../../data/deepTime'
+import {
+  ago,
+  atlas,
+  landscape,
+  snapMa,
+  type MapInfo,
+  type PaleoPosition,
+} from '../../data/deepTime'
+import { sampleMap } from '../../deeptime/paleoMap'
 import { formatLatitude, formatLongitude } from '../../lib/geo'
+import { useQuery } from '../../lib/useQuery'
+import { formatHeight } from '../../lib/units'
+import { useAppStore } from '../../state/store'
 import { yearToMa } from '../../time/time'
+import { periodAt } from '../../time/periods'
 import type { PanelProps } from '../types'
 import { usePaleoPosition } from './usePaleoPosition'
 
@@ -13,11 +25,25 @@ function climateZone(lat: number): string {
   return 'near the pole'
 }
 
+const mapName = (m: MapInfo) => `${m.name} (${m.ma} million years ago)`
+
 export function DeepTimePanel({ place, year }: PanelProps) {
+  const units = useAppStore((s) => s.units)
+  // The snapped time throughout, so the words match the map shown.
   const ma = snapMa(yearToMa(year))
-  // Use the snapped time throughout, so the period matches the reconstruction shown.
+  const when = ago(Math.max(yearToMa(year), 0.01))
   const period = periodAt(ma)
-  const query = usePaleoPosition(place, ma)
+  const position = usePaleoPosition(place, ma)
+  const surface = useQuery(`deepsurface:${ma}`, () => atlas.surfaceAt(ma))
+
+  function where(p: PaleoPosition) {
+    if (p.kind === 'younger') {
+      return `The ground here is younger: the plate model has it forming about ${ago(p.formedMa)}.`
+    }
+    if (p.kind === 'untraced') return "The plate model doesn't carry the ground here back in time."
+    return null
+  }
+
   return (
     <>
       {period && (
@@ -26,26 +52,41 @@ export function DeepTimePanel({ place, year }: PanelProps) {
           <span className="muted"> · {period.note}</span>
         </p>
       )}
-      <QueryStatus
-        query={query}
-        isEmpty={(p) => p === null}
-        empty="This spot isn't on a reconstructed plate at this time (it may be younger crust)."
-      >
-        {(p) => (
-          <p>
-            {ma} million years ago, the ground here was at{' '}
-            <strong>
-              {formatLatitude(p!.lat, 0)}, {formatLongitude(p!.lon, 0)}
-            </strong>
-            , {climateZone(p!.lat)}.
-          </p>
-        )}
+      <QueryStatus query={position} empty="">
+        {(p) =>
+          p.kind === 'moved' ? (
+            <QueryStatus query={surface} empty="">
+              {(s) => {
+                const h = Math.round(sampleMap(s.heights, p.lat, p.lon) / 10) * 10
+                return (
+                  <p>
+                    {when.replace(/^./, (c) => c.toUpperCase())}, the ground here was at{' '}
+                    <strong>
+                      {formatLatitude(p.lat, 0)}, {formatLongitude(p.lon, 0)}
+                    </strong>
+                    , {climateZone(p.lat)}: <strong>{landscape(h)}</strong>,{' '}
+                    {h < 0
+                      ? `about ${formatHeight(h, units)} deep`
+                      : `about ${formatHeight(h, units)} above the sea`}
+                    .
+                  </p>
+                )
+              }}
+            </QueryStatus>
+          ) : (
+            <p>{where(p)}</p>
+          )
+        }
       </QueryStatus>
-      <p className="muted small">
-        Plate reconstruction: GPlates Web Service, Müller et al. (2022). Coastlines show today's
-        continental outlines moved back in time, not ancient sea levels. Other map layers (the grid,
-        Wikipedia dots, ocean depth) stay at today's positions.
-      </p>
+      {surface.data && (
+        <p className="muted small">
+          {surface.data.younger === surface.data.older
+            ? `Map: ${mapName(surface.data.younger)}`
+            : `Drawn from the maps of the ${mapName(surface.data.younger)} and ${mapName(surface.data.older)}, each carried along its plates to this time`}
+          , from Scotese &amp; Wright's PALEOMAP PaleoDEMs (2018), on Scotese's PALEOMAP plate
+          model. Other map layers (the grid, Wikipedia dots, ocean depth) stay at today's positions.
+        </p>
+      )}
     </>
   )
 }

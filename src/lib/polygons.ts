@@ -23,6 +23,12 @@ export function inRing(lon: number, lat: number, ring: Position[]): boolean {
   return inside
 }
 
+/** Whether a point is inside a part: in its outer ring and in none of its holes. */
+export function inPart(lon: number, lat: number, rings: Position[][]): boolean {
+  if (!rings.length || !inRing(lon, lat, rings[0])) return false
+  return !rings.slice(1).some((hole) => inRing(lon, lat, hole))
+}
+
 /** [west, south, east, north] in degrees. */
 export type Box = [number, number, number, number]
 

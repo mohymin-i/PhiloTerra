@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEEP_TIME_RELEASED } from '../features'
-import { readUrlState, targetFromHash, writeUrlState } from './url'
+import { DEFAULT_VIEW, readUrlState, targetFromHash, writeUrlState } from './url'
 
 describe('URL state', () => {
   it('round-trips a full state', () => {
@@ -8,7 +7,6 @@ describe('URL state', () => {
       view: { lat: 41.9, lon: 12.5, zoom: 5 },
       place: { lat: 41.89021, lon: 12.49223 },
       year: -43,
-      timeMode: 'historical' as const,
       activeLayers: ['graticule', 'wiki'],
     }
     const back = readUrlState(writeUrlState(state))
@@ -19,28 +17,20 @@ describe('URL state', () => {
     view: { lat: 0, lon: 0, zoom: 1 },
     place: null,
     year: 1950 - 66e6,
-    timeMode: 'geologic',
     activeLayers: [],
   })
 
-  it.runIf(DEEP_TIME_RELEASED)('keeps geologic years and an empty place', () => {
+  it('keeps geologic years and an empty place', () => {
     const back = readUrlState(deepTimeHash)
     expect(back.place).toBeUndefined()
     expect(back.year).toBe(1950 - 66e6)
-    expect(back.timeMode).toBe('geologic')
   })
 
-  it.skipIf(DEEP_TIME_RELEASED)(
-    'ignores the moment of a deep-time link while it is shelved',
-    () => {
-      const back = readUrlState(deepTimeHash)
-      expect(back.place).toBeUndefined()
-      expect(back.year).toBeUndefined()
-      expect(back.timeMode).toBeUndefined()
-      expect(readUrlState('#t=-12000&m=h').year).toBeUndefined()
-      expect(readUrlState('#t=-9000&m=h').year).toBe(-9000)
-    },
-  )
+  it('ignores a moment older than the oldest deep-time map (540 Ma)', () => {
+    expect(readUrlState(`#t=${1950 - 541e6}`).year).toBeUndefined()
+    expect(readUrlState(`#t=${1950 - 539e6}`).year).toBe(1950 - 539e6)
+    expect(readUrlState('#t=-12000').year).toBe(-12000)
+  })
 
   it('keeps the time of day to within a minute', () => {
     const year = 2026.123456789
@@ -49,7 +39,6 @@ describe('URL state', () => {
         view: { lat: 0, lon: 0, zoom: 1 },
         place: null,
         year,
-        timeMode: 'historical',
         activeLayers: ['sky'],
       }),
     ).year!
@@ -69,12 +58,19 @@ describe('URL state', () => {
     expect(readUrlState('#v=abc&p=1&t=x&m=z')).toEqual({})
   })
 
+  it('leaves the default view out, so the link fits the Earth to the screen that opens it', () => {
+    const state = { place: null, year: 2000, activeLayers: [] }
+    expect(readUrlState(writeUrlState({ ...state, view: DEFAULT_VIEW })).view).toBeUndefined()
+    // A view the map was moved to is written, even if it matches the default's numbers.
+    const moved = { ...DEFAULT_VIEW }
+    expect(readUrlState(writeUrlState({ ...state, view: moved })).view).toEqual(moved)
+  })
+
   it('keeps an empty layer list, which is not the same as the defaults', () => {
     const hash = writeUrlState({
       view: { lat: 0, lon: 0, zoom: 1 },
       place: null,
       year: 2000,
-      timeMode: 'historical',
       activeLayers: [],
     })
     expect(readUrlState(hash).activeLayers).toEqual([])

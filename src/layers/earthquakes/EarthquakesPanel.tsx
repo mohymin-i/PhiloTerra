@@ -4,22 +4,28 @@ import { coordKey, distanceKm } from '../../lib/geo'
 import { formatDistance } from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import { useQuery } from '../../lib/useQuery'
+import { nowYear } from '../../time/time'
 import type { PanelProps } from '../types'
 
-export function EarthquakesPanel({ place }: PanelProps) {
-  const key = `quakes-near:${coordKey(place, 2)}`
-  const query = useQuery(key, () => strongestQuakesNear(place.lat, place.lon))
+export function EarthquakesPanel({ place, year }: PanelProps) {
+  // Only what had happened by the year shown; this year's list runs to today.
+  const until = Math.floor(year) < Math.floor(nowYear()) ? Math.floor(year) : null
+  const key = `quakes-near:${coordKey(place, 2)}:${until ?? 'now'}`
+  const query = useQuery(key, () => strongestQuakesNear(place.lat, place.lon, until))
   const units = useAppStore((s) => s.units)
   const radius = formatDistance(300, units)
+  const span = until === null ? 'since 1900' : `from 1900 to ${until}`
   return (
     <QueryStatus
       query={query}
       isEmpty={(q) => q.length === 0}
-      empty={`No earthquakes of magnitude 5 or more within ${radius} since 1900.`}
+      empty={`No earthquakes of magnitude 5 or more on record within ${radius} ${span}.`}
     >
       {(quakes) => (
         <>
-          <p className="muted small">Strongest within {radius} since 1900:</p>
+          <p className="muted small">
+            Strongest on record within {radius} {span} (older lists miss smaller ones):
+          </p>
           <ul className="item-list">
             {quakes.map((q) => (
               <li key={q.id}>

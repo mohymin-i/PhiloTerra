@@ -143,11 +143,17 @@ export function convertSpeed(kmh: number, unit: Units['speed']): number {
 
 // ------------------------------------------------------------- formatting
 
+/** `v` to `digits` decimals, without the "-0" that rounding a small negative leaves. */
+function fixed(v: number, digits: number): string {
+  const s = v.toFixed(digits)
+  return Number(s) === 0 ? (0).toFixed(digits) : s
+}
+
 /** One decimal below 10 (two below 1 for `fine`), whole numbers with separators above. */
 function amount(v: number, fine = false): string {
   const a = Math.abs(v)
-  if (fine && a < 1) return v.toFixed(2)
-  return a < 10 ? v.toFixed(1) : Math.round(v).toLocaleString()
+  if (fine && a < 1) return fixed(v, 2)
+  return a < 10 ? fixed(v, 1) : Math.round(v).toLocaleString()
 }
 
 /** A unit after its number: "°C" and "°F" attach, the rest take a space ("294 K", "12 mm"). */
@@ -156,19 +162,23 @@ const withUnit = (n: string, unit: string) =>
 
 /** A value already in `unit` (a chart's tick, say), with its unit. */
 export function formatInUnit(value: number, unit: string, digits = 0): string {
-  return withUnit(value.toFixed(digits), unit)
+  return withUnit(fixed(value, digits), unit)
 }
 
 export function formatTemperature(celsius: number, units: Units, digits = 0): string {
   const v = convertTemperature(celsius, units.temperature)
-  return withUnit(v.toFixed(digits), units.temperature)
+  return withUnit(fixed(v, digits), units.temperature)
 }
 
-/** A temperature difference, signed: "+1.2°C", "−0.4°F" (a change in K equals one in °C). */
+/**
+ * A temperature difference, signed: "+1.2°C", "−0.4°F" (a change in K equals
+ * one in °C); one too small to show at a tenth of a degree is "0.0°C".
+ */
 export function formatTemperatureChange(celsius: number, units: Units): string {
   const v = units.temperature === '°F' ? (celsius * 9) / 5 : celsius
-  const sign = v >= 0 ? '+' : '−'
-  return withUnit(`${sign}${Math.abs(v).toFixed(1)}`, units.temperature)
+  const size = fixed(Math.abs(v), 1)
+  const sign = Number(size) === 0 ? '' : v > 0 ? '+' : '−'
+  return withUnit(`${sign}${size}`, units.temperature)
 }
 
 export function formatPrecipitation(mm: number, units: Units): string {

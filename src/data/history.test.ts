@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { eventAround, lifespan, parseEvent, parsePerson, personAround, timeWindow } from './history'
+import {
+  eventAround,
+  formatHistoricDate,
+  lifespan,
+  parseDate,
+  parseEvent,
+  parsePerson,
+  personAround,
+  timeWindow,
+} from './history'
 
 const leonardo = parsePerson([762, 'Leonardo da Vinci', 1452, 1519, 43.78, 10.92, 47.41, 0.98, 250])
 
@@ -35,10 +44,42 @@ describe('history dataset', () => {
     expect(eventAround(e, 1500, 10)).toBe(false)
   })
 
-  it('formats lifespans with BCE years', () => {
+  it('finds events that may have happened around a year', () => {
+    const church = parseEvent([1, 'Church', [1101, 1200], 1, 50, 2, 40])
+    expect([1090, 1150, 1210, 1250].map((y) => eventAround(church, y, 20))).toEqual(
+      [true, true, true, false], // prettier-ignore
+    )
+  })
+
+  it('says how closely a date is known', () => {
+    const says = (cell: number | [number, number]) => formatHistoricDate(parseDate(cell))
+    expect(says(1519)).toBe('1519')
+    expect(says([1350, 1350])).toBe('c. 1350')
+    expect(says([-469, -469])).toBe('c. 470 BCE')
+    expect(says([1550, 1559])).toBe('1550s')
+    expect(says([-558, -549])).toBe('550s BCE')
+    expect(says([1101, 1200])).toBe('12th century')
+    expect(says([-499, -400])).toBe('5th century BCE')
+    expect(says([1, 100])).toBe('1st century')
+    expect(says([-3999, -3000])).toBe('4th millennium BCE')
+    expect(says([1135, 1138])).toBe('1135/1138')
+    expect(says([-5, 1])).toBe('6 BCE/1')
+  })
+
+  it('formats lifespans, telling the living from those whose death went unrecorded', () => {
+    const life = (birth: number | null, death: number | null) =>
+      lifespan(
+        {
+          birth: birth === null ? null : parseDate(birth),
+          death: death === null ? null : parseDate(death),
+        },
+        2026,
+      )
     expect(lifespan(leonardo)).toBe('1452–1519')
     // Astronomical -99 is 100 BCE; -43 is 44 BCE (Julius Caesar).
-    expect(lifespan({ birth: -99, death: -43 })).toBe('100 BCE–44 BCE')
-    expect(lifespan({ birth: 1950, death: null })).toBe('1950–')
+    expect(life(-99, -43)).toBe('100 BCE–44 BCE')
+    expect(life(1950, null)).toBe('1950–')
+    expect(life(1200, null)).toBe('1200–?')
+    expect(life(null, 1200)).toBe('?–1200')
   })
 })
