@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { icosphere, latLonToVector, locate, nearestCell, vectorToLatLon } from './grid'
+import { borders, icosphere, latLonToVector, locate, nearestCell, vectorToLatLon } from './grid'
 import { inventName } from './names'
 import { fbm, simplexNoise } from './noise'
 import { DEFAULT_PARAMS, derive, type WorldParams } from './params'
@@ -100,6 +100,30 @@ describe('icosphere grid', () => {
       const { weights } = locate(grid, x, y, z, nearestCell(grid, x, y, z))
       expect(weights.every((w) => w >= 0)).toBe(true)
       expect(weights[0] + weights[1] + weights[2]).toBeCloseTo(1, 9)
+    }
+  })
+
+  it('measures cells’ borders: they fill the sphere, and a steady turning piles nothing up', () => {
+    const { flow, mixing, area } = borders(grid)
+    expect(area.reduce((s, a) => s + a, 0) / (4 * Math.PI)).toBeCloseTo(1, 2)
+    for (let c = 0; c < grid.count; c++) {
+      let gathered = 0
+      for (let k = grid.offsets[c]; k < grid.offsets[c + 1]; k++) {
+        const n = grid.neighbors[k]
+        const e = [0, 1, 2].map((i) => grid.xyz[3 * n + i] - grid.xyz[3 * c + i])
+        const apart = Math.hypot(...e)
+        // The wind halfway along the link, for a planet's air turning about its axis.
+        const x = (grid.xyz[3 * n] + grid.xyz[3 * c]) / 2
+        const y = (grid.xyz[3 * n + 1] + grid.xyz[3 * c + 1]) / 2
+        gathered += (flow[k] * (x * e[1] - y * e[0])) / apart
+        expect(mixing[k]).toBeCloseTo(flow[k] / apart, 9)
+        // Both cells see the same border.
+        let back = grid.offsets[n]
+        while (grid.neighbors[back] !== c) back++
+        expect(flow[k] * area[c]).toBeCloseTo(flow[back] * area[n], 12)
+      }
+      // (Taking every cell as a regular hexagon, up to 2.3.)
+      expect(Math.abs(gathered)).toBeLessThan(0.02)
     }
   })
 
