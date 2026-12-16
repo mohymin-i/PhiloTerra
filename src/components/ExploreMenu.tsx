@@ -79,8 +79,14 @@ export function ExploreMenu() {
         </button>
         {open && (
           <div className="menu-list explore-list">
-            <button className="primary surprise" onClick={onSurprise} disabled={busy}>
-              {busy ? 'Finding somewhere…' : 'Surprise me'}
+            {/* While it looks, the button narrows into a progress bar (index.css). */}
+            <button
+              className="primary surprise"
+              onClick={onSurprise}
+              disabled={busy}
+              aria-busy={busy}
+            >
+              <span className="surprise-label">{busy ? 'Finding somewhere…' : 'Surprise me'}</span>
             </button>
             {surpriseFailed && (
               <p className="muted small" role="alert">

@@ -593,8 +593,57 @@ h3 {
 .bookmark .menu-item {
   flex: 1;
 }
+/*
+ * Surprise me, while it finds somewhere: the button pinches down into a slim
+ * bar (a clip-path, so nothing around it moves) with light sweeping along it,
+ * and opens back out if the search fails. Its words, clipped away, are still
+ * what screen readers hear.
+ */
 .surprise {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 0;
+  min-height: var(--control-h);
+  clip-path: inset(0 round var(--radius-sm));
+  transition:
+    clip-path var(--dur-slow) var(--ease-spring),
+    background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.surprise-label {
+  display: inline-block;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.surprise[aria-busy='true'] {
+  clip-path: inset(calc(50% - 3px) 10px round var(--radius-pill));
+  background: var(--track);
+  border-color: var(--track);
+  cursor: progress;
+}
+.surprise[aria-busy='true'] .surprise-label {
+  opacity: 0;
+  transform: scale(0.8);
+}
+.surprise[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
+  animation: progress-sweep 1.1s var(--ease-in-out) infinite;
+}
+@keyframes progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 .layer-list fieldset {
   border: none;
