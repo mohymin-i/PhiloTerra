@@ -2501,6 +2501,37 @@ button.danger {
   opacity: 0.4;
   cursor: default;
 }
+/*
+ * The bookmark fills like a glass (BookmarkIcon): the liquid's level rises
+ * from below the outline to over its top, its surface sliding one wave along
+ * as it goes, and drains when the article is taken out. Saving also gives
+ * the bookmark a little pop.
+ */
+.liquid-level {
+  transform: translateY(23px);
+  transition: transform var(--dur-slow) var(--ease-in-out);
+}
+.liquid-level[data-full] {
+  transform: translateY(1px);
+  transition-duration: 600ms;
+  transition-timing-function: var(--ease-out);
+}
+.liquid-level[data-full] .liquid {
+  animation: liquid-wave 700ms linear;
+}
+@keyframes liquid-wave {
+  from {
+    transform: translateX(-12px);
+  }
+}
+.save-button.popped .icon {
+  animation: bookmark-pop 420ms var(--ease-spring);
+}
+@keyframes bookmark-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
 .account-dialog .saved-list {
   margin-top: 0;
   gap: 14px;
