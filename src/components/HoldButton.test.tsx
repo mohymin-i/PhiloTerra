@@ -79,6 +79,39 @@ it('stops without a word when the press slides off it', () => {
   expect(hint()).toBe('')
 })
 
+it('takes a tap on a touchscreen, which leaves it before the click, as a short press', () => {
+  act(() => pointer('pointerdown'))
+  act(() => vi.advanceTimersByTime(200))
+  act(() => pointer('pointerup'))
+  act(() => pointer('pointerout'))
+  act(() => button().click())
+  expect(onConfirm).not.toHaveBeenCalled()
+  expect(onClickInstead).not.toHaveBeenCalled()
+  expect(hint()).toBe('Hold to delete the note')
+})
+
+it('goes ahead once when held on a touchscreen', () => {
+  act(() => pointer('pointerdown'))
+  act(() => vi.advanceTimersByTime(900))
+  act(() => pointer('pointerup'))
+  act(() => pointer('pointerout'))
+  act(() => button().click())
+  expect(onConfirm).toHaveBeenCalledOnce()
+  expect(onClickInstead).not.toHaveBeenCalled()
+})
+
+it('hands on a later click when a touch ended with none of its own', () => {
+  act(() => pointer('pointerdown'))
+  act(() => vi.advanceTimersByTime(900))
+  act(() => pointer('pointerup'))
+  act(() => pointer('pointerout'))
+  // No click (a long press, or a finger slid off): later, a screen reader's.
+  act(() => vi.advanceTimersByTime(5000))
+  act(() => button().click())
+  expect(onConfirm).toHaveBeenCalledOnce()
+  expect(onClickInstead).toHaveBeenCalledOnce()
+})
+
 it('is held with Enter or Space as well', () => {
   act(() => key('keydown', 'Enter'))
   act(() => vi.advanceTimersByTime(900))

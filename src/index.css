@@ -377,13 +377,15 @@ h3 {
   font-size: 0.82rem;
 }
 
-/* Floating glass: rounded, blurring the map behind, lifted by a soft shadow. */
+/* Floating glass: rounded, blurring the map behind, lifted by a soft shadow.
+   The standard backdrop-filter comes after its -webkit- copy: the build's CSS
+   minifier keeps only the last of the two, and Chrome ignores the prefixed one. */
 .panel {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  backdrop-filter: var(--glass);
   -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
   box-shadow: var(--elevation);
   padding: 8px;
 }
@@ -430,8 +432,8 @@ h3 {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
-  backdrop-filter: var(--glass);
   -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
   box-shadow: var(--elevation);
 }
 .brand img {
@@ -606,7 +608,9 @@ h3 {
   overflow: hidden;
   margin-bottom: 0;
   min-height: var(--control-h);
-  clip-path: inset(0 round var(--radius-sm));
+  /* At rest the clip reaches past the focus ring (2px out, 2px wide), which it
+     would otherwise cut away; an inset() still, so the pinch can tween from it. */
+  clip-path: inset(-5px round calc(var(--radius-sm) + 5px));
 }
 /* Over button.primary's, with the pull (magnet.ts) kept. */
 button.primary.surprise {
@@ -983,6 +987,7 @@ button.primary.surprise {
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
   .layer-menu {
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
   .menu-list,
@@ -1330,8 +1335,8 @@ a:hover {
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
   box-shadow: var(--elevation);
-  backdrop-filter: var(--glass);
   -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
   overflow: hidden;
 }
 .map-root .maplibregl-ctrl-group button + button {
@@ -1363,8 +1368,8 @@ a:hover {
 .map-root .maplibregl-ctrl-attrib.maplibregl-compact {
   background: var(--panel);
   color: var(--muted);
-  backdrop-filter: var(--glass);
   -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
 }
 .map-root .maplibregl-ctrl-attrib a {
   color: var(--muted);
@@ -2130,8 +2135,8 @@ select option {
 }
 .dialog::backdrop {
   background: var(--shadow);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   animation: fade-in var(--dur) var(--ease-out);
 }
 @keyframes dialog-in {
@@ -2628,8 +2633,8 @@ button.danger {
 .hold-button {
   position: relative;
   isolation: isolate;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
 }
