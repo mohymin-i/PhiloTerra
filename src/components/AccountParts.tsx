@@ -4,6 +4,7 @@ import { useAccountDialog } from '../account/dialog'
 import { accountErrorDetail } from '../account/errors'
 import { goToView, useLibrary, viewLabel, type Listing } from '../account/library'
 import type { SavedView } from '../account/service'
+import { Skeleton } from './ui'
 
 /** A tab that needs an account, signed out: what it does, and a way to sign in. */
 export function SignInPrompt({ children }: { children: ReactNode }) {
@@ -22,7 +23,7 @@ export function SignInPrompt({ children }: { children: ReactNode }) {
 /** A list on its way, or why it didn't come, with Try again. */
 export function ListingStatus({ listing, what }: { listing: Listing<unknown>; what: string }) {
   const reload = useLibrary((s) => s.reload)
-  if (listing.kind !== 'failed') return <p className="muted small">Loading…</p>
+  if (listing.kind !== 'failed') return <Skeleton lines={3} />
   return (
     <p className="muted small" role="alert">
       Couldn't load your {what}. {accountErrorDetail(listing.error)}{' '}

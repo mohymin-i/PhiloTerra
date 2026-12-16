@@ -9,6 +9,7 @@ import { PersonIcon } from './icons'
 import { NotepadTab } from './NotepadTab'
 import { SavedArticlesTab } from './SavedArticlesTab'
 import { Tabs } from './Tabs'
+import { Skeleton } from './ui'
 
 const TABS = [
   { id: 'saved', label: 'Saved articles' },
@@ -79,7 +80,7 @@ function AccountTab() {
       )
     case 'idle':
     case 'loading':
-      return <p className="muted small">Loading…</p>
+      return <Skeleton />
     case 'failed':
       return (
         <p className="muted small" role="alert">

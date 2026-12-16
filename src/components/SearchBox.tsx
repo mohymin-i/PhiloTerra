@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { searchPlaces, type GeocodeResult } from '../lib/geocode'
 import { useAppStore } from '../state/store'
 import { SearchIcon } from './icons'
+import { Skeleton } from './ui'
 
 /** Answers for one query: its results, or that the search failed. */
 type Answer = { query: string; results: GeocodeResult[] } | { query: string; failed: true }
@@ -114,7 +115,11 @@ export function SearchBox() {
           onKeyDown={onKeyDown}
         />
       </div>
-      {shown && current === null && <p className="search-note muted small">Searching…</p>}
+      {shown && current === null && (
+        <div className="search-skeleton">
+          <Skeleton lines={4} label="Searching…" />
+        </div>
+      )}
       {shown && current && 'failed' in current && (
         <p className="search-note muted small" role="alert">
           Search is unavailable right now.{' '}
@@ -148,6 +153,8 @@ export function SearchBox() {
               <li
                 key={`${r.lat},${r.lon},${r.label}`}
                 id={`${listId}-${i}`}
+                // Each result rises in a moment after the one above it.
+                style={{ '--i': i } as CSSProperties}
                 role="option"
                 aria-selected={i === active}
                 // Keeps the focus in the box, so the list doesn't close before the click.

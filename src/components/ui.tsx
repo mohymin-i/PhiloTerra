@@ -7,21 +7,42 @@ import { useReportLoading } from './sectionLoading'
 /** A rate-limited free service: retrying now would only fail again. */
 const isRateLimited = (error: unknown) => error instanceof FetchError && error.status === 429
 
-/** Loading / error / empty states for a panel section. */
+/**
+ * Placeholder lines that shimmer where something is loading, read out as
+ * "Loading…". What replaces them fades in over where they were (.handoff).
+ */
+export function Skeleton({ lines = 2, label = 'Loading…' }: { lines?: number; label?: string }) {
+  return (
+    <div className="skeleton">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="skeleton-line" aria-hidden="true" />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Loading / error / empty states for a panel section: skeleton lines while
+ * loading, which hand over to the content as it fades in.
+ */
 export function QueryStatus<T>({
   query,
   isEmpty,
   empty,
+  skeleton = 2,
   children,
 }: {
   query: QueryResult<T>
   isEmpty?: (data: T) => boolean
   /** What to say when `isEmpty`, perhaps depending on what was loaded. */
   empty: ReactNode | ((data: T) => ReactNode)
+  /** How many skeleton lines stand in for it while it loads. */
+  skeleton?: number
   children: (data: T) => ReactNode
 }) {
   useReportLoading(query.loading)
-  if (query.loading) return <p className="muted small">Loading…</p>
+  if (query.loading) return <Skeleton lines={skeleton} />
   if (query.error) {
     const limited = isRateLimited(query.error)
     return (
@@ -44,7 +65,7 @@ export function QueryStatus<T>({
   if (isEmpty?.(query.data)) {
     return <p className="muted small">{typeof empty === 'function' ? empty(query.data) : empty}</p>
   }
-  return <>{children(query.data)}</>
+  return <div className="handoff">{children(query.data)}</div>
 }
 
 /**

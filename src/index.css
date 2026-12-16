@@ -2448,6 +2448,70 @@ button.danger {
   gap: 8px;
 }
 
+/*
+ * Skeletons (Skeleton in ui.tsx): rounded lines with a sheen passing over
+ * them, where text is on its way. What arrives fades up over them (.handoff).
+ */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 0;
+}
+.skeleton-line {
+  display: block;
+  height: 0.75em;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--text) 7%, transparent) 30%,
+    color-mix(in srgb, var(--text) 15%, transparent) 50%,
+    color-mix(in srgb, var(--text) 7%, transparent) 70%
+  );
+  background-size: 300% 100%;
+  animation: shimmer 1.6s var(--ease-in-out) infinite;
+}
+/* Ragged, like lines of text (the first child is the words for screen readers). */
+.skeleton-line:nth-child(3n + 2) {
+  width: 92%;
+}
+.skeleton-line:nth-child(3n) {
+  width: 74%;
+}
+.skeleton-line:nth-child(3n + 1) {
+  width: 58%;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.handoff {
+  animation: handoff-in var(--dur-slow) var(--ease-out);
+}
+@keyframes handoff-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+}
+/* The search's skeleton results: a name and where it is, twice. */
+.search-skeleton {
+  padding: 8px 12px;
+  border-top: 1px solid var(--divider);
+}
+.search-skeleton .skeleton-line:nth-child(odd) {
+  width: 46%;
+  height: 0.6em;
+}
+.search-skeleton .skeleton-line:nth-child(even) {
+  width: 70%;
+}
+
 /* Motion shared across the app. */
 @keyframes fade-in {
   from {

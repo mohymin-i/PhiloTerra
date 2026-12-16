@@ -96,7 +96,7 @@ export function SkyPanel({ place, year }: PanelProps) {
           {lightFactor === 0 ? (
             'Naturally dark, before electric lighting'
           ) : (
-            <QueryStatus query={bortle} empty="">
+            <QueryStatus query={bortle} empty="" skeleton={1}>
               {(today) => {
                 // The class for the slider's year, matching the planetarium's star count.
                 const then = bortleInYear(today, year)
