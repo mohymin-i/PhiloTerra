@@ -608,7 +608,9 @@ h3 {
   overflow: hidden;
   margin-bottom: 0;
   min-height: var(--control-h);
-  clip-path: inset(0 round var(--radius-sm));
+  /* At rest the clip reaches past the focus ring (2px out, 2px wide), which it
+     would otherwise cut away; an inset() still, so the pinch can tween from it. */
+  clip-path: inset(-5px round calc(var(--radius-sm) + 5px));
 }
 /* Over button.primary's, with the pull (magnet.ts) kept. */
 button.primary.surprise {
