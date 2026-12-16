@@ -56,7 +56,8 @@ export function PlacePanel() {
   return (
     <aside ref={panel} className="place-panel panel" aria-label="Selected place">
       <header>
-        <div>
+        {/* Keyed by the place, so a new one's name rises in where the last one's was. */}
+        <div key={`${place.lat},${place.lon}`}>
           <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
           <p className="muted small coords">
             {formatLatitude(place.lat, 3)}, {formatLongitude(place.lon, 3)}

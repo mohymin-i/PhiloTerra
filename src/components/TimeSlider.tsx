@@ -180,41 +180,43 @@ function Timeline() {
           </button>
         </div>
       </div>
-      <input
-        type="range"
-        className="time-range"
-        min={0}
-        max={STEPS}
-        value={position}
-        // How far the gold fill reaches along the track (index.css).
-        style={{ '--p': position / STEPS } as CSSProperties}
-        onChange={(e) => {
-          const y = scale.toYear(Number(e.target.value) / STEPS)
-          // History moves by its era's step: days, months, years or decades.
-          setYear(mode === 'historical' ? snapToStep(y) : y)
-        }}
-        onKeyDown={(e) => {
-          const direction = ARROWS[e.key]
-          if (!direction) return
-          e.preventDefault()
-          if (mode === 'geologic') {
-            // A million years a step (finer steps would show the same snapped map).
-            const ma = Math.round(yearToMa(year)) - direction
-            setYear(Math.min(Math.max(maToYear(ma), scale.toYear(0)), scale.toYear(1)))
-            return
+      <div className="time-track">
+        <input
+          type="range"
+          className="time-range"
+          min={0}
+          max={STEPS}
+          value={position}
+          // How far the gold fill reaches along the track (index.css).
+          style={{ '--p': position / STEPS } as CSSProperties}
+          onChange={(e) => {
+            const y = scale.toYear(Number(e.target.value) / STEPS)
+            // History moves by its era's step: days, months, years or decades.
+            setYear(mode === 'historical' ? snapToStep(y) : y)
+          }}
+          onKeyDown={(e) => {
+            const direction = ARROWS[e.key]
+            if (!direction) return
+            e.preventDefault()
+            if (mode === 'geologic') {
+              // A million years a step (finer steps would show the same snapped map).
+              const ma = Math.round(yearToMa(year)) - direction
+              setYear(Math.min(Math.max(maToYear(ma), scale.toYear(0)), scale.toYear(1)))
+              return
+            }
+            const next = stepTime(year, direction)
+            // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
+            const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
+            setYear(Math.min(Math.max(next, min), max))
+          }}
+          aria-label="Time"
+          aria-valuetext={
+            mode === 'geologic'
+              ? [formatYear(year), periodAt(yearToMa(year))?.name].filter(Boolean).join(', ')
+              : formatYear(year)
           }
-          const next = stepTime(year, direction)
-          // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
-          const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
-          setYear(Math.min(Math.max(next, min), max))
-        }}
-        aria-label="Time"
-        aria-valuetext={
-          mode === 'geologic'
-            ? [formatYear(year), periodAt(yearToMa(year))?.name].filter(Boolean).join(', ')
-            : formatYear(year)
-        }
-      />
+        />
+      </div>
       {mode === 'geologic' && <PeriodBands scale={scale} />}
       <div className="time-ticks muted small">
         {mode === 'historical' ? (
