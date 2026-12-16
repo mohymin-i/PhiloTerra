@@ -4,6 +4,7 @@ import { LAYERS } from '../layers/registry'
 import { layerSupports, type LayerCategory } from '../layers/types'
 import { useAppStore } from '../state/store'
 import { LayersIcon } from './icons'
+import { Switch } from './ui'
 
 export function LayerMenu() {
   const [open, setOpen] = useState(false)
@@ -39,11 +40,7 @@ export function LayerMenu() {
                 const available = layerSupports(l, year)
                 return (
                   <label key={l.id} className={available ? '' : 'unavailable'}>
-                    <input
-                      type="checkbox"
-                      checked={active.includes(l.id)}
-                      onChange={() => toggleLayer(l.id)}
-                    />
+                    <Switch checked={active.includes(l.id)} onChange={() => toggleLayer(l.id)} />
                     <span className="layer-text">
                       <span className="layer-name">
                         {l.name}

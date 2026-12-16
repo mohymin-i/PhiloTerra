@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import { FetchError } from '../lib/fetcher'
 import { useGlide } from '../lib/useGlide'
 import type { QueryResult } from '../lib/useQuery'
@@ -133,5 +133,42 @@ export function Toggle<V extends string>({
         </button>
       ))}
     </div>
+  )
+}
+
+/**
+ * An on/off switch: a checkbox that screen readers announce as a switch,
+ * drawn as a pill whose knob slides across, squashing long and flat on the
+ * way and rounding out as it lands (index.css).
+ */
+export function Switch({
+  checked,
+  onChange,
+  ...rest
+}: { checked: boolean; onChange: () => void } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'role' | 'checked' | 'onChange'
+>) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <input
+      {...rest}
+      ref={input}
+      type="checkbox"
+      role="switch"
+      className="switch"
+      checked={checked}
+      onChange={() => {
+        // Restarts the squash, even mid-way through the last one.
+        const el = input.current
+        if (el) {
+          el.classList.remove('squash')
+          void el.offsetWidth
+          el.classList.add('squash')
+        }
+        onChange()
+      }}
+      onAnimationEnd={(e) => e.currentTarget.classList.remove('squash')}
+    />
   )
 }

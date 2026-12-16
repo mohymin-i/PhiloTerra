@@ -224,6 +224,10 @@ input[type='checkbox'].switch::after {
 input[type='checkbox'].switch:checked::after {
   left: calc(var(--switch-w) - var(--knob) - var(--knob-gap));
 }
+/* A light knob in every theme: the page colour in light ones, the text colour in dark. */
+:root:not([data-theme='light']) input[type='checkbox'].switch::after {
+  background: var(--text);
+}
 /* Pressed: the knob stretches towards where it will go. */
 input[type='checkbox'].switch:active::after {
   width: calc(var(--knob) + 6px);
