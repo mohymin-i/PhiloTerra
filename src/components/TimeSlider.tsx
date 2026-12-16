@@ -22,6 +22,7 @@ import {
   type TimeMode,
 } from '../time/time'
 import { periodAt } from '../time/periods'
+import { useGlide } from '../lib/useGlide'
 import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
 import { useTimeHistory } from './useTimeHistory'
@@ -78,6 +79,7 @@ function Timeline() {
   const rejected = turnedAway?.year === year ? turnedAway.why : null
   const setRejected = (why: string | null) => setTurnedAway(why === null ? null : { why, year })
   const scale = scaleFor(mode)
+  const modeToggle = useGlide<HTMLDivElement>(mode)
   const position = Math.round(scale.toPosition(year) * STEPS)
 
   function switchMode(next: TimeMode) {
@@ -118,7 +120,7 @@ function Timeline() {
   return (
     <div className="time-slider panel">
       <div className="time-row">
-        <div className="mode-toggle" role="group" aria-label="Time scale">
+        <div className="mode-toggle" role="group" aria-label="Time scale" ref={modeToggle}>
           <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
             History
           </button>

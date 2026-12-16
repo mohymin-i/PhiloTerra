@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { FetchError } from '../lib/fetcher'
+import { useGlide } from '../lib/useGlide'
 import type { QueryResult } from '../lib/useQuery'
 import { useReportLoading } from './sectionLoading'
 
@@ -108,7 +109,10 @@ export function ExternalLink({ href, children }: { href: string; children: React
   )
 }
 
-/** Two-option toggle, e.g. "Around 1492" / "All time". */
+/**
+ * A segmented control, e.g. "Around 1492" / "All time": the chosen option's
+ * pill glides to the one pressed.
+ */
 export function Toggle<V extends string>({
   value,
   options,
@@ -120,8 +124,9 @@ export function Toggle<V extends string>({
   onChange: (v: V) => void
   label: string
 }) {
+  const track = useGlide<HTMLDivElement>(value)
   return (
-    <div className="toggle" role="group" aria-label={label}>
+    <div className="toggle" role="group" aria-label={label} ref={track}>
       {options.map((o) => (
         <button key={o.value} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {o.label}
