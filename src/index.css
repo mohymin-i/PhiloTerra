@@ -607,11 +607,15 @@ h3 {
   margin-bottom: 0;
   min-height: var(--control-h);
   clip-path: inset(0 round var(--radius-sm));
+}
+/* Over button.primary's, with the pull (magnet.ts) kept. */
+button.primary.surprise {
   transition:
     clip-path var(--dur-slow) var(--ease-spring),
     background-color var(--dur) var(--ease-out),
     border-color var(--dur) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
+    transform var(--dur-fast) var(--ease-out),
+    translate var(--pull-timing);
 }
 .surprise-label {
   display: inline-block;
@@ -1552,12 +1556,30 @@ details summary {
 
 /* Sky */
 /* The one thing to press: filled with the accent. */
+/*
+ * The main thing to do in each place. With a mouse, it leans towards the
+ * pointer over it (--pull-x and -y, set by src/lib/magnet.ts), following
+ * closely, and springs back when the pointer leaves. It moves itself, with
+ * translate, so its :active scale still applies and nothing round it moves.
+ */
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--bg);
   font-weight: 600;
   margin-bottom: 8px;
+  translate: var(--pull-x, 0px) var(--pull-y, 0px);
+  --pull-timing: var(--dur-slow) var(--ease-spring);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    translate var(--pull-timing);
+}
+button.primary[data-pulled] {
+  --pull-timing: 120ms var(--ease-out);
 }
 button.primary:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
