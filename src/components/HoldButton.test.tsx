@@ -100,6 +100,18 @@ it('goes ahead once when held on a touchscreen', () => {
   expect(onClickInstead).not.toHaveBeenCalled()
 })
 
+it('hands on a later click when a touch ended with none of its own', () => {
+  act(() => pointer('pointerdown'))
+  act(() => vi.advanceTimersByTime(900))
+  act(() => pointer('pointerup'))
+  act(() => pointer('pointerout'))
+  // No click (a long press, or a finger slid off): later, a screen reader's.
+  act(() => vi.advanceTimersByTime(5000))
+  act(() => button().click())
+  expect(onConfirm).toHaveBeenCalledOnce()
+  expect(onClickInstead).toHaveBeenCalledOnce()
+})
+
 it('is held with Enter or Space as well', () => {
   act(() => key('keydown', 'Enter'))
   act(() => vi.advanceTimersByTime(900))

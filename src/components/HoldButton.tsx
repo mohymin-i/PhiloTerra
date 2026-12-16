@@ -4,6 +4,12 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode 
 const HOLD_MS = 900
 /** How long "Hold to …" shows after a press too short to count. */
 const HINT_MS = 2000
+/**
+ * How soon after letting go the press's own click comes (at once, or after
+ * a mobile browser's tap delay): one later than this is another's, as when a
+ * touch slid off or a long press ended with no click.
+ */
+const CLICK_AFTER_MS = 1000
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   /** Runs once a press (pointer, Enter or Space) has been held for HOLD_MS. */
@@ -40,6 +46,8 @@ export function HoldButton({
   const pressed = useRef(false)
   /** The pointer is down on it (a lifted finger still leaves it before the click). */
   const down = useRef(false)
+  /** When the last press let go (performance.now()). */
+  const releasedAt = useRef(-Infinity)
   const held = useRef(false)
   // Read when the timer fires, so a re-render mid-press doesn't run a stale one.
   const confirm = useRef(onConfirm)
@@ -91,6 +99,7 @@ export function HoldButton({
         }}
         onPointerUp={() => {
           down.current = false
+          releasedAt.current = performance.now()
           stop(true)
         }}
         // Sliding off it, or a scroll taking the touch, lets go without a click to
@@ -122,8 +131,9 @@ export function HoldButton({
           stop(true)
         }}
         onClick={() => {
-          if (pressed.current) pressed.current = false
-          else onClickInstead()
+          const own = pressed.current && performance.now() - releasedAt.current < CLICK_AFTER_MS
+          pressed.current = false
+          if (!own) onClickInstead()
         }}
       >
         {children}
