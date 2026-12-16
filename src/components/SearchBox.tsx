@@ -132,6 +132,9 @@ export function SearchBox() {
           Search is unavailable right now.{' '}
           <button
             className="link-button"
+            // As the results do: a press that took the focus (as Safari's and
+            // Firefox's do from a button) would fold the box away on phones.
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => {
               setAnswer(null)
               setAttempt((n) => n + 1)
