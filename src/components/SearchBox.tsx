@@ -10,6 +10,9 @@ type Answer = { query: string; results: GeocodeResult[] } | { query: string; fai
 /** Fewer letters than this don't search (Photon's answers would be noise). */
 const MIN_LETTERS = 2
 
+/** Where the box folds down to its magnifier when not in use (index.css). */
+const FOLDS = '(max-width: 480px)'
+
 /**
  * Place search, as a combobox: results list under the box, arrow keys move
  * through them, Enter picks (the first, if none is highlighted), Escape or a
@@ -23,6 +26,7 @@ export function SearchBox() {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const box = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
   const listId = useId()
   const q = query.trim()
   const searching = q.length >= MIN_LETTERS
@@ -66,6 +70,8 @@ export function SearchBox() {
     flyTo({ lat: r.lat, lon: r.lon, zoom: r.zoom })
     setQuery('')
     setActive(-1)
+    // On phones the box folds away again (and the keyboard goes) to show the place.
+    if (window.matchMedia(FOLDS).matches) field.current?.blur()
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -95,6 +101,7 @@ export function SearchBox() {
       <div className="search-field">
         <SearchIcon />
         <input
+          ref={field}
           type="search"
           role="combobox"
           placeholder="Search places…"

@@ -1012,23 +1012,60 @@ h3 {
 }
 
 /*
- * Phones held upright: beside the three menus the search box would be a sliver,
- * so it gets a row of its own, with its results opening over the menus' row.
+ * Phones held upright: beside the menus the search box would be a sliver, so
+ * it folds down to its magnifier at the row's start and, when tapped, opens
+ * out across the whole bar (over the menus) until it loses the focus. The
+ * field itself fills the folded box, so the tap that opens it is a tap on the
+ * field: the keyboard comes up at once, with no button in between.
  */
 @media (max-width: 480px) {
-  :root {
-    --below-top-bar: calc(64px + var(--control-h) + 8px + var(--safe-top));
-  }
+  /* Room for the folded box at the row's start, so the menus never slide under it. */
   .top-bar {
-    padding-top: calc(var(--control-h) + 8px);
+    padding-left: calc(var(--control-h) + 8px);
   }
-  .search {
+  .search,
+  .search:focus-within {
     position: absolute;
     top: 0;
     left: 0;
-    width: 100%;
     max-width: none;
-    z-index: 1;
+    z-index: 3;
+  }
+  .search {
+    width: var(--control-h);
+    height: var(--control-h);
+    overflow: hidden;
+  }
+  .search:focus-within {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .search-field {
+    position: relative;
+    padding-left: 0;
+  }
+  .search-field > .icon {
+    position: absolute;
+    left: 9px;
+    pointer-events: none;
+  }
+  .search input[type='search'] {
+    padding-left: 38px;
+  }
+  /* Folded: the field shows nothing of itself but the magnifier over it. */
+  .search:not(:focus-within) input[type='search'] {
+    color: transparent;
+    cursor: pointer;
+  }
+  .search:not(:focus-within) input[type='search']::placeholder {
+    color: transparent;
+  }
+  .search:not(:focus-within) input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+  .search:not(:focus-within) > :not(.search-field) {
+    display: none;
   }
   /* The date, its box and Now stay on one row. */
   .time-input {
@@ -1039,6 +1076,24 @@ h3 {
   /* The credits stay on one line (12px from 387px up), clear of the slider's years. */
   .map-root .maplibregl-ctrl-attrib-inner {
     font-size: min(12px, 3.1vw);
+  }
+}
+/*
+ * Most phones: beside the folded search box the menus' names don't fit (they
+ * need about 410px), so the menus keep their icons and their names go to
+ * screen readers.
+ */
+@media (max-width: 420px) {
+  .menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .explore-menu > button,
+  .layer-menu > button {
+    padding: 0 10px;
   }
 }
 
