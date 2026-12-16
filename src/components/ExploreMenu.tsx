@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { WORLDS_RELEASED } from '../features'
 import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
+import { useMenuOrigin } from '../lib/menuOrigin'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
@@ -21,6 +22,7 @@ import { CloseIcon, CompassIcon } from './icons'
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
+  useMenuOrigin(menu, open)
   const [busy, setBusy] = useState(false)
   const [surpriseFailed, setSurpriseFailed] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)

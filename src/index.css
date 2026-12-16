@@ -520,8 +520,8 @@ h3 {
 }
 /*
  * Menus grow out of the button that opened them: their transform origin is
- * the button's middle (--origin-x, set by useMenuOrigin), so the eye follows
- * the press into the list.
+ * the button's middle (--origin-x and -y, set by useMenuOrigin), so the eye
+ * follows the press into the list.
  */
 .menu-list,
 .layer-list {
@@ -536,13 +536,13 @@ h3 {
   width: 240px;
   max-height: calc(100dvh - var(--below-top-bar) - var(--gutter) - var(--safe-bottom));
   overflow: auto;
-  transform-origin: var(--origin-x, calc(100% - 40px)) top;
+  transform-origin: var(--origin-x, calc(100% - 40px)) var(--origin-y, -20px);
   animation: menu-in var(--dur) var(--ease-out);
 }
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.94);
+    transform: scale(0.9);
   }
 }
 .explore-list {
@@ -1993,9 +1993,11 @@ select option {
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-high);
 }
-/* It rises into place as the page behind dims and blurs. */
+/* It grows out of the button that opened it (--origin-x and -y, set by
+   Dialog) as the page behind dims and blurs. */
 .dialog[open] {
   display: flex;
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
   animation: dialog-in var(--dur-slow) var(--ease-out);
 }
 .dialog::backdrop {
@@ -2007,7 +2009,7 @@ select option {
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.97);
+    transform: scale(0.9);
   }
 }
 .dialog-frame {

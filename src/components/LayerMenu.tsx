@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDismiss } from '../lib/useDismiss'
+import { useMenuOrigin } from '../lib/menuOrigin'
 import { LAYERS } from '../layers/registry'
 import { layerSupports, type LayerCategory } from '../layers/types'
 import { useAppStore } from '../state/store'
@@ -9,6 +10,7 @@ import { Switch } from './ui'
 export function LayerMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
+  useMenuOrigin(menu, open)
   const active = useAppStore((s) => s.activeLayers)
   const year = useAppStore((s) => s.year)
   const toggleLayer = useAppStore((s) => s.toggleLayer)
