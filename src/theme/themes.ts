@@ -8,9 +8,10 @@
  *
  * The built-in themes mix VS Code and Wikipedia: the app's chrome (menus,
  * buttons, focus, the time slider) takes VS Code's Dark Modern and Light
- * Modern colours and blue accent, and the place panel reads like a Wikipedia
- * article, with its link blue, grey rules and boxes (Vector 2022 and Codex,
- * night mode for Dark). The serif article headings are in index.css.
+ * Modern colours and blue accent, and the place panel Wikipedia's link blue,
+ * grey rules and boxes (Vector 2022 and Codex, night mode for Dark). The
+ * panels' backgrounds are a little see-through, for the frosted glass in
+ * index.css, which also has the shapes and the serif of the place's name.
  */
 import { parseColor } from './color'
 

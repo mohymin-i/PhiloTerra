@@ -2045,7 +2045,7 @@ button.primary:hover {
   width: calc(var(--control-h) - 2px);
   padding: 0;
 }
-/* Signed in: a small accent square in the corner. */
+/* Signed in: a small accent dot in the corner. */
 .account-menu > button[data-signed-in='true'] {
   position: relative;
 }
