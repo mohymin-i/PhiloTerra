@@ -62,3 +62,14 @@ export function Dialog({
     </dialog>
   )
 }
+
+/** A titled part of a dialog, ruled off from the one before. */
+export function DialogSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section className="dialog-section" aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {children}
+    </section>
+  )
+}

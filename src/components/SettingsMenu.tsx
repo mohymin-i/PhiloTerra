@@ -27,7 +27,7 @@ import {
 } from '../theme/themes'
 import { formatClock } from '../time/time'
 import { CREDITS } from './credits'
-import { Dialog } from './Dialog'
+import { Dialog, DialogSection } from './Dialog'
 import { GearIcon } from './icons'
 import { ExternalLink, Toggle } from './ui'
 
@@ -59,32 +59,22 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <p className="muted small settings-intro">
         These stay on this device and are left out of shared links.
       </p>
-      <Section title="Appearance">
+      <DialogSection title="Appearance">
         <ThemeSettings />
-      </Section>
-      <Section title="Units">
+      </DialogSection>
+      <DialogSection title="Units">
         <UnitSettings />
-      </Section>
-      <Section title="Date and time">
+      </DialogSection>
+      <DialogSection title="Date and time">
         <ClockSetting />
-      </Section>
-      <Section title="Stored data">
+      </DialogSection>
+      <DialogSection title="Stored data">
         <StoredData />
-      </Section>
-      <Section title="About">
+      </DialogSection>
+      <DialogSection title="About">
         <About />
-      </Section>
+      </DialogSection>
     </Dialog>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="settings-section" aria-labelledby={id}>
-      <h3 id={id}>{title}</h3>
-      {children}
-    </section>
   )
 }
 

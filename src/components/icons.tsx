@@ -97,3 +97,26 @@ export function ChevronIcon({ up = false }: { up?: boolean }) {
     </Icon>
   )
 }
+
+/** A head and shoulders, for the account. */
+export function PersonIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21v-1.5a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6V21" />
+    </Icon>
+  )
+}
+
+/** A bookmark ribbon, filled once saved. */
+export function BookmarkIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <Icon size={18}>
+      <path
+        d="M6.5 3.5h11v17L12 16l-5.5 4.5z"
+        strokeLinejoin="round"
+        fill={filled ? 'currentColor' : 'none'}
+      />
+    </Icon>
+  )
+}

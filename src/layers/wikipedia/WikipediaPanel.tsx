@@ -1,5 +1,7 @@
 import { Fragment } from 'react'
 import { ExternalLink, QueryStatus } from '../../components/ui'
+import { SaveArticleButton } from '../../components/SaveArticleButton'
+import { wikipediaArticleId } from '../../account/records'
 import { formatDistance } from '../../lib/units'
 import { useAppStore } from '../../state/store'
 import { chooseNearby, SHORT_ARTICLE_WORDS } from '../../lib/wiki'
@@ -117,10 +119,19 @@ function ArticleItem({ article: a }: { article: Article | RegionArticle }) {
       ) : (
         <div className="item-thumb" />
       )}
-      <div>
+      <div className="item-text">
         <ExternalLink href={a.url}>{a.title}</ExternalLink>
         <p className="muted small">{[a.description, distance].filter(Boolean).join(' · ')}</p>
       </div>
+      <SaveArticleButton
+        article={{
+          id: wikipediaArticleId(a.pageId),
+          title: a.title,
+          url: a.url,
+          description: a.description ?? null,
+          thumbnail: a.thumbnail ?? null,
+        }}
+      />
     </li>
   )
 }

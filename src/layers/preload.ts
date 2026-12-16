@@ -1,7 +1,5 @@
+import { afterStartup } from '../lib/idle'
 import { getLayer } from './registry'
-
-/** Wait this long after start-up, so the map's own first tiles and style go first. */
-const START_DELAY_MS = 1500
 
 /** Navigator.connection (Network Information API) where the browser has it. */
 const saveData = () =>
@@ -15,21 +13,12 @@ const saveData = () =>
  */
 export function preloadLayers(ids: readonly string[]): () => void {
   if (saveData()) return () => {}
-  let idle: number | undefined
-  const run = () => {
+  return afterStartup(() => {
     for (const id of ids) {
       const layer = getLayer(id)
       layer?.preload?.().catch((e: unknown) => {
         console.warn(`PhiloTerra: couldn't preload ${layer.name}; it will load when needed.`, e)
       })
     }
-  }
-  const timer = setTimeout(() => {
-    if ('requestIdleCallback' in window) idle = window.requestIdleCallback(run, { timeout: 3000 })
-    else run()
-  }, START_DELAY_MS)
-  return () => {
-    clearTimeout(timer)
-    if (idle !== undefined) window.cancelIdleCallback(idle)
-  }
+  })
 }
