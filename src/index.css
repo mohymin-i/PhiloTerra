@@ -792,10 +792,13 @@ h3 {
   margin: 0;
 }
 /*
- * The date bubble tilts with the speed of the drag (--tilt, set each frame
- * by useVelocityTilt), as if dragged through air, and settles upright when
- * the thumb slows. It sits over the thumb's centre: --p of the way along the
- * part of the track the centre can reach.
+ * While the slider is dragged, a bubble over the thumb shows the date. It
+ * tilts with the speed of the drag (--tilt, set each frame by
+ * useVelocityTilt), leaning back as if dragged through air, and rights itself
+ * when the thumb slows. Its tail sits over the thumb's centre (--p of the way
+ * along the part of the track the centre can reach), and the bubble slides
+ * along its tail from one end to the other as --p goes from 0 to 1, so it
+ * never hangs past the track's ends.
  */
 .time-bubble {
   position: absolute;
@@ -811,9 +814,10 @@ h3 {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
-  /* Scaled and tilted about its tail, then centred over the thumb. */
-  transform-origin: 50% 100%;
-  translate: -50% 0;
+  /* Where along the bubble its tail is: scaled and tilted about it, and moved to the thumb. */
+  --tail: clamp(10px, 100% * var(--p, 0), 100% - 10px);
+  transform-origin: var(--tail) 100%;
+  translate: calc(-1 * var(--tail)) 0;
   rotate: var(--tilt, 0deg);
   scale: 0.6;
   opacity: 0;
@@ -827,7 +831,7 @@ h3 {
   content: '';
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: var(--tail);
   width: 8px;
   height: 8px;
   background: inherit;
