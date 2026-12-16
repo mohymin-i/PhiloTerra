@@ -38,6 +38,8 @@ export function HoldButton({
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** A press is under way (so the click it ends with is its own, not a screen reader's). */
   const pressed = useRef(false)
+  /** The pointer is down on it (a lifted finger still leaves it before the click). */
+  const down = useRef(false)
   const held = useRef(false)
   // Read when the timer fires, so a re-render mid-press doesn't run a stale one.
   const confirm = useRef(onConfirm)
@@ -84,15 +86,24 @@ export function HoldButton({
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return
           pressed.current = true
+          down.current = true
           start()
         }}
-        onPointerUp={() => stop(true)}
-        // Sliding off it, or a scroll taking the touch, lets go without a click to follow.
+        onPointerUp={() => {
+          down.current = false
+          stop(true)
+        }}
+        // Sliding off it, or a scroll taking the touch, lets go without a click to
+        // follow. A finger lifted from a touchscreen leaves it too, but after
+        // pointerup and before its click, which is still the press's own.
         onPointerLeave={() => {
+          if (!down.current) return
+          down.current = false
           pressed.current = false
           stop(false)
         }}
         onPointerCancel={() => {
+          down.current = false
           pressed.current = false
           stop(false)
         }}
