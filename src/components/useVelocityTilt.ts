@@ -8,6 +8,7 @@ const MAX_TILT = 16
 const FOLLOW = 0.22
 /** …and the target falls back towards upright by this factor, as the drag slows. */
 const SETTLE = 0.86
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
 /**
  * While the range input inside `track` is dragged, marks the track
@@ -15,7 +16,7 @@ const SETTLE = 0.86
  * bubble leans back against the drag the faster it goes, then rights itself
  * when the pointer slows or lets go. Runs a frame loop only while the
  * bubble is moving, and writes the style directly, so a drag doesn't
- * re-render anything.
+ * re-render anything. With reduced motion the bubble shows but stays upright.
  */
 export function useVelocityTilt(track: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -63,9 +64,9 @@ export function useVelocityTilt(track: RefObject<HTMLElement | null>) {
       dragging = true
       last = { x: e.clientX, t: e.timeStamp }
       el.classList.add('dragging')
-      window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', onUp)
       window.addEventListener('pointercancel', onUp)
+      if (!window.matchMedia(REDUCED_MOTION).matches) window.addEventListener('pointermove', onMove)
     }
 
     range.addEventListener('pointerdown', onDown)
