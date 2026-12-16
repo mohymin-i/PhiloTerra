@@ -47,6 +47,13 @@ export function Dialog({
         e.preventDefault()
         onClose()
       }}
+      // The browser may also close it without asking first (Escape with no press since it
+      // opened skips the cancel event): the owner must hear of that too, or its button would
+      // stay "open". The event comes a moment later, so not if the dialog has gone by then
+      // (its owner took it away) or is open again (StrictMode's second run of the effect).
+      onClose={(e) => {
+        if (e.currentTarget.isConnected && !e.currentTarget.open) onClose()
+      }}
       onPointerDown={(e) => (pressedOn.current = e.target)}
       onClick={(e) => {
         // The dialog element itself is only hit on its backdrop: its content fills it.
