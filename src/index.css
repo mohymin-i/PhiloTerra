@@ -48,6 +48,8 @@
   --dur-fast: 140ms;
   --dur: 220ms;
   --dur-slow: 380ms;
+  /* How long a HoldButton must be held (HOLD_MS in HoldButton.tsx). */
+  --hold-ms: 900ms;
   --control-h: 40px;
   --gutter: 12px;
   /* The map credits' height, kept up to date by GlobeMap's measureCredits. */
@@ -2557,6 +2559,63 @@ button.danger {
   align-items: center;
   gap: 8px;
 }
+.note-delete {
+  padding: 2px 10px;
+}
+
+/*
+ * Hold to confirm (HoldButton.tsx): the button fills from the left while it
+ * is held, over the time the hold takes (HOLD_MS), and empties quickly if
+ * let go. A short press shows "Hold to …" over it for a moment.
+ */
+.hold {
+  position: relative;
+  display: inline-flex;
+}
+.hold-button {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.hold-button::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--error) 50%, transparent);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur) var(--ease-out);
+}
+.hold-button[data-holding]::before {
+  clip-path: inset(0);
+  transition: clip-path var(--hold-ms) linear;
+}
+.hold-hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: calc(100% - 16px) 100%;
+}
+/* Kept in the page while empty, so a screen reader hears it when it speaks. */
+.hold-hint:empty {
+  padding: 0;
+  opacity: 0;
+}
+.hold-hint:not(:empty) {
+  animation: pop-in var(--dur) var(--ease-spring);
+}
 
 /*
  * Skeletons (Skeleton in ui.tsx): rounded lines with a sheen passing over
@@ -2657,5 +2716,9 @@ button.danger {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* The one exception: a hold's fill is a meter of how long is left, not a flourish. */
+  .hold-button[data-holding]::before {
+    transition-duration: var(--hold-ms) !important;
   }
 }

@@ -5,6 +5,7 @@ import { LIMITS } from '../account/records'
 import type { Note } from '../account/service'
 import { useAccountStore } from '../account/store'
 import { ListingStatus, SignInPrompt, ViewLink } from './AccountParts'
+import { HoldButton } from './HoldButton'
 
 /** How long typing pauses before a note is stored. */
 const SAVE_AFTER_MS = 800
@@ -151,15 +152,26 @@ const NoteCard = memo(function NoteCard({ note, focus }: { note: Note; focus: bo
             </button>
             <button onClick={() => setConfirming(false)}>Cancel</button>
           </span>
-        ) : (
+        ) : text === '' ? (
+          // An empty note goes without asking.
           <button
-            className="link-button note-delete"
+            className="note-delete"
             aria-label={`Delete the note at ${where}`}
-            // An empty note goes without asking.
-            onClick={() => (text === '' ? remove() : setConfirming(true))}
+            onClick={remove}
           >
             Delete
           </button>
+        ) : (
+          // One with something in it goes when Delete is held; a screen reader's click asks.
+          <HoldButton
+            className="note-delete"
+            aria-label={`Delete the note at ${where}`}
+            action="delete the note"
+            onConfirm={remove}
+            onClickInstead={() => setConfirming(true)}
+          >
+            Delete
+          </HoldButton>
         )}
       </div>
     </li>
