@@ -987,6 +987,7 @@ button.primary.surprise {
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
   .layer-menu {
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
   .menu-list,
