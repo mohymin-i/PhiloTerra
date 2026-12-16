@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { setOriginFrom } from '../lib/menuOrigin'
 import { CloseIcon } from './icons'
 
 /**
  * A modal dialog on the browser's own <dialog>: it keeps focus inside, makes
  * the page behind inert and closes on Escape. It also closes with its ×
- * button or a press on the dimmed page around it. On phones it fills the
- * screen (index.css).
+ * button or a press on the dimmed page around it. It grows out of the
+ * button that opened it; on phones it fills the screen (index.css).
  */
 export function Dialog({
   title,
@@ -27,6 +28,8 @@ export function Dialog({
     const dialog = ref.current!
     const before = document.activeElement
     dialog.showModal()
+    // It grows out of what opened it (on phones it slides up instead: index.css).
+    if (before && before !== document.body) setOriginFrom(dialog, before)
     return () => {
       dialog.close()
       // Back to what opened it, for keyboard and screen-reader users.
@@ -43,6 +46,13 @@ export function Dialog({
       onCancel={(e) => {
         e.preventDefault()
         onClose()
+      }}
+      // The browser may also close it without asking first (Escape with no press since it
+      // opened skips the cancel event): the owner must hear of that too, or its button would
+      // stay "open". The event comes a moment later, so not if the dialog has gone by then
+      // (its owner took it away) or is open again (StrictMode's second run of the effect).
+      onClose={(e) => {
+        if (e.currentTarget.isConnected && !e.currentTarget.open) onClose()
       }}
       onPointerDown={(e) => (pressedOn.current = e.target)}
       onClick={(e) => {

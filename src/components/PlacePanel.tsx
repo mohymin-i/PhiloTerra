@@ -3,6 +3,7 @@ import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from './ErrorBoundary'
 import { CloseIcon } from './icons'
 import { SectionLoading, useReportLoading } from './sectionLoading'
+import { Skeleton } from './ui'
 import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
@@ -56,7 +57,8 @@ export function PlacePanel() {
   return (
     <aside ref={panel} className="place-panel panel" aria-label="Selected place">
       <header>
-        <div>
+        {/* Keyed by the place, so a new one's name rises in where the last one's was. */}
+        <div key={`${place.lat},${place.lon}`}>
           <h2>{place.name ?? geocoded.data ?? 'Selected point'}</h2>
           <p className="muted small coords">
             {formatLatitude(place.lat, 3)}, {formatLongitude(place.lon, 3)}
@@ -95,14 +97,14 @@ const UNMEASURED_HEIGHT = 240
 /**
  * Each layer's section height when last fully shown. A section waiting to
  * load, or loading, keeps it, so the sections below stay where they were
- * instead of sliding into view (and loading too) behind a one-line "Loading…".
+ * instead of sliding into view (and loading too) behind a few skeleton lines.
  */
 const sectionHeights = new Map<string, number>()
 
 /** A Suspense fallback that counts as loading for its section. */
-function LoadingLine() {
+function LoadingLines() {
   useReportLoading(true)
-  return <p className="muted small">Loading…</p>
+  return <Skeleton lines={3} />
 }
 
 /** Memoized so a panel re-renders only when its place or (settled) year changes. */
@@ -161,13 +163,13 @@ const PanelSection = memo(function PanelSection({
               </p>
             )}
           >
-            <Suspense fallback={<LoadingLine />}>
+            <Suspense fallback={<LoadingLines />}>
               <Panel place={place} year={year} />
             </Suspense>
           </ErrorBoundary>
         </SectionLoading.Provider>
       ) : (
-        <p className="muted small">Loading…</p>
+        <Skeleton lines={3} />
       )}
     </section>
   )

@@ -1,10 +1,10 @@
 import { Marker } from 'maplibre-gl'
 
 /**
- * The selected place's marker: a diamond centred on the point, in the
- * theme's marker colour (a red pin, like Wikipedia's location maps) and in
- * keeping with the app's square-cornered design (styled by .place-marker
- * in index.css). `scale` shrinks it, e.g. for an ancient position.
+ * The selected place's marker: a round dot centred on the point, in the
+ * theme's marker colour (a red pin, like Wikipedia's location maps), which
+ * drops into place and sends out a slow ripple (styled by .place-marker in
+ * index.css). `scale` shrinks it, e.g. for an ancient position.
  */
 export function placeMarker(scale = 1): Marker {
   const element = document.createElement('div')

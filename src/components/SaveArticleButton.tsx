@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useAccountDialog } from '../account/dialog'
 import { useLibrary, viewNow, type ArticleToSave } from '../account/library'
 import { useAccountStore } from '../account/store'
@@ -14,6 +15,8 @@ export function SaveArticleButton({ article }: { article: ArticleToSave }) {
 }
 
 function SaveButton({ article }: { article: ArticleToSave }) {
+  /** The button, which gives a little pop as it saves (index.css): only then, not when it shows. */
+  const popped = useRef<HTMLButtonElement>(null)
   const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
   const listing = useLibrary((s) => s.articles.kind)
   const saved = useLibrary(
@@ -29,12 +32,17 @@ function SaveButton({ article }: { article: ArticleToSave }) {
     // The list couldn't load: its tab says why, with Try again.
     if (library.articles.kind !== 'ready') return dialog.open('saved')
     if (saved) library.removeArticle(article.id)
-    else library.saveArticle(article, viewNow())
+    else {
+      library.saveArticle(article, viewNow())
+      popped.current?.classList.add('popped')
+    }
   }
 
   return (
     <button
+      ref={popped}
       className="icon-button save-button"
+      onAnimationEnd={(e) => e.currentTarget.classList.remove('popped')}
       aria-label={`Save ${article.title}`}
       aria-pressed={saved}
       title={

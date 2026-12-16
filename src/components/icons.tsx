@@ -2,7 +2,7 @@
  * The app's few icons: simple line drawings in the text colour, 20px on a
  * 24px grid, hidden from screen readers (their buttons carry the words).
  */
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 function Icon({ children, size = 20 }: { children: ReactNode; size?: number }) {
   return (
@@ -109,14 +109,28 @@ export function PersonIcon() {
 }
 
 /** A bookmark ribbon, filled once saved. */
+const BOOKMARK = 'M6.5 3.5h11v17L12 16l-5.5 4.5z'
+/** A liquid's surface, two waves wider than the icon so it can slide one wave along (index.css). */
+const LIQUID = 'M-12 0q3-1.4 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0V26H-12z'
+
+/**
+ * A bookmark, filled when the article is saved: the fill rises inside the
+ * outline like a liquid, its surface rippling, and drains away when it is
+ * taken out (index.css).
+ */
 export function BookmarkIcon({ filled = false }: { filled?: boolean }) {
+  const inside = useId()
   return (
     <Icon size={18}>
-      <path
-        d="M6.5 3.5h11v17L12 16l-5.5 4.5z"
-        strokeLinejoin="round"
-        fill={filled ? 'currentColor' : 'none'}
-      />
+      <clipPath id={inside}>
+        <path d={BOOKMARK} />
+      </clipPath>
+      <g clipPath={`url(#${inside})`}>
+        <g className="liquid-level" data-full={filled || undefined}>
+          <path className="liquid" d={LIQUID} fill="currentColor" stroke="none" />
+        </g>
+      </g>
+      <path d={BOOKMARK} strokeLinejoin="round" />
     </Icon>
   )
 }

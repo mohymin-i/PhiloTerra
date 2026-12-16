@@ -1,5 +1,6 @@
 import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import { mod } from '../lib/math'
+import { useGlide } from '../lib/useGlide'
 
 /**
  * Tabs as WAI-ARIA describes them: the chosen tab is the one in the Tab
@@ -23,6 +24,8 @@ export function Tabs<T extends string>({
   const base = useId()
   const tabId = (id: T) => `${base}-tab-${id}`
   const panelId = `${base}-panel`
+  // The chosen tab's underline glides to the next one chosen.
+  const row = useGlide<HTMLDivElement>(selected)
 
   function onKeyDown(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === selected)
@@ -41,7 +44,7 @@ export function Tabs<T extends string>({
 
   return (
     <>
-      <div className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      <div className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown} ref={row}>
         {tabs.map((t) => (
           <button
             key={t.id}

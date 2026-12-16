@@ -1,26 +1,48 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import { FetchError } from '../lib/fetcher'
+import { useGlide } from '../lib/useGlide'
 import type { QueryResult } from '../lib/useQuery'
 import { useReportLoading } from './sectionLoading'
 
 /** A rate-limited free service: retrying now would only fail again. */
 const isRateLimited = (error: unknown) => error instanceof FetchError && error.status === 429
 
-/** Loading / error / empty states for a panel section. */
+/**
+ * Placeholder lines that shimmer where something is loading, read out as
+ * "Loading…". What replaces them fades in over where they were (.handoff).
+ */
+export function Skeleton({ lines = 2, label = 'Loading…' }: { lines?: number; label?: string }) {
+  return (
+    <div className="skeleton">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="skeleton-line" aria-hidden="true" />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Loading / error / empty states for a panel section: skeleton lines while
+ * loading, which hand over to the content as it fades in.
+ */
 export function QueryStatus<T>({
   query,
   isEmpty,
   empty,
+  skeleton = 2,
   children,
 }: {
   query: QueryResult<T>
   isEmpty?: (data: T) => boolean
   /** What to say when `isEmpty`, perhaps depending on what was loaded. */
   empty: ReactNode | ((data: T) => ReactNode)
+  /** How many skeleton lines stand in for it while it loads. */
+  skeleton?: number
   children: (data: T) => ReactNode
 }) {
   useReportLoading(query.loading)
-  if (query.loading) return <p className="muted small">Loading…</p>
+  if (query.loading) return <Skeleton lines={skeleton} />
   if (query.error) {
     const limited = isRateLimited(query.error)
     return (
@@ -43,7 +65,7 @@ export function QueryStatus<T>({
   if (isEmpty?.(query.data)) {
     return <p className="muted small">{typeof empty === 'function' ? empty(query.data) : empty}</p>
   }
-  return <>{children(query.data)}</>
+  return <div className="handoff">{children(query.data)}</div>
 }
 
 /**
@@ -108,7 +130,10 @@ export function ExternalLink({ href, children }: { href: string; children: React
   )
 }
 
-/** Two-option toggle, e.g. "Around 1492" / "All time". */
+/**
+ * A segmented control, e.g. "Around 1492" / "All time": the chosen option's
+ * pill glides to the one pressed.
+ */
 export function Toggle<V extends string>({
   value,
   options,
@@ -120,13 +145,51 @@ export function Toggle<V extends string>({
   onChange: (v: V) => void
   label: string
 }) {
+  const track = useGlide<HTMLDivElement>(value)
   return (
-    <div className="toggle" role="group" aria-label={label}>
+    <div className="toggle" role="group" aria-label={label} ref={track}>
       {options.map((o) => (
         <button key={o.value} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
     </div>
+  )
+}
+
+/**
+ * An on/off switch: a checkbox that screen readers announce as a switch,
+ * drawn as a pill whose knob slides across, squashing long and flat on the
+ * way and rounding out as it lands (index.css).
+ */
+export function Switch({
+  checked,
+  onChange,
+  ...rest
+}: { checked: boolean; onChange: () => void } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'role' | 'checked' | 'onChange'
+>) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <input
+      {...rest}
+      ref={input}
+      type="checkbox"
+      role="switch"
+      className="switch"
+      checked={checked}
+      onChange={() => {
+        // Restarts the squash, even mid-way through the last one.
+        const el = input.current
+        if (el) {
+          el.classList.remove('squash')
+          void el.offsetWidth
+          el.classList.add('squash')
+        }
+        onChange()
+      }}
+      onAnimationEnd={(e) => e.currentTarget.classList.remove('squash')}
+    />
   )
 }

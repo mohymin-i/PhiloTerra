@@ -5,7 +5,7 @@
  */
 :root {
   --bg: #1f1f1f;
-  --panel: rgba(24, 24, 24, 0.94);
+  --panel: rgba(24, 24, 24, 0.84);
   --panel-border: #2b2b2b;
   --text: #cccccc;
   --muted: #9d9d9d;
@@ -30,7 +30,26 @@
   --series-1: #3987e5;
   --series-2: #d95926;
   --marker: #b32424;
-  /* The design is square-cornered throughout: no border-radius anywhere. */
+  /* Shape: soft corners on everything, pills for chips and segmented controls. */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  /* Glass: what the floating panels do to the map behind them. */
+  --glass: blur(18px) saturate(1.6);
+  --elevation: 0 1px 2px var(--shadow), 0 12px 32px -12px var(--shadow);
+  --elevation-high: 0 2px 6px var(--shadow), 0 24px 56px -16px var(--shadow);
+  /* Motion: a quick ease-out for most things, an overshooting spring for what
+     snaps into place (switches, pills, pops). Reduced motion turns them off. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
+  /* How long a HoldButton must be held (HOLD_MS in HoldButton.tsx). */
+  --hold-ms: 900ms;
   --control-h: 40px;
   --gutter: 12px;
   /* The map credits' height, kept up to date by GlobeMap's measureCredits. */
@@ -77,12 +96,23 @@ input {
 button {
   background: var(--button-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
-  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
 }
 button:hover {
   background: var(--button-hover);
+}
+/* A press gives a little, like a real key. */
+button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 button[aria-pressed='true'] {
   background: var(--accent-soft);
@@ -98,51 +128,152 @@ input[type='search'] {
   width: 100%;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
-  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+/* Text fields light up softly instead of taking a hard outline. */
+input:not([type]):focus-visible,
+.field input:focus-visible,
+.note textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 input[aria-invalid='true'] {
   border-color: var(--error);
 }
-/* Square checkboxes with a squared-off tick. */
+/* Rounded checkboxes whose tick draws itself in. */
 input[type='checkbox'] {
   appearance: none;
   flex: none;
   display: inline-grid;
   place-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   margin: 0;
-  border: 1px solid var(--checkbox-border);
+  border: 1.5px solid var(--checkbox-border);
+  border-radius: var(--radius-xs);
   background: var(--input-bg);
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+input[type='checkbox']:active {
+  transform: scale(0.9);
 }
 input[type='checkbox']:checked {
   background: var(--accent);
   border-color: var(--accent);
 }
-input[type='checkbox']:checked::after {
+input[type='checkbox']::after {
   content: '';
   width: 9px;
   height: 5px;
   border: solid var(--bg);
   border-width: 0 0 2px 2px;
-  transform: translateY(-1px) rotate(-45deg);
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform var(--dur) var(--ease-spring);
+}
+input[type='checkbox']:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
 }
 /*
- * Sliders: a flat track that fills with the accent up to a square thumb. The fill
- * follows --p (0–1), which the component sets from its value.
+ * Switches (a checkbox with role="switch"): a pill whose knob slides across
+ * and squashes on the way, stretching while pressed and springing back to a
+ * circle once it lands, like a drop of something with weight.
  */
+input[type='checkbox'].switch {
+  --switch-w: 38px;
+  --switch-h: 22px;
+  --knob: 16px;
+  --knob-gap: 3px;
+  position: relative;
+  display: inline-block;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  transition: background-color var(--dur) var(--ease-out);
+}
+input[type='checkbox'].switch:active {
+  transform: none;
+}
+input[type='checkbox'].switch:checked {
+  background: var(--accent);
+}
+input[type='checkbox'].switch::after {
+  position: absolute;
+  top: var(--knob-gap);
+  left: var(--knob-gap);
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  box-shadow: 0 1px 3px var(--shadow);
+  transform: none;
+  transition:
+    left var(--dur-slow) var(--ease-spring),
+    width var(--dur) var(--ease-out);
+}
+input[type='checkbox'].switch:checked::after {
+  left: calc(var(--switch-w) - var(--knob) - var(--knob-gap));
+}
+/* A light knob in every theme: the page colour in light ones, the text colour in dark. */
+:root:not([data-theme='light']) input[type='checkbox'].switch::after {
+  background: var(--text);
+}
+/* Pressed: the knob stretches towards where it will go. */
+input[type='checkbox'].switch:active::after {
+  width: calc(var(--knob) + 6px);
+}
+input[type='checkbox'].switch:checked:active::after {
+  left: calc(var(--switch-w) - var(--knob) - 6px - var(--knob-gap));
+}
+/* On its way across, it squashes long and flat, then rounds out again. */
+input[type='checkbox'].switch.squash::after {
+  animation: switch-squash var(--dur-slow) var(--ease-out);
+}
+@keyframes switch-squash {
+  0% {
+    scale: 1 1;
+  }
+  35% {
+    scale: 1.35 0.8;
+  }
+  70% {
+    scale: 0.94 1.06;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+/*
+ * Sliders: a rounded track that fills with the accent up to a round thumb. The
+ * fill follows --p (0–1), which the component sets from its value. The thumb's
+ * size is on :root, as the period bands under the time slider line up with it.
+ */
+:root {
+  --thumb-w: 18px;
+  --thumb-h: 18px;
+}
 input[type='range'] {
-  --thumb-w: 10px;
-  --thumb-h: 20px;
   appearance: none;
-  height: var(--thumb-h);
+  height: calc(var(--thumb-h) + 6px);
   background: transparent;
   cursor: pointer;
+  border-radius: var(--radius-pill);
 }
 input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 5px;
+  border-radius: var(--radius-pill);
   background: linear-gradient(
     to right,
     var(--accent) calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--p, 0)),
@@ -150,11 +281,13 @@ input[type='range']::-webkit-slider-runnable-track {
   );
 }
 input[type='range']::-moz-range-track {
-  height: 4px;
+  height: 5px;
+  border-radius: var(--radius-pill);
   background: var(--track);
 }
 input[type='range']::-moz-range-progress {
-  height: 4px;
+  height: 5px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
 }
 input[type='range']::-webkit-slider-thumb {
@@ -162,26 +295,53 @@ input[type='range']::-webkit-slider-thumb {
   box-sizing: border-box;
   width: var(--thumb-w);
   height: var(--thumb-h);
-  margin-top: calc((4px - var(--thumb-h)) / 2);
-  border: 2px solid var(--bg);
-  border-radius: 0;
+  margin-top: calc((5px - var(--thumb-h)) / 2);
+  border: 3px solid var(--bg);
+  border-radius: var(--radius-pill);
   background: var(--accent);
+  box-shadow: 0 1px 4px var(--shadow);
+  transition:
+    transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out);
 }
 input[type='range']::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb-w);
   height: var(--thumb-h);
-  border: 2px solid var(--bg);
-  border-radius: 0;
+  border: 3px solid var(--bg);
+  border-radius: var(--radius-pill);
   background: var(--accent);
+  box-shadow: 0 1px 4px var(--shadow);
+  transition:
+    transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out);
 }
-/* Thin, square scrollbars. */
+/* Held, the thumb swells and gets a halo. */
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+  box-shadow:
+    0 1px 4px var(--shadow),
+    0 0 0 6px var(--accent-soft);
+}
+input[type='range']:active::-moz-range-thumb {
+  transform: scale(1.2);
+  box-shadow:
+    0 1px 4px var(--shadow),
+    0 0 0 6px var(--accent-soft);
+}
+input[type='range']:focus-visible {
+  outline-offset: 4px;
+}
+/* Thin scrollbars with rounded thumbs. */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
+  border-radius: var(--radius-pill);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -217,10 +377,14 @@ h3 {
   font-size: 0.82rem;
 }
 
+/* Floating glass: rounded, blurring the map behind, lifted by a soft shadow. */
 .panel {
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  backdrop-filter: blur(8px);
+  border-radius: var(--radius);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--elevation);
   padding: 8px;
 }
 
@@ -260,12 +424,15 @@ h3 {
   font-weight: normal;
   font-variant-caps: small-caps;
   letter-spacing: 0.04em;
-  padding: 0 10px;
-  /* Wikipedia's serif wordmark on a bar like VS Code's title bar: a halo
-     alone doesn't keep thin serif letters readable over the map's labels. */
+  padding: 0 14px 0 10px;
+  /* The serif wordmark on glass: a halo alone doesn't keep thin serif letters
+     readable over the map's labels. */
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  backdrop-filter: blur(8px);
+  border-radius: var(--radius);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--elevation);
 }
 .brand img {
   width: 24px;
@@ -274,10 +441,24 @@ h3 {
 .top-bar > .panel {
   padding: 0;
 }
+/* The search box widens a little while it is in use. */
 .search {
   width: min(340px, 100%);
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   max-width: 340px;
+  transition:
+    width var(--dur-slow) var(--ease-out),
+    max-width var(--dur-slow) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+}
+.search:focus-within {
+  width: min(420px, 100%);
+  max-width: 420px;
+  border-color: var(--accent);
+  box-shadow:
+    var(--elevation),
+    0 0 0 3px var(--accent-soft);
 }
 .search-field {
   display: flex;
@@ -285,40 +466,50 @@ h3 {
   padding-left: 12px;
   color: var(--muted);
 }
-.search-field:focus-within {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.search-field > .icon {
+  transition: color var(--dur) var(--ease-out);
+}
+.search:focus-within .search-field > .icon {
+  color: var(--accent);
 }
 .search input[type='search'] {
   height: calc(var(--control-h) - 2px);
   border: 0;
+  border-radius: 0;
   background: transparent;
   padding: 0 12px 0 8px;
   color: var(--text);
 }
-/* The field's underline shows the focus; no outline round the whole box. */
+/* The glow round the box shows the focus; no outline round the field. */
 .search input[type='search']:focus-visible {
   outline: none;
 }
 .search-note {
   margin: 0;
   padding: 8px 12px;
-  border-top: 1px solid var(--panel-border);
+  border-top: 1px solid var(--divider);
 }
 .search-results {
   list-style: none;
   margin: 0;
-  padding: 4px 0;
-  border-top: 1px solid var(--panel-border);
+  padding: 4px;
+  border-top: 1px solid var(--divider);
 }
 .search-results li {
   display: flex;
   flex-direction: column;
-  padding: 7px 12px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .search-results li[aria-selected='true'] {
   background: var(--hover);
-  box-shadow: inset 2px 0 0 var(--accent);
+}
+/* Results arrive one after another rather than all at once. */
+.search-results li {
+  animation: rise-in var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 25ms);
 }
 .explore-menu {
   margin-left: auto;
@@ -329,18 +520,32 @@ h3 {
 .settings-menu {
   position: relative;
 }
+/*
+ * Menus grow out of the button that opened them: their transform origin is
+ * the button's middle (--origin-x and -y, set by useMenuOrigin), so the eye
+ * follows the press into the list.
+ */
 .menu-list,
 .layer-list {
   background: var(--bg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 8px 24px var(--shadow);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-high);
   padding: 10px;
   position: absolute;
   right: -1px;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   width: 240px;
   max-height: calc(100dvh - var(--below-top-bar) - var(--gutter) - var(--safe-bottom));
   overflow: auto;
+  transform-origin: var(--origin-x, calc(100% - 40px)) var(--origin-y, -20px);
+  animation: menu-in var(--dur) var(--ease-out);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 .explore-list {
   width: 320px;
@@ -354,11 +559,11 @@ h3 {
 }
 .explore-list h3 {
   margin: 10px 0 0;
-  padding: 0 4px;
+  padding: 0 6px;
 }
 /* Notes line up with the headings and the items' text. */
 .explore-list > p {
-  padding: 0 4px;
+  padding: 0 6px;
 }
 .explore-list ul {
   list-style: none;
@@ -369,14 +574,18 @@ h3 {
   width: 100%;
   text-align: left;
   border: none;
+  border-radius: var(--radius-sm);
   background: none;
-  padding: 6px 4px;
+  padding: 7px 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 .menu-item:hover {
   background: var(--hover);
+}
+.menu-item:active:not(:disabled) {
+  transform: scale(0.985);
 }
 .bookmark {
   display: flex;
@@ -386,8 +595,61 @@ h3 {
 .bookmark .menu-item {
   flex: 1;
 }
+/*
+ * Surprise me, while it finds somewhere: the button pinches down into a slim
+ * bar (a clip-path, so nothing around it moves) with light sweeping along it,
+ * and opens back out if the search fails. Its words, clipped away, are still
+ * what screen readers hear.
+ */
 .surprise {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 0;
+  min-height: var(--control-h);
+  clip-path: inset(0 round var(--radius-sm));
+}
+/* Over button.primary's, with the pull (magnet.ts) kept. */
+button.primary.surprise {
+  transition:
+    clip-path var(--dur-slow) var(--ease-spring),
+    background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    translate var(--pull-timing);
+}
+.surprise-label {
+  display: inline-block;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.surprise[aria-busy='true'] {
+  clip-path: inset(calc(50% - 3px) 10px round var(--radius-pill));
+  background: var(--track);
+  border-color: var(--track);
+  cursor: progress;
+}
+.surprise[aria-busy='true'] .surprise-label {
+  opacity: 0;
+  transform: scale(0.8);
+}
+.surprise[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
+  animation: progress-sweep 1.1s var(--ease-in-out) infinite;
+}
+@keyframes progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 .layer-list fieldset {
   border: none;
@@ -395,26 +657,31 @@ h3 {
   padding: 0;
 }
 .layer-list legend {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--muted);
   margin-bottom: 2px;
 }
-/* Each layer: a checkbox by its name, with what it shows underneath. */
+/* Each layer: its name, with what it shows underneath, and a switch. */
 .layer-list label {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 6px 4px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .layer-list label:hover {
   background: var(--hover);
 }
-.layer-list input[type='checkbox'] {
+.layer-list .switch {
+  order: 1;
+  margin-left: auto;
   /* Centred on the name's line. */
-  margin-top: calc((1.45em - 16px) / 2);
+  margin-top: calc((1.45em - var(--switch-h)) / 2);
 }
 .layer-text {
   display: flex;
@@ -437,10 +704,11 @@ h3 {
 }
 .layer-list fieldset + fieldset {
   border-top: 1px solid var(--divider);
+  margin-top: 4px;
   padding-top: 6px;
 }
 .layer-list legend {
-  padding: 4px 4px 0;
+  padding: 6px 8px 0;
 }
 .layer-list label.unavailable > :not(.layer-text),
 .layer-list label.unavailable .layer-name {
@@ -467,11 +735,17 @@ h3 {
   align-self: center;
   max-width: 100%;
   margin: 0;
-  padding: 6px 12px;
+  padding: 7px 16px;
   text-align: center;
+  border-radius: var(--radius-pill);
+  animation: rise-in var(--dur-slow) var(--ease-out) 400ms backwards;
 }
 
-/* Place panel: a sidebar on wide screens, part of the bottom stack on phones. */
+/*
+ * Place panel: a sidebar on wide screens, part of the bottom stack on phones.
+ * It opens with a reveal from its top edge (a clip-path wipe), and its
+ * content fades up from the skeletons that held its place.
+ */
 .place-panel {
   position: fixed;
   top: var(--below-top-bar);
@@ -480,7 +754,20 @@ h3 {
   bottom: calc(192px + var(--safe-bottom));
   width: 360px;
   overflow: auto;
-  padding: 12px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  overscroll-behavior: contain;
+  animation: panel-reveal var(--dur-slow) var(--ease-out);
+}
+@keyframes panel-reveal {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0 round var(--radius-lg));
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round var(--radius-lg));
+  }
 }
 .place-panel header {
   display: flex;
@@ -489,44 +776,50 @@ h3 {
   gap: 8px;
   margin-bottom: 4px;
 }
-/* The place panel reads like a Wikipedia article: a serif title, and serif
-   section headings over a grey rule. */
+/* A new place's name and coordinates fade up in place of the last one's. */
+.place-panel header > div {
+  animation: rise-in var(--dur-slow) var(--ease-out);
+}
+/* The place's name in the serif of the wordmark. */
 .place-panel header h2 {
   font-family: var(--serif);
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: normal;
+  letter-spacing: -0.005em;
 }
 .place-panel .coords {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
 }
+/* Sections ruled off from one another, with plain headings. */
 .place-panel section {
-  padding: 10px 0;
+  padding: 14px 0;
+}
+.place-panel section + section {
+  border-top: 1px solid var(--divider);
 }
 .place-panel section > h3 {
-  font-family: var(--serif);
-  font-size: 1.15rem;
-  font-weight: normal;
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 600;
   text-transform: none;
-  letter-spacing: normal;
+  letter-spacing: -0.01em;
   color: var(--text);
-  padding-bottom: 3px;
-  border-bottom: 1px solid var(--panel-border);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 /* Time slider */
 .time-slider {
-  padding: 8px 12px;
+  padding: 10px 14px 8px;
+  border-radius: var(--radius-lg);
 }
 .time-row {
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-}
-.mode-toggle {
-  display: flex;
 }
 .time-label {
   font-family: var(--mono);
@@ -539,9 +832,70 @@ h3 {
   flex: 1 1 140px;
   max-width: 220px;
 }
-.time-range {
-  width: 100%;
+.time-input input {
+  border-radius: var(--radius-pill);
+  padding-inline: 14px;
+}
+/* The slider and, while it is dragged, the date riding over its thumb. */
+.time-track {
+  position: relative;
   margin: 8px 0 2px;
+}
+.time-range {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+/*
+ * While the slider is dragged, a bubble over the thumb shows the date. It
+ * tilts with the speed of the drag (--tilt, set each frame by
+ * useVelocityTilt), leaning back as if dragged through air, and rights itself
+ * when the thumb slows. Its tail sits over the thumb's centre (--p of the way
+ * along the part of the track the centre can reach), and the bubble slides
+ * along its tail from one end to the other as --p goes from 0 to 1, so it
+ * never hangs past the track's ends.
+ */
+.time-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--p, 0));
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Where along the bubble its tail is: scaled and tilted about it, and moved to the thumb. */
+  --tail: clamp(10px, 100% * var(--p, 0), 100% - 10px);
+  transform-origin: var(--tail) 100%;
+  translate: calc(-1 * var(--tail)) 0;
+  rotate: var(--tilt, 0deg);
+  scale: 0.6;
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    scale var(--dur) var(--ease-spring);
+  box-shadow: 0 4px 12px var(--shadow);
+}
+/* The bubble's tail, pointing at the thumb. */
+.time-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--tail);
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-radius: 2px;
+  transform: translate(-50%, -5px) rotate(45deg);
+}
+.time-track.dragging .time-bubble {
+  scale: 1;
+  opacity: 1;
 }
 /* Each tick sits at its year's place on the (uneven) scale. */
 .time-ticks {
@@ -567,8 +921,9 @@ h3 {
 .period-bands {
   position: relative;
   height: 1.5em;
-  margin: 0 5px 2px;
+  margin: 0 calc(var(--thumb-w) / 2) 2px;
   overflow: hidden;
+  border-radius: var(--radius-xs);
 }
 .period-band {
   position: absolute;
@@ -588,6 +943,8 @@ h3 {
 }
 .time-actions .today {
   margin-right: 4px;
+  border-radius: var(--radius-pill);
+  animation: pop-in var(--dur-slow) var(--ease-spring);
 }
 .time-actions .icon-button:disabled {
   opacity: 0.35;
@@ -599,17 +956,24 @@ h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px 6px 8px;
+  padding: 6px 14px 6px 10px;
+  border-radius: var(--radius-pill);
+  animation: pop-in var(--dur-slow) var(--ease-spring);
 }
 .show-timeline .time-label {
   min-width: 0;
 }
+.time-slider {
+  animation: rise-in var(--dur-slow) var(--ease-out);
+}
 /* Why a typed date was turned away. */
 .time-note {
   margin: 6px 0 0;
-  padding: 4px 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
   border-left: 3px solid var(--error);
   background: var(--error-soft);
+  animation: rise-in var(--dur) var(--ease-out);
 }
 
 @media (max-width: 700px) {
@@ -654,23 +1018,60 @@ h3 {
 }
 
 /*
- * Phones held upright: beside the three menus the search box would be a sliver,
- * so it gets a row of its own, with its results opening over the menus' row.
+ * Phones held upright: beside the menus the search box would be a sliver, so
+ * it folds down to its magnifier at the row's start and, when tapped, opens
+ * out across the whole bar (over the menus) until it loses the focus. The
+ * field itself fills the folded box, so the tap that opens it is a tap on the
+ * field: the keyboard comes up at once, with no button in between.
  */
 @media (max-width: 480px) {
-  :root {
-    --below-top-bar: calc(64px + var(--control-h) + 8px + var(--safe-top));
-  }
+  /* Room for the folded box at the row's start, so the menus never slide under it. */
   .top-bar {
-    padding-top: calc(var(--control-h) + 8px);
+    padding-left: calc(var(--control-h) + 8px);
   }
-  .search {
+  .search,
+  .search:focus-within {
     position: absolute;
     top: 0;
     left: 0;
-    width: 100%;
     max-width: none;
-    z-index: 1;
+    z-index: 3;
+  }
+  .search {
+    width: var(--control-h);
+    height: var(--control-h);
+    overflow: hidden;
+  }
+  .search:focus-within {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .search-field {
+    position: relative;
+    padding-left: 0;
+  }
+  .search-field > .icon {
+    position: absolute;
+    left: 9px;
+    pointer-events: none;
+  }
+  .search input[type='search'] {
+    padding-left: 38px;
+  }
+  /* Folded: the field shows nothing of itself but the magnifier over it. */
+  .search:not(:focus-within) input[type='search'] {
+    color: transparent;
+    cursor: pointer;
+  }
+  .search:not(:focus-within) input[type='search']::placeholder {
+    color: transparent;
+  }
+  .search:not(:focus-within) input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+  .search:not(:focus-within) > :not(.search-field) {
+    display: none;
   }
   /* The date, its box and Now stay on one row. */
   .time-input {
@@ -681,6 +1082,24 @@ h3 {
   /* The credits stay on one line (12px from 387px up), clear of the slider's years. */
   .map-root .maplibregl-ctrl-attrib-inner {
     font-size: min(12px, 3.1vw);
+  }
+}
+/*
+ * Most phones: beside the folded search box the menus' names don't fit (they
+ * need about 410px), so the menus keep their icons and their names go to
+ * screen readers.
+ */
+@media (max-width: 420px) {
+  .menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .explore-menu > button,
+  .layer-menu > button {
+    padding: 0 10px;
   }
 }
 
@@ -703,9 +1122,9 @@ h3 {
     padding: 11px 0;
     margin: -11px 0;
   }
-  input[type='range'] {
-    --thumb-w: 14px;
-    --thumb-h: 28px;
+  :root {
+    --thumb-w: 24px;
+    --thumb-h: 24px;
   }
   .place-panel {
     /* No zoom buttons here, but a taller time slider. */
@@ -783,21 +1202,71 @@ a:hover {
   width: 48px;
   height: 48px;
   object-fit: cover;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
-/* Segmented controls: adjoining buttons sharing their borders. */
+/*
+ * Segmented controls: options on a sunken track, the chosen one marked by a
+ * pill that glides across to whichever is pressed (placed by useGlide, which
+ * sets --glide-x/-y/-w/-h; until it has, the chosen button colours itself).
+ */
 .toggle,
 .mode-toggle {
-  display: flex;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
   flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--divider);
 }
-.toggle button + button,
-.mode-toggle button + button {
-  margin-left: -1px;
+.toggle button,
+.mode-toggle button {
+  position: relative;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: transparent;
+  color: var(--muted);
+  padding: 3px 12px;
+}
+.toggle button:hover,
+.mode-toggle button:hover {
+  background: transparent;
+  color: var(--text);
 }
 .toggle button[aria-pressed='true'],
 .mode-toggle button[aria-pressed='true'] {
-  position: relative;
+  color: var(--text);
+}
+.toggle:not([data-glide]) button[aria-pressed='true'],
+.mode-toggle:not([data-glide]) button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.toggle::before,
+.mode-toggle::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: var(--glide-x, 0);
+  top: var(--glide-y, 0);
+  width: var(--glide-w, 0);
+  height: var(--glide-h, 0);
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: var(--accent-soft);
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 1px 3px var(--shadow);
+}
+.toggle[data-glide='moving']::before,
+.mode-toggle[data-glide='moving']::before {
+  transition:
+    left var(--dur-slow) var(--ease-spring),
+    top var(--dur-slow) var(--ease-spring),
+    width var(--dur-slow) var(--ease-spring),
+    height var(--dur-slow) var(--ease-spring);
 }
 .toggle button {
   font-size: 0.82rem;
@@ -815,7 +1284,12 @@ a:hover {
   width: 100%;
   height: 96px;
   object-fit: cover;
+  border-radius: var(--radius-sm);
   background: var(--surface);
+  transition: transform var(--dur) var(--ease-out);
+}
+.photo-grid a:active img {
+  transform: scale(0.97);
 }
 .photo-credit {
   margin: 2px 0 0;
@@ -826,21 +1300,24 @@ a:hover {
   white-space: nowrap;
 }
 
-/* Map popups and controls in the app's theme, square. MapLibre's CSS loads
-   later, so these need the extra class to win. */
+/* Map popups and controls in the app's theme. MapLibre's CSS loads later, so
+   these need the extra class to win. */
 .maplibregl-map .maplibregl-popup-content {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
-  box-shadow: 0 2px 8px var(--shadow);
-  padding: 8px 40px 8px 10px;
+  border-radius: var(--radius);
+  box-shadow: var(--elevation-high);
+  padding: 10px 40px 10px 12px;
   font: 0.9rem/1.4 var(--sans);
+  animation: pop-in var(--dur) var(--ease-out);
 }
 .maplibregl-map .maplibregl-popup-close-button {
-  width: 40px;
-  height: 40px;
-  border-radius: 0;
+  top: 2px;
+  right: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 20px;
 }
@@ -851,12 +1328,17 @@ a:hover {
 .map-root .maplibregl-ctrl-group {
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
-  box-shadow: none;
-  backdrop-filter: blur(8px);
+  border-radius: var(--radius);
+  box-shadow: var(--elevation);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  overflow: hidden;
 }
 .map-root .maplibregl-ctrl-group button + button {
-  border-top: 1px solid var(--panel-border);
+  border-top: 1px solid var(--divider);
+}
+.map-root .maplibregl-ctrl-group button {
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .map-root .maplibregl-ctrl-group button:hover {
   background-color: var(--hover);
@@ -864,7 +1346,7 @@ a:hover {
 .map-root .maplibregl-ctrl-group button:focus,
 .map-root .maplibregl-ctrl-group button:focus:first-child,
 .map-root .maplibregl-ctrl-group button:focus:last-child {
-  border-radius: 0;
+  border-radius: inherit;
 }
 .map-root .maplibregl-ctrl-group button:focus:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -876,11 +1358,13 @@ a:hover {
 }
 .map-root .maplibregl-ctrl-attrib.maplibregl-compact,
 .map-root .maplibregl-ctrl-attrib-button {
-  border-radius: 0;
+  border-radius: var(--radius-pill);
 }
 .map-root .maplibregl-ctrl-attrib.maplibregl-compact {
   background: var(--panel);
   color: var(--muted);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
 }
 .map-root .maplibregl-ctrl-attrib a {
   color: var(--muted);
@@ -888,20 +1372,49 @@ a:hover {
 .map-root .maplibregl-ctrl-attrib a:hover {
   color: var(--text);
 }
-/* The selected place: a red diamond centred on the point (see src/map/placeMarker.ts). */
+/*
+ * The selected place: a dot centred on the point (see src/map/placeMarker.ts),
+ * dropped in with a little bounce, with a ring that keeps rippling out from it.
+ */
 .place-marker {
   width: calc(22px * var(--scale, 1));
   height: calc(22px * var(--scale, 1));
   pointer-events: none;
 }
-.place-marker::before {
+.place-marker::before,
+.place-marker::after {
   content: '';
   position: absolute;
   inset: 18%;
+  border-radius: var(--radius-pill);
+}
+.place-marker::before {
+  z-index: 1;
   background: var(--marker);
   border: 2px solid var(--bg);
   box-shadow: 0 1px 4px var(--shadow);
-  transform: rotate(45deg);
+  animation: marker-drop var(--dur-slow) var(--ease-spring);
+}
+.place-marker::after {
+  background: var(--marker);
+  animation: marker-ripple 2.4s var(--ease-out) var(--dur-slow) infinite;
+  opacity: 0;
+}
+@keyframes marker-drop {
+  from {
+    transform: translateY(-14px) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes marker-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
 }
 .maplibregl-popup-tip {
   display: none;
@@ -969,6 +1482,8 @@ a:hover {
   pointer-events: none;
   background: var(--bg);
   border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--elevation);
   padding: 4px 8px;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -1040,10 +1555,34 @@ details summary {
 }
 
 /* Sky */
+/* The one thing to press: filled with the accent. */
+/*
+ * The main thing to do in each place. With a mouse, it leans towards the
+ * pointer over it (--pull-x and -y, set by src/lib/magnet.ts), following
+ * closely, and springs back when the pointer leaves. It moves itself, with
+ * translate, so its :active scale still applies and nothing round it moves.
+ */
 button.primary {
-  background: var(--accent-soft);
+  background: var(--accent);
   border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
   margin-bottom: 8px;
+  translate: var(--pull-x, 0px) var(--pull-y, 0px);
+  --pull-timing: var(--dur-slow) var(--ease-spring);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    translate var(--pull-timing);
+}
+button.primary[data-pulled] {
+  --pull-timing: 120ms var(--ease-out);
+}
+button.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 /* Facts in a box, like a Wikipedia infobox. */
 .facts {
@@ -1053,9 +1592,10 @@ button.primary {
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 4px 10px;
   font-size: 0.88rem;
-  padding: 6px 8px;
+  padding: 8px 10px;
   background: var(--surface);
-  border: 1px solid var(--panel-border);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
 }
 .facts dt {
   color: var(--muted);
@@ -1406,7 +1946,8 @@ button.primary {
   position: absolute;
   top: var(--below-top-bar);
   left: 50%;
-  transform: translateX(-50%);
+  /* translate, not transform, so the status lines' drop-in animation keeps it centred. */
+  translate: -50% 0;
   /* As wide as the text (left: 50% would otherwise wrap it at half the screen),
      but wrapping inside the screen on phones instead of running off both edges. */
   width: max-content;
@@ -1415,6 +1956,9 @@ button.primary {
 .map-status {
   font-size: 0.85rem;
   text-align: center;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  animation: drop-in var(--dur-slow) var(--ease-spring);
   /* Long notes wrap into a block rather than running under the panels. */
   max-width: min(32rem, calc(100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right)));
 }
@@ -1427,10 +1971,11 @@ button.primary {
 }
 .map-status-stack > .map-status {
   position: static;
-  transform: none;
+  translate: none;
 }
 .photo-placeholder {
   height: 96px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 .link-button {
@@ -1448,6 +1993,7 @@ button.primary {
   height: calc(var(--control-h) - 2px);
   padding: 0 14px;
   border: 0;
+  border-radius: calc(var(--radius) - 1px);
   background: transparent;
 }
 .menu-button {
@@ -1455,10 +2001,11 @@ button.primary {
   align-items: center;
   gap: 8px;
 }
-/* How many layers are on: a badge like VS Code's. */
+/* How many layers are on: a pill badge, which pops when the number changes. */
 .count {
   min-width: 20px;
-  padding: 0 5px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 18px;
@@ -1473,15 +2020,24 @@ button.primary {
 .settings-menu > button:hover {
   background: var(--hover);
 }
-/* An open menu's button keeps an accent underline, like VS Code's active tab. */
+/* An open menu's button stays lit. */
 .explore-menu > button[aria-expanded='true'],
 .layer-menu > button[aria-expanded='true'],
 .account-menu > button[aria-expanded='true'],
 .settings-menu > button[aria-expanded='true'] {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+/* The gear turns a little as Settings opens. */
+.settings-menu > button .icon {
+  transition: rotate var(--dur-slow) var(--ease-spring);
+}
+.settings-menu > button:hover .icon,
+.settings-menu > button[aria-expanded='true'] .icon {
+  rotate: 45deg;
 }
 
-/* The account and the gear: square buttons the height of the bar. */
+/* The account and the gear: round-cornered squares the height of the bar. */
 .account-menu > button,
 .settings-menu > button {
   display: grid;
@@ -1489,7 +2045,7 @@ button.primary {
   width: calc(var(--control-h) - 2px);
   padding: 0;
 }
-/* Signed in: a small accent square in the corner. */
+/* Signed in: a small accent dot in the corner. */
 .account-menu > button[data-signed-in='true'] {
   position: relative;
 }
@@ -1498,9 +2054,11 @@ button.primary {
   position: absolute;
   top: 7px;
   right: 7px;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
+  animation: pop-in var(--dur-slow) var(--ease-spring);
 }
 select {
   height: var(--control-h);
@@ -1509,7 +2067,10 @@ select {
   color: inherit;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 select option {
   color: var(--text);
@@ -1535,6 +2096,7 @@ select option {
   height: 32px;
   padding: 0;
   border-color: transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
 }
@@ -1556,13 +2118,27 @@ select option {
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 12px 40px var(--shadow);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-high);
 }
+/* It grows out of the button that opened it (--origin-x and -y, set by
+   Dialog) as the page behind dims and blurs. */
 .dialog[open] {
   display: flex;
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+  animation: dialog-in var(--dur-slow) var(--ease-out);
 }
 .dialog::backdrop {
   background: var(--shadow);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in var(--dur) var(--ease-out);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 .dialog-frame {
   flex: 1;
@@ -1595,7 +2171,18 @@ select option {
     max-height: none;
     margin: 0;
     border: 0;
+    border-radius: 0;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+  /* On phones it slides up from the bottom like a sheet. */
+  .dialog[open] {
+    animation-name: sheet-in;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
   }
 }
 
@@ -1646,10 +2233,14 @@ select option {
   max-width: 60%;
   text-overflow: ellipsis;
 }
-.settings-dialog .toggle button,
 .settings-dialog .theme-actions button,
 .settings-dialog .setting-control > button {
   min-height: var(--control-h);
+  padding: 0 14px;
+}
+/* As tall as the other controls, track included. */
+.settings-dialog .toggle button {
+  min-height: calc(var(--control-h) - 6px);
   padding: 0 14px;
 }
 @media (max-width: 480px) {
@@ -1658,7 +2249,8 @@ select option {
   }
 }
 .setting-problem {
-  padding: 4px 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
   border-left: 3px solid var(--error);
   background: var(--error-soft);
   overflow-wrap: anywhere;
@@ -1676,7 +2268,16 @@ select option {
   min-width: 0;
   padding: 6px;
   border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-spring);
+}
+.theme-card:active {
+  transform: scale(0.97);
 }
 .theme-card:hover {
   background: var(--hover);
@@ -1699,6 +2300,8 @@ select option {
 .theme-preview {
   display: flex;
   height: 58px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
 }
 .theme-half {
   flex: 1;
@@ -1709,8 +2312,20 @@ select option {
   padding: 8px;
   border: 1px solid;
 }
+.theme-half:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.theme-half:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.theme-half:only-child {
+  border-radius: var(--radius-sm);
+}
 .theme-half + .theme-half {
   border-left: 0;
+}
+.theme-half > span {
+  border-radius: var(--radius-pill);
 }
 .theme-half > span {
   display: block;
@@ -1749,17 +2364,37 @@ select option {
   }
 }
 
-/* Tabs (src/components/Tabs.tsx): a row like VS Code's, the chosen one underlined. */
+/*
+ * Tabs (src/components/Tabs.tsx): a row with the chosen one underlined, the
+ * line gliding to the next one chosen (placed by useGlide, like the pills).
+ */
 .tabs {
+  position: relative;
   display: flex;
   overflow-x: auto;
   border-bottom: 1px solid var(--panel-border);
+}
+.tabs::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: var(--glide-x, 0);
+  width: var(--glide-w, 0);
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.tabs[data-glide='moving']::after {
+  transition:
+    left var(--dur-slow) var(--ease-spring),
+    width var(--dur-slow) var(--ease-spring);
 }
 .tabs [role='tab'] {
   flex: none;
   height: var(--control-h);
   padding: 0 14px;
   border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
   color: var(--muted);
   white-space: nowrap;
@@ -1770,7 +2405,16 @@ select option {
 }
 .tabs [role='tab'][aria-selected='true'] {
   color: var(--text);
+}
+.tabs:not([data-glide]) [role='tab'][aria-selected='true'] {
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+.tabs [role='tab']:active {
+  transform: none;
+}
+/* A tab's content fades up as it is shown. */
+.tab-panel > * {
+  animation: rise-in var(--dur-slow) var(--ease-out);
 }
 .tabs [role='tab']:focus-visible {
   outline-offset: -2px;
@@ -1825,7 +2469,10 @@ select option {
   padding: 0 10px;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 .check {
   display: flex;
@@ -1876,13 +2523,45 @@ button.danger {
   opacity: 0.4;
   cursor: default;
 }
+/*
+ * The bookmark fills like a glass (BookmarkIcon): the liquid's level rises
+ * from below the outline to over its top, its surface sliding one wave along
+ * as it goes, and drains when the article is taken out. Saving also gives
+ * the bookmark a little pop.
+ */
+.liquid-level {
+  transform: translateY(23px);
+  transition: transform var(--dur-slow) var(--ease-in-out);
+}
+.liquid-level[data-full] {
+  transform: translateY(1px);
+  transition-duration: 600ms;
+  transition-timing-function: var(--ease-out);
+}
+.liquid-level[data-full] .liquid {
+  animation: liquid-wave 700ms linear;
+}
+@keyframes liquid-wave {
+  from {
+    transform: translateX(-12px);
+  }
+}
+.save-button.popped .icon {
+  animation: bookmark-pop 420ms var(--ease-spring);
+}
+@keyframes bookmark-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
 .account-dialog .saved-list {
   margin-top: 0;
   gap: 14px;
 }
 .account-problem {
   margin: 0 0 12px;
-  padding: 8px 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--error);
   background: var(--error-soft);
 }
@@ -1909,7 +2588,10 @@ button.danger {
   color: inherit;
   background: var(--input-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 .note-footer {
   display: flex;
@@ -1929,4 +2611,167 @@ button.danger {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.note-delete {
+  padding: 2px 10px;
+}
+
+/*
+ * Hold to confirm (HoldButton.tsx): the button fills from the left while it
+ * is held, over the time the hold takes (HOLD_MS), and empties quickly if
+ * let go. A short press shows "Hold to …" over it for a moment.
+ */
+.hold {
+  position: relative;
+  display: inline-flex;
+}
+.hold-button {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.hold-button::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--error) 50%, transparent);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur) var(--ease-out);
+}
+.hold-button[data-holding]::before {
+  clip-path: inset(0);
+  transition: clip-path var(--hold-ms) linear;
+}
+.hold-hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: calc(100% - 16px) 100%;
+}
+/* Kept in the page while empty, so a screen reader hears it when it speaks. */
+.hold-hint:empty {
+  padding: 0;
+  opacity: 0;
+}
+.hold-hint:not(:empty) {
+  animation: pop-in var(--dur) var(--ease-spring);
+}
+
+/*
+ * Skeletons (Skeleton in ui.tsx): rounded lines with a sheen passing over
+ * them, where text is on its way. What arrives fades up over them (.handoff).
+ */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 0;
+}
+.skeleton-line {
+  display: block;
+  height: 0.75em;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--text) 7%, transparent) 30%,
+    color-mix(in srgb, var(--text) 15%, transparent) 50%,
+    color-mix(in srgb, var(--text) 7%, transparent) 70%
+  );
+  background-size: 300% 100%;
+  animation: shimmer 1.6s var(--ease-in-out) infinite;
+}
+/* Ragged, like lines of text (the first child is the words for screen readers). */
+.skeleton-line:nth-child(3n + 2) {
+  width: 92%;
+}
+.skeleton-line:nth-child(3n) {
+  width: 74%;
+}
+.skeleton-line:nth-child(3n + 1) {
+  width: 58%;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.handoff {
+  animation: handoff-in var(--dur-slow) var(--ease-out);
+}
+@keyframes handoff-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+}
+/* The search's skeleton results: a name and where it is, twice. */
+.search-skeleton {
+  padding: 8px 12px;
+  border-top: 1px solid var(--divider);
+}
+.search-skeleton .skeleton-line:nth-child(odd) {
+  width: 46%;
+  height: 0.6em;
+}
+.search-skeleton .skeleton-line:nth-child(even) {
+  width: 70%;
+}
+
+/* Motion shared across the app. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* Whoever asks their device for less motion gets none: changes are instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* The one exception: a hold's fill is a meter of how long is left, not a flourish. */
+  .hold-button[data-holding]::before {
+    transition-duration: var(--hold-ms) !important;
+  }
 }

@@ -28,6 +28,7 @@ import {
 import { formatClock } from '../time/time'
 import { CREDITS } from './credits'
 import { Dialog, DialogSection } from './Dialog'
+import { HoldButton } from './HoldButton'
 import { GearIcon } from './icons'
 import { ExternalLink, Toggle } from './ui'
 
@@ -152,7 +153,13 @@ function ThemeSettings() {
       <div className="theme-actions">
         <button onClick={() => fileInput.current?.click()}>Import a theme…</button>
         {imported && (
-          <button onClick={() => removeTheme(imported.id)}>Remove “{imported.name}”</button>
+          <HoldButton
+            action={`remove “${imported.name}”`}
+            onConfirm={() => removeTheme(imported.id)}
+            onClickInstead={() => removeTheme(imported.id)}
+          >
+            Remove “{imported.name}”
+          </HoldButton>
         )}
       </div>
       <input
@@ -350,9 +357,15 @@ function StoredData() {
       )}
       <Row
         name="Reset settings"
-        about="Puts the theme, units and clock back as they were on your first visit."
+        about="Puts the theme, units and clock back as they were on your first visit. Hold the button down to reset."
       >
-        <button onClick={resetPreferences}>Reset</button>
+        <HoldButton
+          action="reset your settings"
+          onConfirm={resetPreferences}
+          onClickInstead={resetPreferences}
+        >
+          Reset
+        </HoldButton>
       </Row>
     </>
   )

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { useAppStore } from '../state/store'
 import {
   formatCalendarYear,
@@ -22,9 +22,11 @@ import {
   type TimeMode,
 } from '../time/time'
 import { periodAt } from '../time/periods'
+import { useGlide } from '../lib/useGlide'
 import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
 import { useTimeHistory } from './useTimeHistory'
+import { useVelocityTilt } from './useVelocityTilt'
 
 const STEPS = 10_000
 
@@ -78,6 +80,9 @@ function Timeline() {
   const rejected = turnedAway?.year === year ? turnedAway.why : null
   const setRejected = (why: string | null) => setTurnedAway(why === null ? null : { why, year })
   const scale = scaleFor(mode)
+  const modeToggle = useGlide<HTMLDivElement>(mode)
+  const track = useRef<HTMLDivElement>(null)
+  useVelocityTilt(track)
   const position = Math.round(scale.toPosition(year) * STEPS)
 
   function switchMode(next: TimeMode) {
@@ -118,7 +123,7 @@ function Timeline() {
   return (
     <div className="time-slider panel">
       <div className="time-row">
-        <div className="mode-toggle" role="group" aria-label="Time scale">
+        <div className="mode-toggle" role="group" aria-label="Time scale" ref={modeToggle}>
           <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
             History
           </button>
@@ -180,41 +185,46 @@ function Timeline() {
           </button>
         </div>
       </div>
-      <input
-        type="range"
-        className="time-range"
-        min={0}
-        max={STEPS}
-        value={position}
-        // How far the gold fill reaches along the track (index.css).
-        style={{ '--p': position / STEPS } as CSSProperties}
-        onChange={(e) => {
-          const y = scale.toYear(Number(e.target.value) / STEPS)
-          // History moves by its era's step: days, months, years or decades.
-          setYear(mode === 'historical' ? snapToStep(y) : y)
-        }}
-        onKeyDown={(e) => {
-          const direction = ARROWS[e.key]
-          if (!direction) return
-          e.preventDefault()
-          if (mode === 'geologic') {
-            // A million years a step (finer steps would show the same snapped map).
-            const ma = Math.round(yearToMa(year)) - direction
-            setYear(Math.min(Math.max(maToYear(ma), scale.toYear(0)), scale.toYear(1)))
-            return
+      {/* How far along the thumb is (--p): the accent fill and the date bubble follow it. */}
+      <div className="time-track" ref={track} style={{ '--p': position / STEPS } as CSSProperties}>
+        {/* The date over the thumb while it is dragged (the output above says it for screen readers). */}
+        <span className="time-bubble" aria-hidden="true">
+          {formatYear(year)}
+        </span>
+        <input
+          type="range"
+          className="time-range"
+          min={0}
+          max={STEPS}
+          value={position}
+          onChange={(e) => {
+            const y = scale.toYear(Number(e.target.value) / STEPS)
+            // History moves by its era's step: days, months, years or decades.
+            setYear(mode === 'historical' ? snapToStep(y) : y)
+          }}
+          onKeyDown={(e) => {
+            const direction = ARROWS[e.key]
+            if (!direction) return
+            e.preventDefault()
+            if (mode === 'geologic') {
+              // A million years a step (finer steps would show the same snapped map).
+              const ma = Math.round(yearToMa(year)) - direction
+              setYear(Math.min(Math.max(maToYear(ma), scale.toYear(0)), scale.toYear(1)))
+              return
+            }
+            const next = stepTime(year, direction)
+            // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
+            const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
+            setYear(Math.min(Math.max(next, min), max))
+          }}
+          aria-label="Time"
+          aria-valuetext={
+            mode === 'geologic'
+              ? [formatYear(year), periodAt(yearToMa(year))?.name].filter(Boolean).join(', ')
+              : formatYear(year)
           }
-          const next = stepTime(year, direction)
-          // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
-          const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
-          setYear(Math.min(Math.max(next, min), max))
-        }}
-        aria-label="Time"
-        aria-valuetext={
-          mode === 'geologic'
-            ? [formatYear(year), periodAt(yearToMa(year))?.name].filter(Boolean).join(', ')
-            : formatYear(year)
-        }
-      />
+        />
+      </div>
       {mode === 'geologic' && <PeriodBands scale={scale} />}
       <div className="time-ticks muted small">
         {mode === 'historical' ? (

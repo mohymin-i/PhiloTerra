@@ -1,13 +1,17 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { searchPlaces, type GeocodeResult } from '../lib/geocode'
 import { useAppStore } from '../state/store'
 import { SearchIcon } from './icons'
+import { Skeleton } from './ui'
 
 /** Answers for one query: its results, or that the search failed. */
 type Answer = { query: string; results: GeocodeResult[] } | { query: string; failed: true }
 
 /** Fewer letters than this don't search (Photon's answers would be noise). */
 const MIN_LETTERS = 2
+
+/** Where the box folds down to its magnifier when not in use (index.css). */
+const FOLDS = '(max-width: 480px)'
 
 /**
  * Place search, as a combobox: results list under the box, arrow keys move
@@ -22,6 +26,7 @@ export function SearchBox() {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const box = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
   const listId = useId()
   const q = query.trim()
   const searching = q.length >= MIN_LETTERS
@@ -65,6 +70,8 @@ export function SearchBox() {
     flyTo({ lat: r.lat, lon: r.lon, zoom: r.zoom })
     setQuery('')
     setActive(-1)
+    // On phones the box folds away again (and the keyboard goes) to show the place.
+    if (window.matchMedia(FOLDS).matches) field.current?.blur()
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -94,6 +101,7 @@ export function SearchBox() {
       <div className="search-field">
         <SearchIcon />
         <input
+          ref={field}
           type="search"
           role="combobox"
           placeholder="Search places…"
@@ -114,7 +122,11 @@ export function SearchBox() {
           onKeyDown={onKeyDown}
         />
       </div>
-      {shown && current === null && <p className="search-note muted small">Searching…</p>}
+      {shown && current === null && (
+        <div className="search-skeleton">
+          <Skeleton lines={4} label="Searching…" />
+        </div>
+      )}
       {shown && current && 'failed' in current && (
         <p className="search-note muted small" role="alert">
           Search is unavailable right now.{' '}
@@ -148,6 +160,8 @@ export function SearchBox() {
               <li
                 key={`${r.lat},${r.lon},${r.label}`}
                 id={`${listId}-${i}`}
+                // Each result rises in a moment after the one above it.
+                style={{ '--i': i } as CSSProperties}
                 role="option"
                 aria-selected={i === active}
                 // Keeps the focus in the box, so the list doesn't close before the click.

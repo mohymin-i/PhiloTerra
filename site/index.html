@@ -23,9 +23,19 @@
       /*
        * The app's look: VS Code's Dark Modern greys and blue in dark, Wikipedia's
        * page, text, rules and link blue in light; serif headings like
-       * Wikipedia's, square corners like the app. Light on devices set to light.
+       * Wikipedia's, and the app's soft corners and easing. Light on devices set
+       * to light.
        */
       :root {
+        --radius-xs: 6px;
+        --radius-sm: 10px;
+        --radius: 14px;
+        --radius-lg: 18px;
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --dur-fast: 140ms;
+        --dur: 220ms;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 12px 32px rgba(0, 0, 0, 0.28);
         --bg: #1f1f1f;
         --surface: #181818;
         --surface-hover: #2a2d2e;
@@ -65,6 +75,7 @@
           --button-bg: #f8f9fa;
           --button-hover: #eaecf0;
           --code-bg: #eaecf0;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.1);
           color-scheme: light;
         }
       }
@@ -74,9 +85,16 @@
       html {
         scroll-behavior: smooth;
       }
+      /* Whoever asks their device for less motion gets none. */
       @media (prefers-reduced-motion: reduce) {
         html {
           scroll-behavior: auto;
+        }
+        *,
+        ::before,
+        ::after {
+          animation: none !important;
+          transition-duration: 0.01ms !important;
         }
       }
       body {
@@ -110,7 +128,8 @@
         top: 0;
         z-index: 10;
         background: var(--header-bg);
-        backdrop-filter: blur(10px);
+        backdrop-filter: blur(18px) saturate(1.6);
+        -webkit-backdrop-filter: blur(18px) saturate(1.6);
         border-bottom: 1px solid var(--border);
         padding-top: env(safe-area-inset-top, 0px);
       }
@@ -146,6 +165,7 @@
         text-decoration: none;
         font-size: 15px;
         padding: 10px 0;
+        transition: color var(--dur-fast) var(--ease-out);
       }
       .top nav a:hover {
         color: var(--text);
@@ -167,12 +187,21 @@
         min-height: 44px;
         padding: 10px 20px;
         border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
         background: var(--button-bg);
         color: var(--text);
         font-weight: 600;
         font-size: 16px;
         text-decoration: none;
         white-space: nowrap;
+        transition:
+          background-color var(--dur-fast) var(--ease-out),
+          border-color var(--dur-fast) var(--ease-out),
+          transform var(--dur-fast) var(--ease-out);
+      }
+      /* A press gives a little, like the app's buttons. */
+      .button:active {
+        transform: scale(0.97);
       }
       .button:hover {
         background: var(--button-hover);
@@ -237,10 +266,54 @@
         margin: 0;
         overflow: hidden;
         border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
         background: var(--surface);
+        box-shadow: var(--shadow);
       }
       .hero .shot {
         margin-top: 48px;
+      }
+      /*
+       * On arrival the headline rises in, and the screenshot opens out from a
+       * narrower frame, as if a window onto the globe were drawn open.
+       */
+      .hero > :not(.shot) {
+        animation: rise-in 700ms var(--ease-out) backwards;
+      }
+      .hero > :nth-child(2) {
+        animation-delay: 60ms;
+      }
+      .hero > :nth-child(3) {
+        animation-delay: 120ms;
+      }
+      .hero > :nth-child(n + 4) {
+        animation-delay: 180ms;
+      }
+      .hero .shot {
+        animation: reveal 1100ms var(--ease-out) 200ms backwards;
+      }
+      @keyframes rise-in {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+      @keyframes reveal {
+        from {
+          clip-path: inset(10% 12% 10% 12% round var(--radius-lg));
+          opacity: 0.4;
+        }
+        to {
+          clip-path: inset(0 round var(--radius-lg));
+        }
+      }
+      /* Further down, each screenshot opens out the same way as it scrolls into view. */
+      @supports (animation-timeline: view()) {
+        .feature .shot {
+          animation: reveal linear both;
+          animation-timeline: view();
+          animation-range: entry 0% cover 35%;
+        }
       }
 
       /* Sections */
@@ -282,13 +355,25 @@
         height: 100%;
         padding: 18px;
         border: 1px solid var(--border);
+        border-radius: var(--radius);
         background: var(--surface);
         color: var(--text);
         text-decoration: none;
+        transition:
+          border-color var(--dur) var(--ease-out),
+          background-color var(--dur) var(--ease-out),
+          box-shadow var(--dur) var(--ease-out),
+          transform var(--dur) var(--ease-spring);
       }
+      /* A moment lifts towards the pointer, ready to be opened. */
       .moments a:hover {
         border-color: var(--accent-line);
         background: var(--surface-hover);
+        box-shadow: var(--shadow);
+        transform: translateY(-3px);
+      }
+      .moments a:active {
+        transform: translateY(-1px) scale(0.99);
       }
       .moments .when {
         color: var(--accent);
@@ -360,6 +445,7 @@
       .principles div {
         padding: 20px;
         border: 1px solid var(--border);
+        border-radius: var(--radius);
         background: var(--surface);
       }
       .principles h3 {
@@ -388,6 +474,7 @@
         font-family: var(--mono);
         font-size: 0.9em;
         padding: 2px 6px;
+        border-radius: var(--radius-xs);
         background: var(--code-bg);
         color: var(--text);
       }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { WORLDS_RELEASED } from '../features'
 import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
+import { useMenuOrigin } from '../lib/menuOrigin'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
@@ -21,6 +22,7 @@ import { CloseIcon, CompassIcon } from './icons'
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
+  useMenuOrigin(menu, open)
   const [busy, setBusy] = useState(false)
   const [surpriseFailed, setSurpriseFailed] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
@@ -77,8 +79,14 @@ export function ExploreMenu() {
         </button>
         {open && (
           <div className="menu-list explore-list">
-            <button className="primary surprise" onClick={onSurprise} disabled={busy}>
-              {busy ? 'Finding somewhere…' : 'Surprise me'}
+            {/* While it looks, the button narrows into a progress bar (index.css). */}
+            <button
+              className="primary surprise"
+              onClick={onSurprise}
+              disabled={busy}
+              aria-busy={busy}
+            >
+              <span className="surprise-label">{busy ? 'Finding somewhere…' : 'Surprise me'}</span>
             </button>
             {surpriseFailed && (
               <p className="muted small" role="alert">
