@@ -56,4 +56,5 @@ A static, browser-only React + TypeScript app, with MapLibre GL (v6) in globe pr
 - MapLibre v6's web worker needs two fixes: `vite.config.ts` excludes `maplibre-gl` from dependency pre-bundling (dev), and `src/map/maplibreWorker.ts` bundles the worker via `?worker&url` + `setWorkerUrl` with `worker.format: 'es'` (production). Without them the map stays blank.
 - `satellite.js` is pinned to 6.0.2: v7 bundles a WASM/pthreads build that breaks the Vite production build.
 - Always check the **exit code** of `npm run build` (don't pipe it through `tail`): a failing build can still print a plausible last line.
+- Write a `-webkit-` copy of a property before the standard one (`src/styles.test.ts` checks): the build's CSS minifier (lightningcss) keeps only the last of the two, and Chrome ignores `-webkit-backdrop-filter`, so the other order leaves production without its glass blur while the dev server looks right.
 - MapLibre's CSS sets `position: relative` on the map container and loads after `index.css`; size the container explicitly and use more specific selectors to override `.maplibregl-*` styles.
