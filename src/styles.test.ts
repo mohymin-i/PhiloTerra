@@ -27,3 +27,19 @@ it('writes each -webkit- copy before its standard property', () => {
   }
   expect(late).toEqual([])
 })
+
+/** The spacing scale (index.css, :root), in px; 40 clears a control (--control-h). */
+const SPACING = [0, 2, 4, 8, 12, 16, 24, 40]
+
+it('keeps every padding, margin and gap on the spacing scale', () => {
+  const css = fs.readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+  const lengths = [...css.matchAll(/^\s+(?:padding|margin|(?:row-|column-)?gap)[a-z-]*:[^;]+;/gm)]
+    .map(([declaration]) => declaration.trim())
+    // Lengths worked out from other sizes are left alone.
+    .filter((declaration) => !declaration.includes('calc('))
+  expect(lengths.length).toBeGreaterThan(100)
+  const off = lengths.filter((declaration) =>
+    [...declaration.matchAll(/([\d.]+)px/g)].some(([, px]) => !SPACING.includes(Number(px))),
+  )
+  expect(off).toEqual([])
+})

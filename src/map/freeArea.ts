@@ -59,7 +59,7 @@ export function panelPadding(container: HTMLElement): Padding {
   if (!bar || !stack) return NONE
   const map = { width: container.clientWidth, height: container.clientHeight }
   const topBar = { bottom: topBarBottom(bar) }
-  const panel = document.querySelector('.place-panel')
+  const panel = document.querySelector('.place-panel:not([data-closing])')
   if (!panel) return coveredBy(map, topBar, stack.getBoundingClientRect(), null, null)
   const { position, maxHeight } = getComputedStyle(panel)
   return coveredBy(
@@ -185,7 +185,11 @@ export function centreInFreeArea(
     else if (!samePadding(last.padding, before.padding)) map.setPadding(last.padding, CENTRING)
   }
   const recentre = () => {
-    if (document.querySelector('.place-panel')) return
+    // A side panel fading out no longer counts; one in the stack does until it has
+    // gone, when the stack's change of size calls this again.
+    const panel = document.querySelector('.place-panel')
+    if (panel && !(panel.matches('[data-closing]') && getComputedStyle(panel).position === 'fixed'))
+      return
     const now = measure()
     const zoom = fit(now)
     if (zoom !== null && Math.abs(zoom - map.getZoom()) > 0.001) {

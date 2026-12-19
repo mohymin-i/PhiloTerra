@@ -34,8 +34,10 @@ export function startMagnets() {
     pulled = target
     // Its box without the lean, so the pull doesn't feed on itself.
     const box = target.getBoundingClientRect()
-    const x = parseFloat(target.style.getPropertyValue('--pull-x')) || 0
-    const y = parseFloat(target.style.getPropertyValue('--pull-y')) || 0
+    // (The lean it has now, part-way through its transition, not the one it is headed for.)
+    const [x = 0, y = 0] = getComputedStyle(target)
+      .translate.split(' ')
+      .map((v) => parseFloat(v) || 0)
     const across = (e.clientX - (box.left - x + box.width / 2)) / (box.width / 2)
     const down = (e.clientY - (box.top - y + box.height / 2)) / (box.height / 2)
     target.dataset.pulled = ''

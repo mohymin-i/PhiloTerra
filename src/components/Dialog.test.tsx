@@ -25,7 +25,7 @@ beforeEach(() => {
   root = createRoot(container)
   act(() =>
     root.render(
-      <Dialog title="Settings" onClose={onClose}>
+      <Dialog open title="Settings" onClose={onClose}>
         Body
       </Dialog>,
     ),

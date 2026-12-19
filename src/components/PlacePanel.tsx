@@ -8,6 +8,8 @@ import { coordKey, formatLatitude, formatLongitude } from '../lib/geo'
 import { reverseGeocodeDetails } from '../lib/geocode'
 import { useQuery } from '../lib/useQuery'
 import { useNearView } from '../lib/useNearView'
+import { useLastDefined } from '../lib/useLastDefined'
+import { usePresence } from '../lib/usePresence'
 import { layerSupports, pastLayer, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
@@ -31,8 +33,11 @@ export function PlaceHint() {
 }
 
 export function PlacePanel() {
-  const panel = useRef<HTMLElement>(null)
-  const place = useAppStore((s) => s.place)
+  const selected = useAppStore((s) => s.place)
+  const { ref: panel, present, closing } = usePresence<HTMLElement>(selected !== null)
+  // The last place stays in the panel while it closes.
+  const last = useLastDefined(selected ?? undefined)
+  const place = present ? last : undefined
   // Panels follow the slider once it rests, not on every step of a drag.
   const year = useSettledValue(useAppStore((s) => s.year))
   const active = useAppStore((s) => s.activeLayers)
@@ -55,7 +60,13 @@ export function PlacePanel() {
   if (past) panels.sort((a, b) => Number(b === past) - Number(a === past))
 
   return (
-    <aside ref={panel} className="place-panel panel" aria-label="Selected place">
+    <aside
+      ref={panel}
+      className="place-panel panel"
+      aria-label="Selected place"
+      data-closing={closing || undefined}
+      inert={closing}
+    >
       <header>
         {/* Keyed by the place, so a new one's name rises in where the last one's was. */}
         <div key={`${place.lat},${place.lon}`}>
