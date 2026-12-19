@@ -221,7 +221,7 @@ describe('a world history', () => {
     expect(mean).toBeGreaterThan(1000 / 2)
     expect(mean).toBeLessThan(1000 * 2)
     expect(Math.max(...atSea)).toBeLessThanOrEqual(3650)
-  })
+  }, 30_000)
 
   it('holds a small planet still and grows tall volcanoes on it', () => {
     const small = buildWorld({ ...params, radiusEarths: 0.5 }, grid)

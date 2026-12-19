@@ -126,7 +126,12 @@ export function drainage(
 export function evaporatedShare(potential: number, rain: number): number {
   if (rain <= 0) return 1
   const phi = potential / rain
-  return 1 + phi - (1 + phi ** BUDYKO_OMEGA) ** (1 / BUDYKO_OMEGA)
+  if (!Number.isFinite(phi)) return 1
+  // 1 + φ − (1 + φ^ω)^(1/ω), written so it stays exact where it is dry: as
+  // written there, φ^ω cancels against itself (over 1 from φ ≈ 10⁶, NaN once
+  // φ^ω overflows), so for φ > 1 it is 1 − φ((1 + φ^−ω)^(1/ω) − 1).
+  if (phi <= 1) return 1 + phi - Math.exp(Math.log1p(phi ** BUDYKO_OMEGA) / BUDYKO_OMEGA)
+  return 1 - phi * Math.expm1(Math.log1p(phi ** -BUDYKO_OMEGA) / BUDYKO_OMEGA)
 }
 
 export interface Hydrology {

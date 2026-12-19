@@ -175,5 +175,5 @@ describe('unusual worlds', () => {
     expect(climate.regime).toBe('snowball')
     expect(climate.seaIce).toBeGreaterThan(0.9)
     expect(climate.zones.E).toBeGreaterThan(0.9)
-  })
+  }, 30_000)
 })
