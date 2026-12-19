@@ -9,8 +9,9 @@ const CHOSEN = ':scope > [aria-pressed="true"], :scope > [aria-selected="true"]'
  * glides from one option to the next instead of jumping. Sets --glide-x,
  * --glide-y, --glide-w and --glide-h on the element, and data-glide once
  * placed: "placed" the first time (so the indicator doesn't fly in from the
- * corner), "moving" after that (when the CSS animates it). Options that
- * change size (a label with the year in it) move it too.
+ * corner), "moving" after that (when the CSS animates it). When options
+ * change size (a label with the year in it) it keeps to the chosen one
+ * without animating, so it never trails behind its label.
  */
 export function useGlide<T extends HTMLElement>(chosen: unknown) {
   const ref = useRef<T>(null)
@@ -18,27 +19,35 @@ export function useGlide<T extends HTMLElement>(chosen: unknown) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const place = () => {
+    let frame = 0
+    const place = (glide: boolean) => {
       const on = el.querySelector<HTMLElement>(CHOSEN)
       if (!on) {
         delete el.dataset.glide
         return
       }
-      el.style.setProperty('--glide-x', `${on.offsetLeft}px`)
-      el.style.setProperty('--glide-y', `${on.offsetTop}px`)
-      el.style.setProperty('--glide-w', `${on.offsetWidth}px`)
-      el.style.setProperty('--glide-h', `${on.offsetHeight}px`)
-      if (!el.dataset.glide) {
+      const box = {
+        '--glide-x': `${on.offsetLeft}px`,
+        '--glide-y': `${on.offsetTop}px`,
+        '--glide-w': `${on.offsetWidth}px`,
+        '--glide-h': `${on.offsetHeight}px`,
+      }
+      // Already there, or on its way there: an observer's first report mustn't cut a glide short.
+      const there = Object.entries(box).every(([k, v]) => el.style.getPropertyValue(k) === v)
+      if (there && el.dataset.glide) return
+      if (!glide || !el.dataset.glide) {
         el.dataset.glide = 'placed'
         // From the next frame on, changes animate.
-        requestAnimationFrame(() => {
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
           if (el.dataset.glide) el.dataset.glide = 'moving'
         })
       }
+      for (const [k, v] of Object.entries(box)) el.style.setProperty(k, v)
     }
-    place()
+    place(true)
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(place)
+    const observer = new ResizeObserver(() => place(false))
     observer.observe(el)
     for (const option of el.children) observer.observe(option)
     return () => observer.disconnect()

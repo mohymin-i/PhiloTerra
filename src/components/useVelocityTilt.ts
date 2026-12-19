@@ -4,10 +4,14 @@ import { clamp } from '../lib/math'
 /** Degrees of tilt per px/ms of the pointer's speed, and the most it tilts. */
 const DEGREES_PER_SPEED = 14
 const MAX_TILT = 16
-/** Each frame the tilt closes this share of the gap to its target… */
+/** Each 60th of a second the tilt closes this share of the gap to its target… */
 const FOLLOW = 0.22
 /** …and the target falls back towards upright by this factor, as the drag slows. */
 const SETTLE = 0.86
+/** What FOLLOW and SETTLE are per, in ms; on a 120 Hz screen a frame is half of it. */
+const STEP_MS = 1000 / 60
+/** After a stall the tilt catches up by this many steps at most, so it doesn't jump. */
+const MAX_STEPS = 3
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
 /**
@@ -27,13 +31,19 @@ export function useVelocityTilt(track: RefObject<HTMLElement | null>) {
     let tilt = 0
     let target = 0
     let frame = 0
+    /** When the last frame was, or null before the loop's first. */
+    let drawn: number | null = null
     let last: { x: number; t: number } | null = null
 
-    const tick = () => {
-      tilt += (target - tilt) * FOLLOW
-      target *= SETTLE
+    const tick = (now: number) => {
+      const steps = drawn === null ? 1 : clamp((now - drawn) / STEP_MS, 0, MAX_STEPS)
+      drawn = now
+      tilt += (target - tilt) * (1 - (1 - FOLLOW) ** steps)
+      target *= SETTLE ** steps
       el.style.setProperty('--tilt', `${tilt.toFixed(2)}deg`)
-      frame = dragging || Math.abs(tilt) > 0.05 ? requestAnimationFrame(tick) : 0
+      const moving = dragging || Math.abs(tilt) > 0.05
+      frame = moving ? requestAnimationFrame(tick) : 0
+      if (!moving) drawn = null
     }
     const run = () => {
       if (!frame) frame = requestAnimationFrame(tick)

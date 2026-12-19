@@ -82,7 +82,7 @@ export const DARK_THEME: Theme = {
     'error.background': 'rgba(248, 81, 73, 0.12)',
     'slider.track': '#454545',
     'scrollbar.thumb': 'rgba(121, 121, 121, 0.4)',
-    'widget.shadow': 'rgba(0, 0, 0, 0.36)',
+    'widget.shadow': 'rgba(0, 0, 0, 0.5)',
     'chart.grid': 'rgba(255, 255, 255, 0.08)',
     'chart.axis': 'rgba(255, 255, 255, 0.35)',
     // Validated with the dataviz skill against both the dark and light panels.
@@ -103,7 +103,8 @@ export const LIGHT_THEME: Theme = {
     foreground: '#202122',
     descriptionForeground: '#54595d',
     'panel.background': 'rgba(255, 255, 255, 0.86)',
-    'panel.border': '#a2a9b1',
+    // Codex's subtle border: the panels' shadows do the rest.
+    'panel.border': '#c8ccd1',
     // Wikipedia's link and progressive blue, also text (the date): 5.4:1 on white.
     accent: '#3366cc',
     'accent.background': 'rgba(51, 102, 204, 0.1)',

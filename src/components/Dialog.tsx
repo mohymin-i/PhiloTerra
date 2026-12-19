@@ -1,25 +1,35 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { setOriginFrom } from '../lib/menuOrigin'
+import { usePresence } from '../lib/usePresence'
 import { CloseIcon } from './icons'
 
 /**
  * A modal dialog on the browser's own <dialog>: it keeps focus inside, makes
  * the page behind inert and closes on Escape. It also closes with its ×
  * button or a press on the dimmed page around it. It grows out of the
- * button that opened it; on phones it fills the screen (index.css).
+ * button that opened it; on phones it fills the screen (index.css). Render it
+ * all the time and say whether it is `open`, so it can fade out as it closes.
  */
-export function Dialog({
-  title,
-  onClose,
-  children,
-  className = '',
-}: {
+export function Dialog({ open, ...props }: { open: boolean } & DialogProps) {
+  const { ref, present, closing } = usePresence<HTMLDialogElement>(open)
+  return present && <OpenDialog {...props} ref={ref} closing={closing} />
+}
+
+interface DialogProps {
   title: string
   onClose: () => void
   children: ReactNode
   className?: string
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
+}
+
+function OpenDialog({
+  ref,
+  closing,
+  title,
+  onClose,
+  children,
+  className = '',
+}: DialogProps & { ref: RefObject<HTMLDialogElement | null>; closing: boolean }) {
   const titleId = useId()
   // Where a press began: a drag from inside that ends on the backdrop isn't a press on it.
   const pressedOn = useRef<EventTarget | null>(null)
@@ -35,13 +45,14 @@ export function Dialog({
       // Back to what opened it, for keyboard and screen-reader users.
       if (before instanceof HTMLElement) before.focus()
     }
-  }, [])
+  }, [ref])
 
   return (
     <dialog
       ref={ref}
       className={`dialog ${className}`}
       aria-labelledby={titleId}
+      data-closing={closing || undefined}
       // Escape: closed by the owner, which unmounts the dialog.
       onCancel={(e) => {
         e.preventDefault()

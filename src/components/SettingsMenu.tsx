@@ -48,15 +48,15 @@ export function SettingsMenu() {
       >
         <GearIcon />
       </button>
-      {open && <SettingsDialog onClose={() => setOpen(false)} />}
+      <SettingsDialog open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
 
 /** Per-device preferences: theme, units and clock. None of them go into shared links. */
-function SettingsDialog({ onClose }: { onClose: () => void }) {
+function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog title="Settings" onClose={onClose} className="settings-dialog">
+    <Dialog open={open} title="Settings" onClose={onClose} className="settings-dialog">
       <p className="muted small settings-intro">
         These stay on this device and are left out of shared links.
       </p>

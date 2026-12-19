@@ -3,6 +3,8 @@ import { WORLDS_RELEASED } from '../features'
 import { share } from '../lib/share'
 import { useDismiss } from '../lib/useDismiss'
 import { useMenuOrigin } from '../lib/menuOrigin'
+import { useLastDefined } from '../lib/useLastDefined'
+import { usePresence } from '../lib/usePresence'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
@@ -23,9 +25,20 @@ export function ExploreMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
   useMenuOrigin(menu, open)
+  const {
+    ref: listRef,
+    present: listPresent,
+    closing: listClosing,
+  } = usePresence<HTMLDivElement>(open)
   const [busy, setBusy] = useState(false)
   const [surpriseFailed, setSurpriseFailed] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
+  const bannerText = useLastDefined(banner ?? undefined)
+  const {
+    ref: noticeRef,
+    present: noticePresent,
+    closing: noticeClosing,
+  } = usePresence<HTMLDivElement>(banner !== null)
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(loadBookmarks)
   const [note, setNote] = useState('')
   const goTo = useAppStore((s) => s.goTo)
@@ -77,8 +90,13 @@ export function ExploreMenu() {
           <CompassIcon />
           <span className="menu-label">Explore</span>
         </button>
-        {open && (
-          <div className="menu-list explore-list">
+        {listPresent && (
+          <div
+            className="menu-list explore-list"
+            ref={listRef}
+            data-closing={listClosing || undefined}
+            inert={listClosing}
+          >
             {/* While it looks, the button narrows into a progress bar (index.css). */}
             <button
               className="primary surprise"
@@ -161,9 +179,14 @@ export function ExploreMenu() {
           </div>
         )}
       </div>
-      {banner && (
-        <div className="map-status panel" role="status">
-          {banner}
+      {noticePresent && (
+        <div
+          className="map-status panel"
+          role="status"
+          ref={noticeRef}
+          data-closing={noticeClosing || undefined}
+        >
+          {bannerText}
         </div>
       )}
     </>

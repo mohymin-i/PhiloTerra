@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDismiss } from '../lib/useDismiss'
 import { useMenuOrigin } from '../lib/menuOrigin'
+import { usePresence } from '../lib/usePresence'
 import { LAYERS } from '../layers/registry'
 import { layerSupports, type LayerCategory } from '../layers/types'
 import { useAppStore } from '../state/store'
@@ -11,6 +12,11 @@ export function LayerMenu() {
   const [open, setOpen] = useState(false)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
   useMenuOrigin(menu, open)
+  const {
+    ref: listRef,
+    present: listPresent,
+    closing: listClosing,
+  } = usePresence<HTMLDivElement>(open)
   const active = useAppStore((s) => s.activeLayers)
   const year = useAppStore((s) => s.year)
   const toggleLayer = useAppStore((s) => s.toggleLayer)
@@ -26,15 +32,21 @@ export function LayerMenu() {
         <LayersIcon />
         <span className="menu-label">Layers</span>
         {shown > 0 && (
-          <span className="count">
+          // Keyed by the number, so a new one pops in.
+          <span className="count" key={shown}>
             <span className="sr-only">, </span>
             {shown}
             <span className="sr-only"> on</span>
           </span>
         )}
       </button>
-      {open && (
-        <div className="layer-list">
+      {listPresent && (
+        <div
+          className="layer-list"
+          ref={listRef}
+          data-closing={listClosing || undefined}
+          inert={listClosing}
+        >
           {[...groups].map(([category, layers]) => (
             <fieldset key={category}>
               <legend>{category}</legend>

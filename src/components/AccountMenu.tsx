@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAccountDialog, type AccountTab } from '../account/dialog'
+import { useLastDefined } from '../lib/useLastDefined'
 import { accountErrorCode, accountErrorMessage } from '../account/errors'
 import { useAccountStore } from '../account/store'
 import { SignedIn, SignInForms } from './AccountForms'
@@ -23,6 +24,8 @@ const TABS = [
  */
 export function AccountMenu() {
   const tab = useAccountDialog((s) => s.tab)
+  // What was on show stays while the dialog closes.
+  const shown = useLastDefined(tab ?? undefined) ?? 'account'
   const { open, show, close } = useAccountDialog.getState()
   const email = useAccountStore((s) => (s.status.kind === 'signed-in' ? s.status.user.email : null))
 
@@ -38,16 +41,14 @@ export function AccountMenu() {
       >
         <PersonIcon />
       </button>
-      {tab && (
-        <Dialog title="My PhiloTerra" onClose={close} className="account-dialog">
-          <Tabs label="My PhiloTerra" tabs={TABS} selected={tab} onSelect={show}>
-            <LibraryProblemNote className="account-problem small" />
-            {tab === 'saved' && <SavedArticlesTab />}
-            {tab === 'notes' && <NotepadTab />}
-            {tab === 'account' && <AccountTab />}
-          </Tabs>
-        </Dialog>
-      )}
+      <Dialog open={tab !== null} title="My PhiloTerra" onClose={close} className="account-dialog">
+        <Tabs label="My PhiloTerra" tabs={TABS} selected={shown} onSelect={show}>
+          <LibraryProblemNote className="account-problem small" />
+          {shown === 'saved' && <SavedArticlesTab />}
+          {shown === 'notes' && <NotepadTab />}
+          {shown === 'account' && <AccountTab />}
+        </Tabs>
+      </Dialog>
     </div>
   )
 }

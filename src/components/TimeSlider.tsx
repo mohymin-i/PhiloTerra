@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useAppStore } from '../state/store'
 import {
   formatCalendarYear,
@@ -23,6 +23,7 @@ import {
 } from '../time/time'
 import { periodAt } from '../time/periods'
 import { useGlide } from '../lib/useGlide'
+import { usePresence } from '../lib/usePresence'
 import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
 import { useTimeHistory } from './useTimeHistory'
@@ -45,7 +46,9 @@ const MOD = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘'
 export function TimeSlider() {
   useTimeHistory()
   const hidden = useAppStore((s) => s.timelineHidden)
-  return hidden ? <ShowTimeline /> : <Timeline />
+  // Its button takes the timeline's place once that has gone.
+  const { ref, present, closing } = usePresence<HTMLDivElement>(!hidden)
+  return present ? <Timeline panel={ref} closing={closing} /> : <ShowTimeline />
 }
 
 /** The hidden timeline: one button, with the date, that brings it back. */
@@ -63,7 +66,13 @@ function ShowTimeline() {
   )
 }
 
-function Timeline() {
+function Timeline({
+  panel,
+  closing,
+}: {
+  panel: RefObject<HTMLDivElement | null>
+  closing: boolean
+}) {
   const year = useAppStore((s) => s.year)
   const mode = timeModeOf(year)
   const { setYear, undoTime, redoTime, setTimelineHidden } = useAppStore.getState()
@@ -121,7 +130,12 @@ function Timeline() {
   }
 
   return (
-    <div className="time-slider panel">
+    <div
+      className="time-slider panel"
+      ref={panel}
+      data-closing={closing || undefined}
+      inert={closing}
+    >
       <div className="time-row">
         <div className="mode-toggle" role="group" aria-label="Time scale" ref={modeToggle}>
           <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
