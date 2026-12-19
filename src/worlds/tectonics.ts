@@ -239,9 +239,18 @@ function growPlates(grid: Grid, count: number, seed: string): Uint8Array {
   const plate = new Uint8Array(grid.count).fill(255)
   const speed = Array.from({ length: count }, () => randomBetween(random, 0.5, 1.5))
   const heap = new Heap()
+  // Each plate starts from its own cell: two seeds in one cell would leave
+  // the second plate with no cells at all. Redrawing only on a clash keeps
+  // every other world's plates as they were.
+  const taken = new Set<number>()
   for (let p = 0; p < count; p++) {
-    const [x, y, z] = randomUnitVector(random)
-    heap.push(0, nearestCell(grid, x, y, z) * 32 + p)
+    let cell: number
+    do {
+      const [x, y, z] = randomUnitVector(random)
+      cell = nearestCell(grid, x, y, z)
+    } while (taken.has(cell))
+    taken.add(cell)
+    heap.push(0, cell * 32 + p)
   }
   // Noise makes some ground cheaper to cross, so plate edges wander.
   const roughness = new Float32Array(grid.count)

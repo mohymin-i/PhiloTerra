@@ -1188,7 +1188,13 @@ function precipitation(
         const rainHere = (above[c] * rate[c] * vapour[c] + lifted) * YEAR_SECONDS
         lost[c] = 1 - evaporatedShare(evaporation[c], rainHere)
       }
-      const steady = (inflowTo(c) - lost[c] * lifted) / (outSum[c] + lost[c] * above[c] * rate[c])
+      // Air nothing carries away and that never rains (still air on a locked
+      // planet's night side) has no steady state: its vapour reaches no other
+      // cell and none of it falls, so it is left as it is (dividing by zero
+      // would spread NaN to its neighbours through inflowTo).
+      const sink = outSum[c] + lost[c] * above[c] * rate[c]
+      if (!(sink > 0)) continue
+      const steady = (inflowTo(c) - lost[c] * lifted) / sink
       const next = Math.max(0, vapour[c] + relax * (steady - vapour[c]))
       change = Math.max(change, Math.abs(next - vapour[c]) / (next + 0.01))
       vapour[c] = next
