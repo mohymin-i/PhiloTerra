@@ -1,6 +1,7 @@
+import type { Position } from 'geojson'
 import { describe, expect, it } from 'vitest'
 import { BORDER_FILES, BORDER_PERIODS } from './borderPeriods'
-import { colorIndex } from './bordersShared'
+import { borderFileName, colorIndex } from './bordersShared'
 import {
   borderAt,
   borderFile,
@@ -8,9 +9,31 @@ import {
   BORDERS_START,
   periodFor,
   readBorderFile,
-  type Borders,
+  type BorderSnapshot,
 } from './borders'
 import { twoSquares } from './topojson.fixture'
+
+/** Polities by name, each with the rings of its parts, and the land borders to draw. */
+function snapshot(
+  polities: [string, ...Position[][][]][],
+  lines: Position[][] = [],
+): BorderSnapshot {
+  return {
+    areas: {
+      type: 'FeatureCollection',
+      features: polities.map(([NAME, ...coordinates]) => ({
+        type: 'Feature',
+        properties: { NAME, WIKI: null, SPAN: [0, 1], FROM: 0, UNTIL: 1, COLOR: 0, LABEL_X: 0, LABEL_Y: 0, AREA: 1 }, // prettier-ignore
+        geometry: { type: 'MultiPolygon', coordinates },
+      })),
+    },
+    lines: {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiLineString', coordinates: lines },
+    },
+  }
+}
 
 describe('historical borders', () => {
   it('finds the period of unchanged borders a year falls in', () => {
@@ -30,43 +53,33 @@ describe('historical borders', () => {
     expect(borderFile(BORDERS_START)).toBe('bc3400')
     expect(BORDER_FILES[0]).toBe(BORDERS_START)
     const last = BORDER_PERIODS.at(-1)!
-    expect(borderFile(last)).toBe(String(BORDER_FILES.at(-1)))
+    expect(borderFile(last)).toBe(borderFileName(BORDER_FILES.at(-1)!))
     expect(BORDER_FILES.every((f) => BORDER_PERIODS.includes(f))).toBe(true)
   })
 
   it('finds the polygon containing a point, respecting holes', () => {
-    const props = (NAME: string) => ({ NAME, WIKI: null, SPAN: [0, 1] as [number, number], FROM: 0, UNTIL: 1, COLOR: 0, LABEL_X: 0, LABEL_Y: 0, AREA: 1 }) // prettier-ignore
-    const borders: Borders = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: props('Donut'),
-          geometry: {
-            type: 'Polygon',
-            coordinates: [
-              [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]],
-              [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]],
-            ],
-          },
-        },
-        {
-          type: 'Feature',
-          properties: props('Islands'),
-          geometry: {
-            type: 'MultiPolygon',
-            coordinates: [
-              [[[20, 0], [22, 0], [22, 2], [20, 2], [20, 0]]],
-              [[[30, 0], [32, 0], [32, 2], [30, 2], [30, 0]]],
-            ],
-          },
-        },
-      ],
-    } // prettier-ignore
-    expect(borderAt(borders, 1, 1)?.properties.NAME).toBe('Donut')
-    expect(borderAt(borders, 5, 5)).toBeNull()
-    expect(borderAt(borders, 1, 31)?.properties.NAME).toBe('Islands')
-    expect(borderAt(borders, 50, 50)).toBeNull()
+    const borders = snapshot([
+      ['Donut', [
+        [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]],
+        [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]],
+      ]],
+      ['Islands', [[[20, 0], [22, 0], [22, 2], [20, 2], [20, 0]]], [[[30, 0], [32, 0], [32, 2], [30, 2], [30, 0]]]],
+    ]) // prettier-ignore
+    const at = (lat: number, lon: number) => borderAt(borders, lat, lon)?.properties.NAME
+    expect(at(1, 1)).toBe('Donut')
+    expect(at(5, 5)).toBeUndefined()
+    expect(at(1, 31)).toBe('Islands')
+    expect(at(50, 50)).toBeUndefined()
+  })
+
+  it('counts a point just off a coast as in its state, but not one beyond a land border', () => {
+    const square: Position[][] = [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]] // prettier-ignore
+    // Its east side is a border with unclaimed land; the others are coasts.
+    const borders = snapshot([['Square', square]], [[[2, 0], [2, 2]]]) // prettier-ignore
+    const at = (lat: number, lon: number) => borderAt(borders, lat, lon)?.properties.NAME
+    expect(at(1, -0.1)).toBe('Square') // 11 km off the west coast
+    expect(at(1, -0.2)).toBeUndefined() // 22 km off
+    expect(at(1, 2.1)).toBeUndefined() // 11 km over the border
   })
 
   it('assigns stable usual colours', () => {
@@ -78,8 +91,8 @@ describe('historical borders', () => {
     const read = readBorderFile(twoSquares)
     const early = read(5)
     expect(early.areas.features.map((f) => f.properties.NAME)).toEqual(['A', 'B'])
-    expect(borderAt(early.areas, 0.5, 0.5)?.properties.NAME).toBe('A')
-    expect(borderAt(early.areas, 0.5, 1.5)?.properties.PARTOF).toEqual([{ name: 'A', wiki: 'A' }])
+    expect(borderAt(early, 0.5, 0.5)?.properties.NAME).toBe('A')
+    expect(borderAt(early, 0.5, 1.5)?.properties.PARTOF).toEqual([{ name: 'A', wiki: 'A' }])
     // The A|B border, each end where it meets the coast; the coasts are left to the base map.
     const [border] = early.lines.geometry.coordinates
     expect([border[0], border.at(-1)]).toEqual([[1, 0], [1, 1]]) // prettier-ignore

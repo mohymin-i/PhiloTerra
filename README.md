@@ -183,6 +183,8 @@ credited here stay under their providers' licenses and terms.
   [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History
   Databank (CC BY 4.0), cleaned into one map per period by `scripts/build-borders-data.ts`, which
   tidies the coasts with [Natural Earth](https://www.naturalearthdata.com)'s land (public domain)
+  and corrects dates and holders where history is well established
+  (`scripts/lib/borderCorrections.ts`)
 - **Weather:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - **Climate normals:** [TerraClimate](https://www.climatologylab.org/terraclimate.html),
   University of Idaho

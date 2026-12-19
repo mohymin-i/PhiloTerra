@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { ExternalLink, QueryStatus } from '../../components/ui'
 import { borderAt } from '../../data/borders'
 import { articleUrl, searchUrl } from '../../lib/wiki'
-import { formatCalendarYear } from '../../time/time'
+import { formatCalendarYear, formatYear, timeStep } from '../../time/time'
 import type { PanelProps } from '../types'
 import { useBorders } from './useBorders'
 
@@ -13,12 +13,10 @@ function PolityLink({ name, wiki }: { name: string; wiki: string | null }) {
   return <ExternalLink href={wiki ? articleUrl(wiki) : searchUrl(name)}>{name}</ExternalLink>
 }
 
-/** Years as a range, "480–522", from a span whose end is the year after. */
+/** The years a span touches, "480–522"; it ends just before `until`. */
 function yearRange([from, until]: [number, number]): string {
-  const last = until - 1
-  return last > from
-    ? `${formatCalendarYear(from)}–${formatCalendarYear(last)}`
-    : formatCalendarYear(from)
+  const [first, last] = [formatCalendarYear(from), formatCalendarYear(Math.ceil(until) - 1)]
+  return first === last ? first : `${first}–${last}`
 }
 
 export function BordersPanel({ place, year }: PanelProps) {
@@ -27,11 +25,11 @@ export function BordersPanel({ place, year }: PanelProps) {
   return (
     <QueryStatus query={query} empty="">
       {(borders) => {
-        const p = borderAt(borders.areas, place.lat, place.lon)?.properties
+        const p = borderAt(borders, place.lat, place.lon)?.properties
         return (
           <>
             <p>
-              In {formatCalendarYear(year)}, this place was{' '}
+              {timeStep(year) === 'day' ? 'On' : 'In'} {formatYear(year)}, this place was{' '}
               {p ? (
                 <>
                   in{' '}
@@ -61,7 +59,7 @@ export function BordersPanel({ place, year }: PanelProps) {
                 <>Borders as mapped for {yearRange(p.SPAN)}, traced from historical atlases. </>
               )}
               Source: <ExternalLink href={CLIOPATRIA}>Cliopatria</ExternalLink>, Seshat Global
-              History Databank (CC BY 4.0).
+              History Databank (CC BY 4.0), with some names and dates corrected.
             </p>
           </>
         )

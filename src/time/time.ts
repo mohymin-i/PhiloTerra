@@ -8,7 +8,7 @@
  * introduction (as JS Date does). Dates that sources give in the Julian
  * calendar are converted with `fromJulianCalendar`.
  */
-import { clamp, interpolate, mod, type Stops } from '../lib/math'
+import { clamp, interpolate, mod, type Stops } from '../lib/math.ts'
 
 /** Reference year for "before present" (BP), following the radiocarbon convention. */
 export const BP_REFERENCE_YEAR = 1950

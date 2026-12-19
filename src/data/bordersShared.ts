@@ -3,9 +3,12 @@
  * borders (so this module imports nothing): file names and polity tints.
  */
 
-/** A borders file's name from its first period: "bc3400" for 3400 BCE (astronomical −3399). */
+/**
+ * A borders file's name from its first period: "bc3400" for 3400 BCE
+ * (astronomical −3399), "1945-35342" for a period from a day in 1945 (1945.35342).
+ */
 export function borderFileName(start: number): string {
-  return start < 1 ? `bc${1 - start}` : `${start}`
+  return start < 1 ? `bc${1 - start}` : `${start}`.replace('.', '-')
 }
 
 /** How many tints polities are drawn in (src/layers/borders/mapData.ts). */
