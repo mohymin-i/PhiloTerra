@@ -11,9 +11,158 @@
     />
     <!-- Kept in step with the chosen theme by src/theme/applyTheme.ts. -->
     <meta name="theme-color" content="#1f1f1f" />
+    <!--
+      What shows until the app's code has arrived and React replaces it, in the
+      Dark theme's colours unless the script below finds another theme chosen.
+      Checked against the themes and the store by src/startScreen.test.ts.
+    -->
+    <style>
+      :root {
+        --bg: #1f1f1f;
+        --text: #cccccc;
+        --muted: #9d9d9d;
+        --button-bg: #313131;
+        --panel-border: #2b2b2b;
+        color-scheme: dark;
+      }
+      :root[data-theme='light'] {
+        --bg: #ffffff;
+        --text: #202122;
+        --muted: #54595d;
+        --button-bg: #f8f9fa;
+        --panel-border: #c8ccd1;
+        color-scheme: light;
+      }
+      html {
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+      }
+      .start-screen {
+        box-sizing: border-box;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 12px;
+        height: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 24px;
+        text-align: center;
+        font:
+          15px/1.45 system-ui,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--muted);
+        /* Faint at first, so it doesn't flash by when the code is cached. */
+        animation: start-screen-in 300ms ease-in;
+      }
+      .start-screen p {
+        margin: 0;
+      }
+      .start-screen .start-name {
+        font:
+          small-caps 2rem 'Linux Libertine',
+          Georgia,
+          Times,
+          serif;
+        letter-spacing: 0.04em;
+        color: var(--text);
+      }
+      .start-screen button {
+        min-height: 40px;
+        padding: 4px 16px;
+        font: inherit;
+        color: var(--text);
+        background: var(--button-bg);
+        border: 1px solid var(--panel-border);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      @keyframes start-screen-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .start-screen {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      // The chosen theme, as src/state/store.ts and src/theme/ save it. The app
+      // applies it in full once it runs.
+      ;(function () {
+        var root = document.documentElement
+        var choice = 'dark'
+        var imported = []
+        try {
+          choice = JSON.parse(localStorage.getItem('philoterra.theme.v1')) || choice
+          imported = JSON.parse(localStorage.getItem('philoterra.themes.v1')) || imported
+        } catch (error) {
+          console.warn('No saved theme could be read, so the page starts in the Dark one:', error)
+        }
+        var own = Array.isArray(imported)
+          ? imported.find(function (theme) {
+              return theme && theme.id === choice
+            })
+          : undefined
+        var light = own
+          ? own.type === 'light'
+          : choice === 'light' ||
+            (choice !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches)
+        root.dataset.theme = light ? 'light' : 'dark'
+        var colors = (own && own.colors) || {}
+        var tokens = {
+          background: '--bg',
+          foreground: '--text',
+          descriptionForeground: '--muted',
+          'button.background': '--button-bg',
+          'panel.border': '--panel-border',
+        }
+        for (var token in tokens) {
+          if (colors[token]) root.style.setProperty(tokens[token], colors[token])
+        }
+      })()
+
+      // If the code can't be fetched or run, say so instead of loading for ever.
+      // Once the app is on the page, its own error screens take over.
+      window.addEventListener(
+        'error',
+        function (event) {
+          var failedScript = event.target instanceof HTMLScriptElement
+          if (!failedScript && event.target !== window) return
+          var screen = document.querySelector('.start-screen')
+          if (!screen || screen.querySelector('button')) return
+          var status = screen.querySelector('[role="status"]')
+          status.setAttribute('role', 'alert')
+          status.textContent = failedScript
+            ? "PhiloTerra couldn't load. Check your connection."
+            : "PhiloTerra couldn't start. Your browser may be too old for it."
+          var retry = document.createElement('button')
+          retry.textContent = 'Try again'
+          retry.onclick = function () {
+            location.reload()
+          }
+          screen.append(retry)
+        },
+        true,
+      )
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="start-screen">
+        <p class="start-name">PhiloTerra</p>
+        <p role="status">Loading the globe…</p>
+        <noscript
+          ><p>PhiloTerra needs JavaScript, which is turned off in this browser.</p></noscript
+        >
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
