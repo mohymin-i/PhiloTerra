@@ -11,11 +11,13 @@
  *
  *   node scripts/build-history-data.ts            # people + events
  *   node scripts/build-history-data.ts people     # just one dataset
+ *   node scripts/build-history-data.ts overview   # the zoomed-out map's events, from the event tiles
  *
  * Data © Wikidata contributors, CC0.
  */
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { OVERVIEW_TILE_DEG, overviewEvents, type EventRow } from './lib/eventsOverview.ts'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const ENDPOINT = 'https://qlever.dev/api/wikidata'
@@ -222,8 +224,8 @@ function intOf(cell: string): number {
   return Number(m[0])
 }
 
-function tileKey(lat: number, lon: number): string {
-  return `${Math.floor(lat / TILE_DEG)}_${Math.floor(Math.min(179.9999, lon) / TILE_DEG)}`
+function tileKey(lat: number, lon: number, deg: number): string {
+  return `${Math.floor(lat / deg)}_${Math.floor(Math.min(179.9999, lon) / deg)}`
 }
 
 type Out = (string | DateCell | null)[]
@@ -231,10 +233,11 @@ type Out = (string | DateCell | null)[]
 async function writeTiles(
   dir: string,
   records: Map<number, { row: Out; points: [number, number][] }>,
+  deg = TILE_DEG,
 ) {
   const tiles = new Map<string, Out[]>()
   for (const { row, points } of records.values()) {
-    for (const k of new Set(points.map(([lat, lon]) => tileKey(lat, lon)))) {
+    for (const k of new Set(points.map(([lat, lon]) => tileKey(lat, lon, deg)))) {
       tiles.set(k, [...(tiles.get(k) ?? []), row])
     }
   }
@@ -391,8 +394,24 @@ async function buildEvents() {
     })
   }
   await writeTiles(join(OUT, 'events'), events)
+  await buildOverview()
+}
+
+/** The events for the zoomed-out map, picked from the event tiles as they stand. */
+async function buildOverview() {
+  const dir = join(OUT, 'events')
+  const readTile = async (name: string) =>
+    JSON.parse(await readFile(join(dir, `${name}.json`), 'utf8'))
+  const keys: string[] = await readTile('index')
+  const rows: EventRow[] = (await Promise.all(keys.map(readTile))).flat()
+  const picked = new Map<number, { row: Out; points: [number, number][] }>()
+  for (const row of overviewEvents(rows)) {
+    picked.set(row[0], { row, points: [[row[4], row[5]]] })
+  }
+  await writeTiles(join(OUT, 'events-overview'), picked, OVERVIEW_TILE_DEG)
 }
 
 const which = process.argv[2]
 if (!which || which === 'people') await buildPeople()
 if (!which || which === 'events') await buildEvents()
+if (which === 'overview') await buildOverview()

@@ -14,9 +14,7 @@ import { placeMarker } from './placeMarker'
 import { layerSupports, pastLayer } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
 import { flightMs } from './flight'
-
-/** Free OpenStreetMap vector tiles, no API key required. */
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+import { STYLE_URL } from './styleUrl'
 
 export function GlobeMap() {
   const container = useRef<HTMLDivElement>(null)

@@ -11,7 +11,14 @@ import { dataUrl, loadOnce } from '../lib/selfHosted'
 import { formatCalendarYear, nowYear } from '../time/time'
 
 export const TILE_DEG = 5
-type Kind = 'people' | 'events'
+/** 'events-overview' has only the notable events of each area and time, for the zoomed-out map. */
+type Kind = 'people' | 'events' | 'events-overview'
+/** Tile sizes, as scripts/build-history-data.ts writes them. */
+const TILE_SIZES: Record<Kind, number> = {
+  people: TILE_DEG,
+  events: TILE_DEG,
+  'events-overview': 10,
+}
 
 /** When something happened, as closely as it is known: the first and last year it may have. */
 export interface HistoricDate {
@@ -64,6 +71,7 @@ type EventRow = [number, string, DateCell, number, number, number, number]
 const tileIndexes: Record<Kind, () => Promise<Set<string>>> = {
   people: loadOnce(() => loadIndex('people')),
   events: loadOnce(() => loadIndex('events')),
+  'events-overview': loadOnce(() => loadIndex('events-overview')),
 }
 
 async function loadIndex(kind: Kind): Promise<Set<string>> {
@@ -83,7 +91,7 @@ function loadTile<T>(kind: Kind, key: string): Promise<T[]> {
 
 async function loadTiles<T>(kind: Kind, box: BBox): Promise<T[]> {
   const index = await tileIndexes[kind]()
-  const keys = tileKeysForBBox(box, TILE_DEG).filter((k) => index.has(k))
+  const keys = tileKeysForBBox(box, TILE_SIZES[kind]).filter((k) => index.has(k))
   return (await Promise.all(keys.map((k) => loadTile<T>(kind, k)))).flat()
 }
 
@@ -150,9 +158,9 @@ export async function eventsNear(lat: number, lon: number, radiusKm = 25): Promi
     .sort(byNotability)
 }
 
-/** Events in a bbox (for the map layer), most notable first. */
-export async function eventsInBBox(box: BBox): Promise<HistoryEvent[]> {
-  const rows = await loadTiles<EventRow>('events', box)
+/** Events in a bbox (for the map layer), most notable first: all of them, or only the notable ones. */
+export async function eventsInBBox(box: BBox, notableOnly: boolean): Promise<HistoryEvent[]> {
+  const rows = await loadTiles<EventRow>(notableOnly ? 'events-overview' : 'events', box)
   return uniqueById(rows.map(parseEvent)).sort(byNotability)
 }
 
