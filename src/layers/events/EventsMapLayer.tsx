@@ -19,13 +19,24 @@ const SOURCE = 'events'
 const DOTS = `${INTERACTIVE_PREFIX}events`
 /** Below this zoom the viewport covers too many tiles to load. */
 const EVENTS_MIN_ZOOM = 5
+/** Below this one it loads only the notable events, in fewer and lighter tiles. */
+const ALL_EVENTS_MIN_ZOOM = 6
 const MAX_SHOWN = 400
 
-/** The area in view, or null when zoomed out too far to load it. */
-function viewBox(map: MlMap): BBox | null {
-  if (map.getZoom() < EVENTS_MIN_ZOOM) return null
+interface View {
+  box: BBox
+  notableOnly: boolean
+}
+
+/** What to load for the area in view, or null when zoomed out too far. */
+function eventsView(map: MlMap): View | null {
+  const zoom = map.getZoom()
+  if (zoom < EVENTS_MIN_ZOOM) return null
   const b = map.getBounds()
-  return bboxFromBounds(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())
+  return {
+    box: bboxFromBounds(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()),
+    notableOnly: zoom < ALL_EVENTS_MIN_ZOOM,
+  }
 }
 
 /**
@@ -33,20 +44,22 @@ function viewBox(map: MlMap): BBox | null {
  * year. Tiles load as the view moves; moving the slider only re-filters.
  */
 export function EventsMapLayer({ map, year }: MapLayerProps) {
-  const [box, setBox] = useState(() => viewBox(map))
+  const [view, setView] = useState(() => eventsView(map))
   useEffect(() => {
-    const onMove = () => setBox(viewBox(map))
+    const onMove = () => setView(eventsView(map))
     map.on('moveend', onMove)
     return () => {
       map.off('moveend', onMove)
     }
   }, [map])
 
-  const key = box && `events:${box.south},${box.west},${box.north},${box.east}`
-  const query = useQuery(key, () => eventsInBBox(box!))
+  const key =
+    view &&
+    `events:${view.notableOnly ? 'notable' : 'all'}:${view.box.south},${view.box.west},${view.box.north},${view.box.east}`
+  const query = useQuery(key, () => eventsInBBox(view!.box, view!.notableOnly))
   // Keep the last view's dots while the next view loads; none when zoomed out.
   const loaded = useLastDefined(query.data)
-  const events = box ? loaded : undefined
+  const events = view ? loaded : undefined
 
   const geojson = useMemo(() => {
     // Most notable first, so the cap keeps the best-known.

@@ -9,7 +9,7 @@ export const eventsLayer: LayerDef = {
   name: 'Events & foundings',
   category: 'History',
   description:
-    'Dated events (red) and places founded or built (green) around the selected time. Zoom in to see them on the map.',
+    'Dated events (red) and places founded or built (green) around the selected time. Zoom in to see them on the map: the best known first, and more as you get closer.',
   supportsYear: (year) => year >= HISTORICAL_MIN_YEAR,
   Panel: EventsPanel,
   MapLayer: EventsMapLayer,

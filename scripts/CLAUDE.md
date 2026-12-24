@@ -4,7 +4,7 @@ This file adds to the root CLAUDE.md for work in this folder.
 
 ## Commands
 
-- `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s); prints the records it leaves out for impossible lives
+- `node scripts/build-history-data.ts`: rebuild `public/data/history/` (people + events) from Wikidata via QLever (~30 s); prints the records it leaves out for impossible lives. `events-overview/`, the notable events of each area and time for the zoomed-out map (`scripts/lib/eventsOverview.ts`), is picked from the event tiles: `… overview` rebuilds it alone, offline
 - `node scripts/build-sky-data.ts`: rebuild `public/data/sky/` (HYG stars + d3-celestial constellations)
 - `node scripts/build-skyglow.ts`: rebuild `public/data/sky/skyglow.png` (light-pollution estimate from NASA Black Marble via GIBS)
 - `node scripts/build-earth-data.ts`: rebuild `public/data/earth/` (Smithsonian volcanoes snapshot with each one's confirmed eruptions, so the map and panel say what was erupting in the year shown, + 0.25° ETOPO elevation/depth grid)
