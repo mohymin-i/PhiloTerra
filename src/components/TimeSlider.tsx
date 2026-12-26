@@ -1,20 +1,22 @@
 import { useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useAppStore } from '../state/store'
 import {
-  formatCalendarYear,
+  BP_REFERENCE_YEAR,
   DEEP_TIME_DEFAULT_MA,
   DEEP_TIME_MAX_YEAR,
   DEEP_TIME_MIN_YEAR,
+  formatCalendarYear,
   formatYear,
   GEO_MAX_MA,
   HISTORICAL_MIN_YEAR,
   maToYear,
   nowYear,
   parseYearInput,
+  PREHISTORY_DEFAULT_YEAR,
   scaleFor,
-  SLIDER_MIN_YEAR,
   snapToStep,
   stepTime,
+  TIME_MODE_NAMES,
   timeModeOf,
   withinDaysOfNow,
   YEAR_LIMIT,
@@ -26,16 +28,36 @@ import { useGlide } from '../lib/useGlide'
 import { usePresence } from '../lib/usePresence'
 import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
+import { SpeciesKey } from './SpeciesKey'
 import { useTimeHistory } from './useTimeHistory'
 import { useVelocityTilt } from './useVelocityTilt'
 
 const STEPS = 10_000
 
 /** History ticks: the slider's ends and where its steps change (see timeStep). */
-const HISTORY_TICKS = [SLIDER_MIN_YEAR, 1, 1400, 1700]
+const HISTORY_TICKS = [HISTORICAL_MIN_YEAR, 1, 1400, 1700]
+
+/** Pre-history ticks between the slider's ends (years ago), few enough for a phone. */
+const PREHISTORY_TICKS = [1_000_000, 300_000, 50_000]
 
 /** Deep-time ticks between the slider's ends (Ma); the period bands name the stretches between. */
 const GEOLOGIC_TICKS = [400, 300, 200]
+
+/** The toggle's buttons, oldest first as time runs along the slider. */
+const MODES: TimeMode[] = ['geologic', 'prehistoric', 'historical']
+
+/** Where switching to each lands, and the layer that is its map, if it has one of its own. */
+const OPENS: Record<TimeMode, { at: () => number; layer?: string }> = {
+  geologic: { at: () => maToYear(DEEP_TIME_DEFAULT_MA), layer: 'deeptime' },
+  prehistoric: { at: () => PREHISTORY_DEFAULT_YEAR, layer: 'prehistory' },
+  historical: { at: nowYear },
+}
+
+const PLACEHOLDERS: Record<TimeMode, string> = {
+  geologic: '66 Ma, 250 Ma…',
+  prehistoric: '8000 BCE, 40 ka…',
+  historical: '1492, 44 BCE, 8 April 2024…',
+}
 
 /** Arrow keys step through time at its resolution there (a slider step can be shorter). */
 const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
@@ -97,8 +119,12 @@ function Timeline({
   function switchMode(next: TimeMode) {
     if (next === mode) return
     setRejected(null)
+    const { at, layer } = OPENS[next]
+    // A link can leave the mode's own map off, and there would be nothing to see.
+    const { activeLayers, toggleLayer } = useAppStore.getState()
+    if (layer && !activeLayers.includes(layer)) toggleLayer(layer)
     // The mode follows the year: jump to a moment in the new range.
-    setYear(next === 'geologic' ? maToYear(DEEP_TIME_DEFAULT_MA) : nowYear())
+    setYear(at())
   }
 
   function submitTyped() {
@@ -117,11 +143,8 @@ function Timeline({
     }
     // Each mode keeps to its own range: crossing over takes the toggle.
     if (timeModeOf(y) !== mode) {
-      setRejected(
-        mode === 'historical'
-          ? `History begins in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}: switch to Deep time for earlier dates.`
-          : `Deep time ends where history begins, in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}: switch to History for later dates.`,
-      )
+      const other = TIME_MODE_NAMES[timeModeOf(y)]
+      setRejected(`${formatYear(y)} is in ${other}: switch to ${other} to go there.`)
       return
     }
     setRejected(null)
@@ -138,12 +161,11 @@ function Timeline({
     >
       <div className="time-row">
         <div className="mode-toggle" role="group" aria-label="Time scale" ref={modeToggle}>
-          <button aria-pressed={mode === 'historical'} onClick={() => switchMode('historical')}>
-            History
-          </button>
-          <button aria-pressed={mode === 'geologic'} onClick={() => switchMode('geologic')}>
-            Deep time
-          </button>
+          {MODES.map((m) => (
+            <button key={m} aria-pressed={mode === m} onClick={() => switchMode(m)}>
+              {TIME_MODE_NAMES[m]}
+            </button>
+          ))}
         </div>
         <output className="time-label">{formatYear(year)}</output>
         <form
@@ -159,7 +181,7 @@ function Timeline({
               setTyped(e.target.value)
               setRejected(null)
             }}
-            placeholder={mode === 'historical' ? '1492, 44 BCE, 8 April 2024…' : '66 Ma, 250 Ma…'}
+            placeholder={PLACEHOLDERS[mode]}
             aria-label="Go to date"
             aria-invalid={rejected !== null}
             aria-describedby={rejected ? 'date-rejected' : undefined}
@@ -213,8 +235,8 @@ function Timeline({
           value={position}
           onChange={(e) => {
             const y = scale.toYear(Number(e.target.value) / STEPS)
-            // History moves by its era's step: days, months, years or decades.
-            setYear(mode === 'historical' ? snapToStep(y) : y)
+            // History and pre-history move by their era's step, from days to 50,000 years.
+            setYear(mode === 'geologic' ? y : snapToStep(y))
           }}
           onKeyDown={(e) => {
             const direction = ARROWS[e.key]
@@ -227,8 +249,8 @@ function Timeline({
               return
             }
             const next = stepTime(year, direction)
-            // Within the slider's ends (4000 BCE, now), or a typed date beyond them.
-            const [min, max] = [Math.min(year, SLIDER_MIN_YEAR), Math.max(year, nowYear())]
+            // Within the slider's ends, or a typed date beyond them (in the future).
+            const [min, max] = [scale.toYear(0), Math.max(year, scale.toYear(1))]
             setYear(Math.min(Math.max(next, min), max))
           }}
           aria-label="Time"
@@ -240,6 +262,7 @@ function Timeline({
         />
       </div>
       {mode === 'geologic' && <PeriodBands scale={scale} />}
+      {mode === 'prehistoric' && <SpeciesKey year={year} />}
       <div className="time-ticks muted small">
         {mode === 'historical' ? (
           <>
@@ -249,6 +272,19 @@ function Timeline({
               </span>
             ))}
             <span style={{ left: '100%' }}>{formatCalendarYear(nowYear())}</span>
+          </>
+        ) : mode === 'prehistoric' ? (
+          <>
+            <span style={{ left: '0%' }}>4 Ma</span>
+            {PREHISTORY_TICKS.map((ago) => (
+              <span
+                key={ago}
+                style={{ left: `${scale.toPosition(BP_REFERENCE_YEAR - ago) * 100}%` }}
+              >
+                {ago === 1_000_000 ? '1 Ma' : ago.toLocaleString('en')}
+              </span>
+            ))}
+            <span style={{ left: '100%' }}>{formatCalendarYear(HISTORICAL_MIN_YEAR)}</span>
           </>
         ) : (
           <>

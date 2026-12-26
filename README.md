@@ -23,13 +23,16 @@
 Pick a place on the globe and a moment on the time slider. The panel for that place, and the map
 layers, follow the moment you choose. The slider runs from 4000 BCE to today and steps as finely as
 the records go: by the day from 1700, the month from 1400, the year from 1 CE and the decade before
-that. Type a date to go further back, to 10,000 BCE, or switch the slider to Deep time.
+that. Switch it to Pre-history or Deep time to go further back.
 
 - **History:** borders of countries and empires for the year (one country per place, with
   overlapping claims resolved), the notable people born or died nearby, and the events and
   foundings around that time.
-- **Deep time:** the Earth's continents, seas and mountains from 540 million years ago until
-  history begins, 12,000 years ago, from maps drawn by geologists, with where a place's ground lay
+- **Pre-history:** from 4 million years ago to 4000 BCE, where fossils of early humans and their
+  relatives are known from (Neanderthals, Denisovans, _Homo erectus_ and more), with stone-tool
+  cultures and radiocarbon-dated sites.
+- **Deep time:** the Earth's continents, seas and mountains from 540 million to 4 million years
+  ago, from maps drawn by geologists, with where a place's ground lay
   then and what it was: sea floor, shallow sea, lowland or mountains.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
@@ -203,6 +206,13 @@ credited here stay under their providers' licenses and terms.
   [Natural Earth](https://www.naturalearthdata.com)'s physical labels (public domain), linked to
   Wikipedia through Wikidata by `scripts/build-landforms.ts`, and closer in, OpenStreetMap's peaks
 - **Wildlife:** [iNaturalist](https://www.inaturalist.org)
+- **Early humans:** the [ROCEEH Out of Africa Database](https://doi.org/10.1371/journal.pone.0289513)
+  (ROAD; Kandel et al. 2023, CC BY-SA 4.0), read through its authors'
+  [roadDB](https://github.com/sommergeo/roadDB) package; `public/data/prehistory/sites.json`, the
+  selection made from it, is shared under the same license. Early sites of the Americas and
+  Australia are from the papers listed in `scripts/lib/prehistorySites.ts`. Radiocarbon dates are
+  from [p3k14c](https://doi.org/10.1038/s41597-022-01118-7) (Bird et al. 2022, CC0), calibrated
+  with [IntCal20, SHCal20 and Marine20](https://intcal.org)
 - **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
   [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the
   [GPlates plate model repository](https://github.com/GPlates/plate-model-repo)); maps between the

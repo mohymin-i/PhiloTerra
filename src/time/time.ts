@@ -19,7 +19,14 @@ const MAX_DATE_YEAR = 271_820
 /** One day, in years. */
 export const DAY_IN_YEARS = 1 / 365.25
 
-export type TimeMode = 'historical' | 'geologic'
+export type TimeMode = 'historical' | 'prehistoric' | 'geologic'
+
+/** What each is called. */
+export const TIME_MODE_NAMES: Record<TimeMode, string> = {
+  historical: 'History',
+  prehistoric: 'Pre-history',
+  geologic: 'Deep time',
+}
 
 function startOfYearMs(year: number): number {
   const d = new Date(0)
@@ -178,6 +185,7 @@ const monthStart = (year: number, month: number) => gregorianYear(year, month, 1
  * keeping the time of day (the sky and day/night layers show it).
  */
 export function snapToStep(year: number): number {
+  if (timeModeOf(year) === 'prehistoric') return snapPrehistory(year)
   switch (timeStep(year)) {
     case 'day':
       return year
@@ -192,8 +200,32 @@ export function snapToStep(year: number): number {
   }
 }
 
+/** Pre-history's step: a century in the last 20,000 years, then coarser as its dates are. */
+function prehistoryStep(bp: number): number {
+  if (bp < 20_000) return 100
+  if (bp < 100_000) return 1000
+  if (bp < 1_000_000) return 10_000
+  return 50_000
+}
+
+/** A year of pre-history rounded to its step: a round number as it is shown, BCE or years ago. */
+function snapPrehistory(year: number): number {
+  const bp = BP_REFERENCE_YEAR - year
+  const step = prehistoryStep(bp)
+  const snapped =
+    bp < 20_000
+      ? 1 - Math.round((1 - year) / step) * step
+      : BP_REFERENCE_YEAR - Math.round(bp / step) * step
+  return clamp(snapped, PREHISTORY_MIN_YEAR, HISTORICAL_MIN_YEAR - 1)
+}
+
 /** One step forwards (1) or back (-1) from a year, at its era's resolution. */
 export function stepTime(year: number, direction: 1 | -1): number {
+  if (timeModeOf(year) === 'prehistoric') {
+    const bp = BP_REFERENCE_YEAR - year
+    // Going forwards from where the step changes takes the finer one.
+    return snapPrehistory(year + direction * prehistoryStep(direction > 0 ? bp - 1 : bp))
+  }
   const from = snapToStep(year)
   let next: number
   switch (timeStep(from)) {
@@ -224,7 +256,7 @@ const MONTH_NAMES = [
 
 /**
  * Human-readable label for any year. Deep time is shown in Ma (millions of
- * years ago) or ka (thousands of years ago); history at its era's resolution
+ * years ago), earlier pre-history in years ago; history at its era's resolution
  * (`timeStep`): "1969-07-16", "March 1492", "800", "44 BCE".
  */
 export function formatYear(year: number): string {
@@ -233,7 +265,7 @@ export function formatYear(year: number): string {
     const ma = bp / 1e6
     return `${ma < 10 ? ma.toFixed(2) : ma.toFixed(0)} Ma`
   }
-  if (bp >= 20_000) return `${(bp / 1000).toFixed(0)} ka`
+  if (bp >= 20_000) return `${(Math.round(bp / 1000) * 1000).toLocaleString('en')} years ago`
   const step = timeStep(year)
   const d = year < 10_000 ? yearToDate(year) : null
   if (d && step === 'day') return isoDate(d)
@@ -258,7 +290,7 @@ function monthNamed(name: string): number | null {
  * Parses a date typed by a user, in the Gregorian calendar: a year ("1492",
  * "44 BCE", "AD 79", or astronomical "-43"), a month ("March 1492",
  * "1492-03"), a day ("2024-04-08", "8 April 2024", "April 8, 2024", "15 March
- * 44 BCE"), or an age ("66 Ma", "20 ka"). Null for anything else, dates that
+ * 44 BCE"), or an age ("66 Ma", "20 ka", "50,000 years ago"). Null for anything else, dates that
  * don't exist among them: there was no year 0 BCE or 0 CE.
  */
 export function parseYearInput(input: string): number | null {
@@ -271,6 +303,11 @@ export function parseYearInput(input: string): number | null {
     .replace(/[,\s]+/g, ' ')
   let m = s.match(/^(\d+(?:\.\d+)?) ?(ma|ka)$/)
   if (m) return m[2] === 'ma' ? maToYear(Number(m[1])) : BP_REFERENCE_YEAR - Number(m[1]) * 1000
+  m = s.match(/^(\d+(?:\.\d+)?) ?(million |thousand )?years ago$/)
+  if (m) {
+    const unit = m[2] === 'million ' ? 1e6 : m[2] === 'thousand ' ? 1000 : 1
+    return BP_REFERENCE_YEAR - Number(m[1]) * unit
+  }
   m = s.match(/^-(\d+)$/)
   if (m) return Number(m[1]) ? -Number(m[1]) : null
   m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/)
@@ -317,17 +354,22 @@ function piecewiseScale(points: () => Stops): TimeScale {
   }
 }
 
-/** The earliest moment of history (10,000 BCE); earlier dates are deep time. */
-export const HISTORICAL_MIN_YEAR = -9999
+/**
+ * The earliest moment of history (4000 BCE, about when written records begin)
+ * and the left end of its slider; earlier dates are pre-history.
+ */
+export const HISTORICAL_MIN_YEAR = -3999
+
+/** The earliest moment of pre-history, before the first stone tools; earlier dates are deep time. */
+export const PREHISTORY_MIN_YEAR = maToYear(4)
+/** Where pre-history opens: Homo sapiens, Neanderthals, Denisovans and island humans, all at once. */
+export const PREHISTORY_DEFAULT_YEAR = BP_REFERENCE_YEAR - 55_000
+
+/** About when the last ice age ended (10,000 BCE) and the climate became much like today's. */
+export const HOLOCENE_START_YEAR = -9999
 
 /** Dates from here on, the year 10,000, aren't on offer: no layer has anything to say about them. */
 export const YEAR_LIMIT = 10_000
-
-/**
- * The left end of the History slider: 4000 BCE, about when written records
- * begin. Earlier history, back to HISTORICAL_MIN_YEAR, can still be typed in.
- */
-export const SLIDER_MIN_YEAR = -3999
 
 /**
  * Historical mode: 4000 BCE up to the present, with more of the track for
@@ -335,13 +377,26 @@ export const SLIDER_MIN_YEAR = -3999
  * a future date can still be typed in (or come from a link).
  */
 export const historicalScale: TimeScale = piecewiseScale(() => [
-  [0, SLIDER_MIN_YEAR],
+  [0, HISTORICAL_MIN_YEAR],
   [0.3, 0],
   [0.55, 1400],
   [0.72, 1700],
   [0.88, 1900],
   [0.96, 2000],
   [1, nowYear()],
+])
+
+/**
+ * Pre-history: 4 million years ago to the year before history begins, with
+ * more of the track the nearer it comes, as the finds do.
+ */
+export const prehistoricScale: TimeScale = piecewiseScale(() => [
+  [0, PREHISTORY_MIN_YEAR],
+  [0.2, maToYear(1)],
+  [0.4, BP_REFERENCE_YEAR - 300_000],
+  [0.7, BP_REFERENCE_YEAR - 50_000],
+  [0.85, BP_REFERENCE_YEAR - 20_000],
+  [1, HISTORICAL_MIN_YEAR - 1],
 ])
 
 /**
@@ -355,24 +410,24 @@ export const DEEP_TIME_DEFAULT_MA = 66
 /** The earliest year that can be shown (typed in, or in a link). */
 export const DEEP_TIME_MIN_YEAR = maToYear(GEO_MAX_MA)
 
-/** Deep time's last year, the one before history begins: the two never overlap. */
-export const DEEP_TIME_MAX_YEAR = HISTORICAL_MIN_YEAR - 1
+/** Deep time's last year, the one before pre-history begins: they never overlap. */
+export const DEEP_TIME_MAX_YEAR = PREHISTORY_MIN_YEAR - 1
 
 /**
- * Which of the two the year belongs to: deep time before 10,000 BCE, history
- * from then on. The mode follows the year, so the slider, the map's layers and
+ * Which the year belongs to: deep time until 4 million years ago, then
+ * pre-history, and history from 4000 BCE. The mode follows the year, so the slider, the map's layers and
  * a shared link always agree; the toggle is the way from one to the other.
  */
 export function timeModeOf(year: number): TimeMode {
-  return year < HISTORICAL_MIN_YEAR ? 'geologic' : 'historical'
+  if (year < PREHISTORY_MIN_YEAR) return 'geologic'
+  return year < HISTORICAL_MIN_YEAR ? 'prehistoric' : 'historical'
 }
 
 /**
- * Geologic mode: linear from 540 Ma (left) to the year before history begins
+ * Geologic mode: linear from 540 Ma (left) to the year before pre-history begins
  * (right). The maps behind it come every ~5 Myr, so each stretch of the slider
  * shows as much change as any other, and the periods get room in proportion to
- * their length. The last million years, drawn from the two youngest maps, take
- * a sliver at the end (dates there can be typed).
+ * their length.
  */
 export const geologicScale: TimeScale = {
   toYear(position) {
@@ -385,5 +440,6 @@ export const geologicScale: TimeScale = {
 }
 
 export function scaleFor(mode: TimeMode): TimeScale {
-  return mode === 'geologic' ? geologicScale : historicalScale
+  if (mode === 'geologic') return geologicScale
+  return mode === 'prehistoric' ? prehistoricScale : historicalScale
 }

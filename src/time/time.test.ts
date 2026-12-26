@@ -6,6 +6,8 @@ import {
   fromJulianCalendar,
   DEEP_TIME_MAX_YEAR,
   geologicScale,
+  prehistoricScale,
+  PREHISTORY_MIN_YEAR,
   HISTORICAL_MIN_YEAR,
   timeModeOf,
   gregorianYear,
@@ -53,7 +55,7 @@ describe('formatting and parsing', () => {
     expect(formatYear(gregorianYear(1969, 7, 16))).toBe('1969-07-16')
     expect(formatYear(maToYear(66))).toBe('66 Ma')
     expect(formatYear(maToYear(2.5))).toBe('2.50 Ma')
-    expect(formatYear(1950 - 50_000)).toBe('50 ka')
+    expect(formatYear(1950 - 50_000)).toBe('50,000 years ago')
   })
 
   it('parses user input', () => {
@@ -145,15 +147,18 @@ describe('formatting and parsing', () => {
 })
 
 describe('slider scales', () => {
-  it.each([historicalScale, geologicScale])('are monotonic and invertible', (scale) => {
-    let prev = -Infinity
-    for (let p = 0; p <= 1; p += 0.05) {
-      const y = scale.toYear(p)
-      expect(y).toBeGreaterThan(prev)
-      expect(scale.toPosition(y)).toBeCloseTo(p, 6)
-      prev = y
-    }
-  })
+  it.each([historicalScale, prehistoricScale, geologicScale])(
+    'are monotonic and invertible',
+    (scale) => {
+      let prev = -Infinity
+      for (let p = 0; p <= 1; p += 0.05) {
+        const y = scale.toYear(p)
+        expect(y).toBeGreaterThan(prev)
+        expect(scale.toPosition(y)).toBeCloseTo(p, 6)
+        prev = y
+      }
+    },
+  )
 
   it('historical scale spans 4000 BCE to the present, not beyond', () => {
     expect(formatYear(historicalScale.toYear(0))).toBe('4000 BCE')
@@ -163,24 +168,63 @@ describe('slider scales', () => {
     expect(historicalScale.toPosition(-7999)).toBe(0)
   })
 
-  it('geologic scale spans 540 Ma to where history begins, evenly', () => {
+  it('geologic scale spans 540 Ma to where pre-history begins, evenly', () => {
     expect(yearToMa(geologicScale.toYear(0))).toBeCloseTo(540)
     expect(geologicScale.toPosition(maToYear(700))).toBeCloseTo(0)
     expect(geologicScale.toYear(1)).toBe(DEEP_TIME_MAX_YEAR)
     expect(geologicScale.toPosition(nowYear())).toBe(1)
-    // Linear in time: 270 Ma is half way.
-    expect(geologicScale.toPosition(maToYear(270))).toBeCloseTo(0.5, 4)
+    // Linear in time: 272 Ma is half way.
+    expect(geologicScale.toPosition(maToYear(272))).toBeCloseTo(0.5, 4)
   })
 
-  it('keep deep time and history apart, each in its own mode', () => {
+  it('keep deep time, pre-history and history apart, each in its own mode', () => {
     expect(timeModeOf(geologicScale.toYear(1))).toBe('geologic')
     expect(timeModeOf(geologicScale.toYear(0))).toBe('geologic')
     expect(timeModeOf(HISTORICAL_MIN_YEAR)).toBe('historical')
     expect(timeModeOf(historicalScale.toYear(0))).toBe('historical')
     expect(timeModeOf(historicalScale.toYear(1))).toBe('historical')
-    expect(formatYear(DEEP_TIME_MAX_YEAR)).toBe('10,001 BCE')
-    expect(formatYear(HISTORICAL_MIN_YEAR)).toBe('10,000 BCE')
-    expect(parseYearInput(formatYear(DEEP_TIME_MAX_YEAR))).toBe(DEEP_TIME_MAX_YEAR)
+    expect(timeModeOf(prehistoricScale.toYear(0))).toBe('prehistoric')
+    expect(timeModeOf(prehistoricScale.toYear(1))).toBe('prehistoric')
+    expect(timeModeOf(-7999)).toBe('prehistoric') // Doggerland's old links
+    expect(DEEP_TIME_MAX_YEAR).toBe(PREHISTORY_MIN_YEAR - 1)
+    expect(formatYear(HISTORICAL_MIN_YEAR)).toBe('4000 BCE')
+  })
+})
+
+describe('pre-history', () => {
+  const ago = (n: number) => 1950 - n
+
+  it('is labelled in years ago, which can be typed back', () => {
+    expect(formatYear(ago(50_000))).toBe('50,000 years ago')
+    expect(formatYear(ago(1_800_000))).toBe('1.80 Ma')
+    expect(formatYear(-7999)).toBe('8000 BCE')
+    expect(parseYearInput('50,000 years ago')).toBe(ago(50_000))
+    expect(parseYearInput('50 thousand years ago')).toBe(ago(50_000))
+    expect(parseYearInput('1.8 million years ago')).toBe(ago(1_800_000))
+  })
+
+  it('snaps to round numbers, coarser further back, inside its own range', () => {
+    expect(formatYear(snapToStep(-8030))).toBe('8000 BCE')
+    expect(formatYear(snapToStep(ago(41_300)))).toBe('41,000 years ago')
+    expect(formatYear(snapToStep(ago(327_000)))).toBe('330,000 years ago')
+    for (const p of [0, 0.1, 0.5, 0.9, 1]) {
+      expect(timeModeOf(snapToStep(prehistoricScale.toYear(p)))).toBe('prehistoric')
+    }
+  })
+
+  it('steps the whole way through in both directions without sticking', () => {
+    for (const direction of [1, -1] as const) {
+      const [start, end] = direction > 0 ? [0, 1] : [1, 0]
+      const last = snapToStep(prehistoricScale.toYear(end))
+      let year = snapToStep(prehistoricScale.toYear(start))
+      let steps = 0
+      while (year !== last) {
+        const next = stepTime(year, direction)
+        expect((next - year) * direction).toBeGreaterThan(0)
+        year = next
+        if (++steps > 1000) throw new Error('stuck')
+      }
+    }
   })
 })
 

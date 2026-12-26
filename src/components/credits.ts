@@ -93,6 +93,26 @@ export const CREDITS: Credit[] = [
   },
   { what: 'Wildlife', sources: [{ name: 'iNaturalist', url: 'https://www.inaturalist.org' }] },
   {
+    what: 'Early humans',
+    sources: [
+      {
+        name: 'ROCEEH Out of Africa Database (ROAD)',
+        url: 'https://doi.org/10.1371/journal.pone.0289513',
+        note: 'Kandel et al. 2023, CC BY-SA 4.0; as is the selection of it made here',
+      },
+      {
+        name: 'p3k14c',
+        url: 'https://doi.org/10.1038/s41597-022-01118-7',
+        note: 'radiocarbon dates, Bird et al. 2022, CC0',
+      },
+      {
+        name: 'IntCal20, SHCal20 and Marine20',
+        url: 'https://intcal.org',
+        note: 'which turn radiocarbon ages into calendar years',
+      },
+    ],
+  },
+  {
     what: 'Deep time',
     sources: [
       {

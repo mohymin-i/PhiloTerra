@@ -184,7 +184,7 @@ export const DESTINATIONS: Destination[] = [
     lon: 2.5,
     zoom: 5,
     when: gregorianYear(-7999, 6, 1), // astronomical year −7999 = 8000 BCE
-    layers: ['sealevel', 'bathymetry'],
+    layers: ['prehistory', 'sealevel', 'bathymetry'],
   },
   {
     id: 'aurora',

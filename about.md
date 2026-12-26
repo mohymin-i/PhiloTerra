@@ -17,13 +17,14 @@ A map you can read through time. At any spot on the globe you should be able to:
 
 - **History:** borders for the year (one country per place), notable people born or died nearby,
   and the events and foundings around the moment. The time slider runs from 4000 BCE to today,
-  stepping by the day from 1700, the month from 1400, the year from 1 CE and the decade before that;
-  earlier dates, back to 10,000 BCE, can be typed.
+  stepping by the day from 1700, the month from 1400, the year from 1 CE and the decade before that.
+- **Pre-history:** from 4 million years ago to 4000 BCE, where fossils of humans and their relatives
+  are known from, coloured by species, with stone-tool cultures and radiocarbon-dated sites.
 - **The place:** nearby Wikipedia articles and Commons photos, links to its geology, flora and fauna,
   and today's country: languages, capital, currency, population and living standards.
 - **Weather and climate:** the week's forecast, the recorded weather on any day since 1940, with
   rain and snowfall apart, projections to 2050, 1991–2020 normals and the sea state.
-- **Deep time:** the Earth from 540 million years ago until history begins, 12,000 years ago,
+- **Deep time:** the Earth from 540 million years ago to 4 million years ago,
   from geologists' maps of each age (Scotese & Wright's PaleoDEMs, five million years apart), with
   the times between drawn by carrying each map along its tectonic plates; where a place's ground lay
   then, and whether it was sea floor, shallow sea, lowland or mountains.

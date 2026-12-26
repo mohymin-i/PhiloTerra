@@ -3,17 +3,18 @@ import { DeepTimePanel } from './DeepTimePanel'
 import { DeepTimeMapLayer } from './DeepTimeMapLayer'
 import { atlas, snapMa } from '../../data/deepTime'
 import { sampleMap } from '../../deeptime/paleoMap'
-import { DEEP_TIME_DEFAULT_MA, HISTORICAL_MIN_YEAR, yearToMa } from '../../time/time'
+import { DEEP_TIME_DEFAULT_MA, PREHISTORY_MIN_YEAR, yearToMa } from '../../time/time'
 
 export const deepTimeLayer: LayerDef = {
   id: 'deeptime',
   name: 'The Earth in deep time',
   category: 'History',
   description:
-    'Continents, seas and mountains from 540 million years ago until history begins, 12,000 years ago, from maps drawn by geologists (switch the slider to Deep time).',
-  // Deep time picks up where history ends.
-  supportsYear: (year) => year < HISTORICAL_MIN_YEAR,
+    'Continents, seas and mountains from 540 million to 4 million years ago, when pre-history begins, from maps drawn by geologists (switch the slider to Deep time).',
+  // Deep time picks up where pre-history ends.
+  supportsYear: (year) => year < PREHISTORY_MIN_YEAR,
   Panel: DeepTimePanel,
+  leadsPanel: true,
   MapLayer: DeepTimeMapLayer,
   hidesPlaceMarker: true,
   async placeAt(lat, lon, year) {
