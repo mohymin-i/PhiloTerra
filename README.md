@@ -34,6 +34,9 @@ that. Switch it to Pre-history or Deep time to go further back.
 - **Deep time:** the Earth's continents, seas and mountains from 540 million to 4 million years
   ago, from maps drawn by geologists, with where a place's ground lay
   then and what it was: sea floor, shallow sea, lowland or mountains.
+- **Coastlines of the time:** land bridges such as Doggerland and Beringia, ice sheets, shores that
+  have risen since the ice age, the Netherlands before its polders and the Aral Sea before it dried
+  up. The map says where a coast was far from today's, and where no map shows how.
 - **Night sky:** sunrise and sunset, the Moon, planets and eclipses, a planetarium, how dark the
   sky is, space station passes and the aurora forecast.
 - **Weather and climate:** the forecast, the recorded weather on any day since 1940 (rain and
@@ -213,6 +216,18 @@ credited here stay under their providers' licenses and terms.
   Australia are from the papers listed in `scripts/lib/prehistorySites.ts`. Radiocarbon dates are
   from [p3k14c](https://doi.org/10.1038/s41597-022-01118-7) (Bird et al. 2022, CC0), calibrated
   with [IntCal20, SHCal20 and Marine20](https://intcal.org)
+- **Coastlines of other times:** sea level against the ground for the last 26,000 years from
+  [De Groeve et al. (2022)](https://doi.org/10.1111/geb.13573) (CC BY 4.0); ice sheets, and sea
+  level to 80,000 years ago, from [PaleoMIST](https://doi.org/10.1594/PANGAEA.905800) (Gowan et al.
+  2021, CC BY 4.0); global sea level before that from
+  [Spratt & Lisiecki (2016)](https://doi.org/10.5194/cp-12-1079-2016) and
+  [Miller et al. (2020)](https://doi.org/10.1126/sciadv.aaz1346); heights from
+  [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74). The Netherlands since 5500 BCE is from the
+  Rijksdienst voor het Cultureel Erfgoed's
+  [palaeogeographic maps](https://services.rce.geovoorziening.nl/paleogeografischekaarten/wms?request=GetCapabilities&service=WMS)
+  (CC BY 4.0), and ancient gulfs are from the
+  [Ancient World Mapping Center](https://github.com/AWMC/geodata) (ODbL 1.0, which also covers
+  those shapes in `public/data/coastlines/mapped.json`)
 - **Deep time:** the PALEOMAP PaleoDEMs of Scotese & Wright (2018; CC BY 4.0, via
   [EarthByte](https://www.earthbyte.org)), on the PALEOMAP plate model (Scotese 2016, from the
   [GPlates plate model repository](https://github.com/GPlates/plate-model-repo)); maps between the

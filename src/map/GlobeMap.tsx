@@ -13,7 +13,9 @@ import { centreInFreeArea, panelPadding, revealOffset } from './freeArea'
 import { placeMarker } from './placeMarker'
 import { layerSupports, pastLayer } from '../layers/types'
 import { retryFailedTiles, type TileRetry } from './tileRetry'
+import { timeModeOf } from '../time/time'
 import { flightMs } from './flight'
+import { PastCoastlines } from './PastCoastlines'
 import { STYLE_URL } from './styleUrl'
 
 export function GlobeMap() {
@@ -251,6 +253,21 @@ function MapChildren({
             OK
           </button>
         </div>
+      )}
+      {/* Deep time draws its own Earth. First, so the layers' areas and dots go over it. */}
+      {timeModeOf(year) !== 'geologic' && (
+        <ErrorBoundary
+          fallback={(reset) => (
+            <div className="map-status panel" role="alert">
+              The coastlines of this time couldn't be shown.{' '}
+              <button className="link-button" onClick={reset}>
+                Try again
+              </button>
+            </div>
+          )}
+        >
+          <PastCoastlines map={map} year={year} />
+        </ErrorBoundary>
       )}
       {activeLayers.map((id) => {
         const layer = getLayer(id)

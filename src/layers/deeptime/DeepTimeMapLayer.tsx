@@ -3,13 +3,15 @@ import { addProtocol, removeProtocol } from 'maplibre-gl'
 import { ago, atlas, snapMa } from '../../data/deepTime'
 import { useAppStore } from '../../state/store'
 import { useSettledValue } from '../../lib/useSettledValue'
-import { baseLayerIds, bottomLayerId, hideBaseLayers } from '../../map/baseLayers'
+import { baseLayerIds, hideBaseLayers } from '../../map/baseLayers'
+import { tilePng } from '../../map/tilePng'
+import type { SwapLayers } from '../../map/swapLayers'
 import { placeMarker } from '../../map/placeMarker'
 import { DEEP_TIME_DEFAULT_MA, maToYear, yearToMa } from '../../time/time'
 import type { MapLayerProps } from '../types'
 import { SurfaceKeeper, type SurfaceState } from './surfaceKeeper'
-import { DEEP_SEA, PROTOCOL, SurfaceLayers, TILE_URL } from './surfaceLayers'
-import { MAX_TILE_ZOOM, renderTile, tilePng } from './tiles'
+import { DEEP_SEA, PROTOCOL, surfaceLayers, TILE_URL } from './surfaceLayers'
+import { MAX_TILE_ZOOM, renderTile } from './tiles'
 import { usePaleoPosition } from './usePaleoPosition'
 
 /**
@@ -20,7 +22,7 @@ import { usePaleoPosition } from './usePaleoPosition'
 export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
   // Draw once the slider rests, not for every step a drag passes through.
   const ma = useSettledValue(snapMa(yearToMa(year)), 400)
-  const layers = useRef<SurfaceLayers | null>(null)
+  const layers = useRef<SwapLayers | null>(null)
 
   // Hide the modern base map (not app overlays), and restore it on cleanup.
   useEffect(() => {
@@ -47,11 +49,11 @@ export function DeepTimeMapLayer({ map, year }: MapLayerProps) {
       const surface = await atlas.surfaceAt(Number(m[1]))
       return { data: await tilePng(renderTile(surface.heights, +m[2], +m[3], +m[4])) }
     })
-    const surfaceLayers = new SurfaceLayers(map, () => bottomLayerId(map))
-    layers.current = surfaceLayers
+    const swap = surfaceLayers(map)
+    layers.current = swap
     return () => {
       layers.current = null
-      surfaceLayers.dispose()
+      swap.dispose()
       removeProtocol(PROTOCOL)
     }
   }, [map])

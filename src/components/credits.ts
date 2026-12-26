@@ -93,6 +93,42 @@ export const CREDITS: Credit[] = [
   },
   { what: 'Wildlife', sources: [{ name: 'iNaturalist', url: 'https://www.inaturalist.org' }] },
   {
+    what: 'Coastlines of other times',
+    sources: [
+      {
+        name: 'De Groeve et al. 2022',
+        url: 'https://doi.org/10.1111/geb.13573',
+        note: 'sea level of the last 26,000 years, CC BY 4.0',
+      },
+      {
+        name: 'PaleoMIST (Gowan et al. 2021)',
+        url: 'https://doi.org/10.1594/PANGAEA.905800',
+        note: 'ice sheets, and sea level to 80,000 years ago, CC BY 4.0',
+      },
+      {
+        name: 'Spratt & Lisiecki 2016',
+        url: 'https://doi.org/10.5194/cp-12-1079-2016',
+        note: 'global sea level to 800,000 years ago',
+      },
+      {
+        name: 'Miller et al. 2020',
+        url: 'https://doi.org/10.1126/sciadv.aaz1346',
+        note: 'global sea level before that',
+      },
+      { name: 'NOAA ETOPO 2022', url: 'https://doi.org/10.25921/fd45-gt74', note: 'heights' },
+      {
+        name: 'Rijksdienst voor het Cultureel Erfgoed',
+        url: 'https://services.rce.geovoorziening.nl/paleogeografischekaarten/wms?request=GetCapabilities&service=WMS',
+        note: 'palaeogeographic maps of the Netherlands, CC BY 4.0',
+      },
+      {
+        name: 'Ancient World Mapping Center',
+        url: 'https://github.com/AWMC/geodata',
+        note: 'ancient gulfs, ODbL 1.0',
+      },
+    ],
+  },
+  {
     what: 'Early humans',
     sources: [
       {

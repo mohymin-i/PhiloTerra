@@ -1,10 +1,12 @@
+import { ICE_STEP } from '../../coastlines/grids'
 import { QueryStatus } from '../../components/ui'
 import { coordKey } from '../../lib/geo'
+import { coastlines, MODEL_REACH } from '../../data/coastlines'
 import { elevationAt, seaLevelAt } from '../../data/earth'
 import { useQuery } from '../../lib/useQuery'
 import { formatHeight, type Units } from '../../lib/units'
 import { useAppStore } from '../../state/store'
-import { formatCalendarYear, nowYear } from '../../time/time'
+import { formatYear, nowYear } from '../../time/time'
 import type { PanelProps } from '../types'
 
 /**
@@ -20,16 +22,32 @@ function consequence(height: number, atSea: boolean, future: boolean, units: Uni
   return `, so this spot ${future ? 'would be' : 'was'} under water.`
 }
 
+const capitalized = (text: string) => text[0].toUpperCase() + text.slice(1)
+
 export function SeaLevelPanel({ place, year }: PanelProps) {
   const key = `elev:${coordKey(place, 4)}`
-  const query = useQuery(key, () => elevationAt(place.lat, place.lon))
-  const sea = seaLevelAt(year)
+  // Against the ground here, which has sunk and risen; the world's average where no model says.
+  const bp = Math.round(1950 - year)
+  const modelled = bp > 50
+  const local = modelled && bp <= MODEL_REACH
+  const query = useQuery(modelled ? `${key}:${bp}` : key, async () => {
+    const [ground, earth] = await Promise.all([
+      elevationAt(place.lat, place.lon),
+      modelled ? coastlines.earthAt(bp) : null,
+    ])
+    return {
+      ...ground,
+      sea: earth ? earth.seaLevel(place.lat, place.lon) : seaLevelAt(year),
+      iceMetres: (earth?.ice?.(place.lat, place.lon) ?? 0) * ICE_STEP,
+    }
+  })
   const future = year > nowYear()
+  const when = `${future ? 'by' : 'around'} ${formatYear(year)}`
   const units = useAppStore((s) => s.units)
 
   return (
     <QueryStatus query={query} empty="">
-      {({ metres: elev, atSea }) => {
+      {({ metres: elev, atSea, sea, iceMetres }) => {
         const changed = sea !== null && Math.abs(sea) >= 0.05
         return (
           <>
@@ -46,21 +64,32 @@ export function SeaLevelPanel({ place, year }: PanelProps) {
                 </>
               )}
             </p>
-            {changed && (
+            {iceMetres > ICE_STEP && (
               <p>
-                {future ? 'By' : 'Around'} {formatCalendarYear(year)}, sea level{' '}
-                {future ? 'is projected to be' : 'was'} about{' '}
+                {capitalized(when)}, an ice sheet about{' '}
+                <strong>{formatHeight(Math.round(iceMetres / 100) * 100 || 50, units)}</strong>{' '}
+                thick covered this place.
+              </p>
+            )}
+            {changed && iceMetres <= ICE_STEP && (
+              <p>
+                {capitalized(when)}, {local ? 'the sea' : 'sea level'}{' '}
+                {future ? 'is projected to be' : local ? 'stood' : 'was'} about{' '}
                 <strong>
                   {formatHeight(sea, units)} {sea < 0 ? 'lower' : 'higher'}
                 </strong>{' '}
-                than today{consequence(elev - sea, atSea, future, units)}
+                {local && 'against the ground here '}than today
+                {consequence(elev - sea, atSea, future, units)}
               </p>
             )}
             <p className="muted small">
-              Global average sea level (simplified post-glacial curve; future values are IPCC AR6
-              medians for intermediate emissions). Local land movement is not included. Elevation:
-              Copernicus DEM via Open-Meteo (a surface model: in towns and forests it can include
-              buildings and trees); sea depth: NOAA ETOPO1 (coarse).
+              {local
+                ? 'Sea level against the ground here, which the ice sheets pressed down and which has moved since: modelled by De Groeve et al. (2022) for the last 26,000 years, and from PaleoMIST (Gowan et al. 2021) before. '
+                : modelled
+                  ? 'Global average sea level, from ocean sediments (Spratt & Lisiecki 2016; Miller et al. 2020). Local land movement is not included. '
+                  : 'Global average sea level (future values are IPCC AR6 medians for intermediate emissions). Local land movement is not included. '}
+              Elevation: Copernicus DEM via Open-Meteo (a surface model: in towns and forests it can
+              include buildings and trees); sea depth: NOAA ETOPO1 (coarse).
             </p>
           </>
         )

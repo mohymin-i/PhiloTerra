@@ -20,6 +20,8 @@ A map you can read through time. At any spot on the globe you should be able to:
   stepping by the day from 1700, the month from 1400, the year from 1 CE and the decade before that.
 - **Pre-history:** from 4 million years ago to 4000 BCE, where fossils of humans and their relatives
   are known from, coloured by species, with stone-tool cultures and radiocarbon-dated sites.
+- **Coastlines of the time:** drawn from models of sea level and ice sheets, and from maps where
+  rivers or people moved the shore, with a note on the map where a coast differed drastically.
 - **The place:** nearby Wikipedia articles and Commons photos, links to its geology, flora and fauna,
   and today's country: languages, capital, currency, population and living standards.
 - **Weather and climate:** the week's forecast, the recorded weather on any day since 1940, with

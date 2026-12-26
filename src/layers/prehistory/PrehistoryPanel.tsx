@@ -88,8 +88,7 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
         BY-SA 4.0), which covers Africa and Eurasia, with early sites of the Americas and Australia
         from their papers, and{' '}
         <ExternalLink href="https://doi.org/10.1038/s41597-022-01118-7">p3k14c</ExternalLink>, whose
-        places in the US and Canada are given by county. The map shows today’s coasts; in the ice
-        ages the sea was lower and the land wider.
+        places in the US and Canada are given by county.
       </p>
     </>
   )
