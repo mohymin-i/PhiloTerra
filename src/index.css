@@ -961,6 +961,28 @@ button.primary.surprise {
   text-align: center;
   line-height: 1.5em;
 }
+/* Whose fossils the pre-history map shows, on one line that scrolls sideways on phones. */
+.species-key {
+  display: flex;
+  gap: 4px 12px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.species-key li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.species-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
 /* Today, Undo, Redo and Hide, at the row's end. */
 .time-actions {
   display: flex;
@@ -1000,6 +1022,11 @@ button.primary.surprise {
   border-left: 3px solid var(--error);
   background: var(--error-soft);
   animation: rise-in var(--dur) var(--ease-out);
+}
+/* That it took the slider to another range. */
+.time-note-switched {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 700px) {

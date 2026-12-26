@@ -40,6 +40,8 @@ export interface LayerDef {
   /** And the reverse: where a present-day place's ground lies on its map (flights go there), if anywhere. */
   mapPosition?: (lat: number, lon: number, year: number) => Promise<LatLon | null>
   Panel?: ComponentType<PanelProps>
+  /** Its section comes first in the panel: it is what the map of its time is about. */
+  leadsPanel?: boolean
   /**
    * Fetches what the layer's first use would otherwise wait for (shared
    * indexes, its code), so the first place opens as fast as later ones. Run

@@ -30,12 +30,3 @@ export function renderTile(
   }
   return out
 }
-
-/** A tile's pixels as a PNG, which MapLibre decodes like any tile. */
-export async function tilePng(pixels: Uint8ClampedArray<ArrayBuffer>): Promise<ArrayBuffer> {
-  const canvas = new OffscreenCanvas(TILE_SIZE, TILE_SIZE)
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error("This browser can't draw map tiles")
-  context.putImageData(new ImageData(pixels, TILE_SIZE, TILE_SIZE), 0, 0)
-  return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()
-}

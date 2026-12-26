@@ -10,7 +10,7 @@ import { useQuery } from '../lib/useQuery'
 import { useNearView } from '../lib/useNearView'
 import { useLastDefined } from '../lib/useLastDefined'
 import { usePresence } from '../lib/usePresence'
-import { layerSupports, pastLayer, type LayerDef } from '../layers/types'
+import { layerSupports, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
 import { useAppStore } from '../state/store'
@@ -55,9 +55,8 @@ export function PlacePanel() {
   if (!place) return null
 
   const panels = active.map(getLayer).filter((l) => l?.Panel && layerSupports(l, year))
-  // When the map shows the Earth of another time, its section leads: it is what the map shows.
-  const past = pastLayer(panels, year)
-  if (past) panels.sort((a, b) => Number(b === past) - Number(a === past))
+  // In deep time and pre-history, the section on what the map shows leads.
+  panels.sort((a, b) => Number(b!.leadsPanel ?? false) - Number(a!.leadsPanel ?? false))
 
   return (
     <aside

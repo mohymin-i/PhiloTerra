@@ -93,6 +93,62 @@ export const CREDITS: Credit[] = [
   },
   { what: 'Wildlife', sources: [{ name: 'iNaturalist', url: 'https://www.inaturalist.org' }] },
   {
+    what: 'Coastlines of other times',
+    sources: [
+      {
+        name: 'De Groeve et al. 2022',
+        url: 'https://doi.org/10.1111/geb.13573',
+        note: 'sea level of the last 26,000 years, CC BY 4.0',
+      },
+      {
+        name: 'PaleoMIST (Gowan et al. 2021)',
+        url: 'https://doi.org/10.1594/PANGAEA.905800',
+        note: 'ice sheets, and sea level to 80,000 years ago, CC BY 4.0',
+      },
+      {
+        name: 'Spratt & Lisiecki 2016',
+        url: 'https://doi.org/10.5194/cp-12-1079-2016',
+        note: 'global sea level to 800,000 years ago',
+      },
+      {
+        name: 'Miller et al. 2020',
+        url: 'https://doi.org/10.1126/sciadv.aaz1346',
+        note: 'global sea level before that',
+      },
+      { name: 'NOAA ETOPO 2022', url: 'https://doi.org/10.25921/fd45-gt74', note: 'heights' },
+      {
+        name: 'Rijksdienst voor het Cultureel Erfgoed',
+        url: 'https://services.rce.geovoorziening.nl/paleogeografischekaarten/wms?request=GetCapabilities&service=WMS',
+        note: 'palaeogeographic maps of the Netherlands, CC BY 4.0',
+      },
+      {
+        name: 'Ancient World Mapping Center',
+        url: 'https://github.com/AWMC/geodata',
+        note: 'ancient gulfs, ODbL 1.0',
+      },
+    ],
+  },
+  {
+    what: 'Early humans',
+    sources: [
+      {
+        name: 'ROCEEH Out of Africa Database (ROAD)',
+        url: 'https://doi.org/10.1371/journal.pone.0289513',
+        note: 'Kandel et al. 2023, CC BY-SA 4.0; as is the selection of it made here',
+      },
+      {
+        name: 'p3k14c',
+        url: 'https://doi.org/10.1038/s41597-022-01118-7',
+        note: 'radiocarbon dates, Bird et al. 2022, CC0',
+      },
+      {
+        name: 'IntCal20, SHCal20 and Marine20',
+        url: 'https://intcal.org',
+        note: 'which turn radiocarbon ages into calendar years',
+      },
+    ],
+  },
+  {
     what: 'Deep time',
     sources: [
       {

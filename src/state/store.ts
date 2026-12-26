@@ -87,6 +87,7 @@ export const DEFAULT_LAYERS = [
   'events',
   'borders',
   'deeptime',
+  'prehistory',
   'species',
   'sealevel',
   'country',

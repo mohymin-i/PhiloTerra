@@ -64,6 +64,14 @@ export function hideBaseLayers(
   }
 }
 
+/** The layer just above the base map's water: what goes under it covers the sea, but no label or road. */
+export function aboveWaterId(map: MlMap): string | undefined {
+  const layers = map.getStyle().layers
+  const ids = baseLayerIds(map)
+  const water = layers.findIndex((l) => l.id === waterLayerId(map))
+  return layers.slice(water + 1).find((l) => ids.has(l.id))?.id
+}
+
 /** The base style's water fill. Layers inserted before it are clipped to the coastline by it. */
 export function waterLayerId(map: MlMap): string | undefined {
   const ids = baseLayerIds(map)

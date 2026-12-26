@@ -12,6 +12,7 @@ import { deepTimeLayer } from './deeptime'
 import { eventsLayer } from './events'
 import { graticuleLayer } from './graticule'
 import { landformsLayer } from './landforms'
+import { prehistoryLayer } from './prehistory'
 import { peopleLayer } from './people'
 import { nightLightsLayer } from './nightlights'
 import { photosLayer } from './photos'
@@ -33,6 +34,7 @@ export const LAYERS: LayerDef[] = [
   peopleLayer,
   eventsLayer,
   bordersLayer,
+  prehistoryLayer,
   deepTimeLayer,
   earthquakesLayer,
   volcanoesLayer,

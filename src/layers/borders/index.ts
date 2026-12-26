@@ -9,8 +9,8 @@ export const bordersLayer: LayerDef = {
   name: 'Historical borders',
   category: 'History',
   description: 'Countries and empires as they were in the selected year.',
-  // All of history until the base map's borders, today's, take over. Before the first
-  // maps (3400 BCE) it still hides today's borders, and says why there are none.
+  // All of history until the base map's borders, today's, take over (pre-history has its
+  // own map). Before the first maps (3400 BCE) it still hides today's borders, and says why there are none.
   supportsYear: (year) => year >= HISTORICAL_MIN_YEAR && year < BORDERS_END,
   Panel: BordersPanel,
   MapLayer: BordersMapLayer,
