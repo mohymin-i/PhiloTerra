@@ -4,7 +4,7 @@ import { borderAt } from '../../data/borders'
 import { articleUrl, searchUrl } from '../../lib/wiki'
 import { formatCalendarYear, formatYear, timeStep } from '../../time/time'
 import type { PanelProps } from '../types'
-import { useBorders } from './useBorders'
+import { BEFORE_BORDERS, useBorders } from './useBorders'
 
 const CLIOPATRIA = 'https://github.com/Seshat-Global-History-Databank/cliopatria'
 
@@ -21,7 +21,7 @@ function yearRange([from, until]: [number, number]): string {
 
 export function BordersPanel({ place, year }: PanelProps) {
   const { period, ...query } = useBorders(year)
-  if (period === null) return <p className="muted small">No border maps for this year.</p>
+  if (period === null) return <p className="muted small">{BEFORE_BORDERS}</p>
   return (
     <QueryStatus query={query} empty="">
       {(borders) => {

@@ -8,15 +8,17 @@ import { BOLD_LABEL_FONT, EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLay
 import type { MapLayerProps } from '../types'
 import { boxesAround, type Box } from '../../lib/polygons'
 import { borderLabels, borderMapData, isModernBorder } from './mapData'
-import { useBorders } from './useBorders'
+import { BEFORE_BORDERS, useBorders } from './useBorders'
 
 const AREA_LAYERS = ['borders-fill', 'borders-line']
 
 export function BordersMapLayer({ map, year }: MapLayerProps) {
   // Load a snapshot once the slider rests, not one for every snapshot a drag crosses.
-  const query = useBorders(useSettledValue(year))
+  const { period, ...query } = useBorders(useSettledValue(year))
   // Keep the previous snapshot on the map until the next one arrives, instead of a blank globe.
-  const data = useLastDefined(query.data)
+  // Before the first maps there is no next one: the map is left without borders.
+  const last = useLastDefined(query.data)
+  const data = period === null ? undefined : last
   const drawn = useMemo(() => (data ? borderMapData(data) : null), [data])
   const view = useViewBox(map)
   const labels = useMemo(() => (drawn ? borderLabels(drawn.polities, view) : EMPTY), [drawn, view])
@@ -104,6 +106,13 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
       },
     },
   ])
+  if (period === null) {
+    return (
+      <div className="map-status panel" role="status">
+        {BEFORE_BORDERS}
+      </div>
+    )
+  }
   return <MapLayerStatus query={query} what="the historical borders" />
 }
 
