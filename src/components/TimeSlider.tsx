@@ -53,6 +53,16 @@ const OPENS: Record<TimeMode, { at: () => number; layer?: string }> = {
   historical: { at: nowYear },
 }
 
+/** Where a mode's range ends, on the side a date beyond it lies. */
+const LIMITS: Record<TimeMode, (beyond: number) => string> = {
+  geologic: () => 'ends 4 million years ago',
+  prehistoric: (y) =>
+    y < HISTORICAL_MIN_YEAR
+      ? 'begins 4 million years ago'
+      : `ends in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}`,
+  historical: () => `begins in ${formatCalendarYear(HISTORICAL_MIN_YEAR)}`,
+}
+
 const PLACEHOLDERS: Record<TimeMode, string> = {
   geologic: '66 Ma, 250 Ma…',
   prehistoric: '8000 BCE, 40 ka…',
@@ -105,26 +115,31 @@ function Timeline({
     (s) => s.timeHistory.future.length > 0 && s.year === s.timeHistory.present,
   )
   const [typed, setTyped] = useState('')
-  // Why the typed date was turned away, and the moment on screen then: the
-  // note goes once the timeline moves on (a drag, Today, Undo).
-  const [turnedAway, setTurnedAway] = useState<{ why: string; year: number } | null>(null)
-  const rejected = turnedAway?.year === year ? turnedAway.why : null
-  const setRejected = (why: string | null) => setTurnedAway(why === null ? null : { why, year })
+  // Why the typed date was turned away, or that it switched the mode, and the
+  // moment on screen then: the note goes once the timeline moves on (a drag, Today, Undo).
+  const [note, setNote] = useState<{ text: string; year: number; switched?: true } | null>(null)
+  const shown = note?.year === year ? note : null
+  const rejected = shown !== null && !shown.switched
+  const setRejected = (why: string | null) => setNote(why === null ? null : { text: why, year })
   const scale = scaleFor(mode)
   const modeToggle = useGlide<HTMLDivElement>(mode)
   const track = useRef<HTMLDivElement>(null)
   useVelocityTilt(track)
   const position = Math.round(scale.toPosition(year) * STEPS)
 
+  /** A link can leave a mode's own map off, and there would be nothing to see. */
+  function showLayerOf(next: TimeMode) {
+    const { layer } = OPENS[next]
+    const { activeLayers, toggleLayer } = useAppStore.getState()
+    if (layer && !activeLayers.includes(layer)) toggleLayer(layer)
+  }
+
   function switchMode(next: TimeMode) {
     if (next === mode) return
     setRejected(null)
-    const { at, layer } = OPENS[next]
-    // A link can leave the mode's own map off, and there would be nothing to see.
-    const { activeLayers, toggleLayer } = useAppStore.getState()
-    if (layer && !activeLayers.includes(layer)) toggleLayer(layer)
+    showLayerOf(next)
     // The mode follows the year: jump to a moment in the new range.
-    setYear(at())
+    setYear(OPENS[next].at())
   }
 
   function submitTyped() {
@@ -141,14 +156,18 @@ function Timeline({
       setRejected('Dates after the year 9999 aren’t available.')
       return
     }
-    // Each mode keeps to its own range: crossing over takes the toggle.
-    if (timeModeOf(y) !== mode) {
-      const other = TIME_MODE_NAMES[timeModeOf(y)]
-      setRejected(`${formatYear(y)} is in ${other}: switch to ${other} to go there.`)
-      return
-    }
     setRejected(null)
     setTyped('')
+    // A date beyond this mode's range takes the slider to the mode it is in, and says so.
+    const next = timeModeOf(y)
+    if (next !== mode) {
+      showLayerOf(next)
+      setNote({
+        text: `Switched from ${TIME_MODE_NAMES[mode]} to ${TIME_MODE_NAMES[next]}: ${TIME_MODE_NAMES[mode]} ${LIMITS[mode](y)}.`,
+        year: y,
+        switched: true,
+      })
+    }
     setYear(y)
   }
 
@@ -183,7 +202,7 @@ function Timeline({
             }}
             placeholder={PLACEHOLDERS[mode]}
             aria-label="Go to date"
-            aria-invalid={rejected !== null}
+            aria-invalid={rejected}
             aria-describedby={rejected ? 'date-rejected' : undefined}
           />
         </form>
@@ -298,9 +317,13 @@ function Timeline({
           </>
         )}
       </div>
-      {rejected && (
-        <p id="date-rejected" className="time-note small" role="alert">
-          {rejected}
+      {shown && (
+        <p
+          id={rejected ? 'date-rejected' : undefined}
+          className={`time-note small${rejected ? '' : ' time-note-switched'}`}
+          role="alert"
+        >
+          {shown.text}
         </p>
       )}
     </div>

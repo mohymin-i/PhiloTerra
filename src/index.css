@@ -1023,6 +1023,11 @@ button.primary.surprise {
   background: var(--error-soft);
   animation: rise-in var(--dur) var(--ease-out);
 }
+/* That it took the slider to another range. */
+.time-note-switched {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
 
 @media (max-width: 700px) {
   .brand {
