@@ -1,4 +1,5 @@
 import { WORLDS_RELEASED } from '../features'
+import { followRandomLink } from '../explore/randomLink'
 import { useWorldStore } from '../worlds/store'
 import { encodeWorld, worldFromHash } from '../worlds/url'
 import { useAppStore } from './store'
@@ -41,6 +42,7 @@ export function startUrlSync(): () => void {
   if (worldFromHash(window.location.hash) !== null) followWorldHash(window.location.hash)
 
   const onHashChange = () => {
+    followRandomLink()
     const s = useAppStore.getState()
     s.goTo(targetFromHash(window.location.hash, s.view))
     followWorldHash(window.location.hash)
