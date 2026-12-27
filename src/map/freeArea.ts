@@ -62,13 +62,12 @@ export function panelPadding(container: HTMLElement): Padding {
   const panel = document.querySelector('.place-panel:not([data-closing])')
   if (!panel) return coveredBy(map, topBar, stack.getBoundingClientRect(), null, null)
   const { position, maxHeight } = getComputedStyle(panel)
-  return coveredBy(
-    map,
-    topBar,
-    stack.getBoundingClientRect(),
-    panel.getBoundingClientRect(),
-    position === 'fixed' ? null : parseFloat(maxHeight),
-  )
+  const stackBox = stack.getBoundingClientRect()
+  const panelBox = panel.getBoundingClientRect()
+  // On the time slider it grows to its own limit, or to what the slider leaves of the stack's.
+  const room = parseFloat(getComputedStyle(stack).maxHeight) - (stackBox.bottom - panelBox.bottom)
+  const sheet = Math.min(parseFloat(maxHeight), Number.isNaN(room) ? Infinity : room)
+  return coveredBy(map, topBar, stackBox, panelBox, position === 'fixed' ? null : sheet)
 }
 
 /** The shorter side of the part of the map the padding leaves free. */

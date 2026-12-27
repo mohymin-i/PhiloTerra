@@ -8,7 +8,7 @@ export const landformsLayer: LayerDef = {
   name: 'Mountains & landforms',
   category: 'Earth',
   description:
-    'Shaded relief, and the names of mountain ranges, deserts, plateaus, plains, valleys, deltas and peninsulas, with notable peaks and their heights (Natural Earth, OpenStreetMap, Mapzen terrain). Tap a name to see what it is.',
+    'Shaded relief, notable peaks, and named ranges, deserts, plains and more. Tap a name to see what it is.',
   // Deep time draws its own relief.
   supportsYear: (year) => year >= PREHISTORY_MIN_YEAR,
   MapLayer: LandformsMapLayer,

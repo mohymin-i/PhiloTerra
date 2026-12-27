@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Map as MlMap } from 'maplibre-gl'
+import { Map as MlMap, type LngLat } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useAppStore, type Place } from '../state/store'
@@ -10,6 +10,7 @@ import { JumpBanner } from '../components/JumpBanner'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
+import { addKeyboardPick } from './keyboardPick'
 import { centreInFreeArea, panelPadding, revealOffset } from './freeArea'
 import { placeMarker } from './placeMarker'
 import { layerSupports, pastLayer } from '../layers/types'
@@ -80,24 +81,25 @@ export function GlobeMap() {
       if (!styleLoaded) setFailed(true)
     })
     tileRetry.current = retryFailedTiles(m, setMissingTiles)
-    m.on('click', (e) => {
-      // Clicks on a layer's dots open that layer's popup instead.
-      const interactive = m.getLayersOrder().filter((id) => id.startsWith(INTERACTIVE_PREFIX))
-      if (interactive.length && m.queryRenderedFeatures(e.point, { layers: interactive }).length) {
-        return
-      }
-      const { lat, lng } = e.lngLat.wrap()
+    const pick = (lngLat: LngLat, byKeyboard = false) => {
+      const { lat, lng } = lngLat.wrap()
       const select = (place: Place) => {
         setClickNote(null)
         useAppStore.getState().setPlace(place)
         // Once the place panel has opened, move the place out from under it (or the slider).
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            const at = m.project(e.lngLat)
+            const at = m.project(lngLat)
             const { clientWidth: width, clientHeight: height } = m.getContainer()
             const covered = panelPadding(m.getContainer())
             const [dx, dy] = revealOffset(at, { width, height }, covered)
             if (dx || dy) m.panBy([dx, dy], { duration: 300 })
+            // On to what was asked for; closing the panel comes back to the map.
+            if (byKeyboard) {
+              document
+                .querySelector<HTMLElement>('.place-panel:not([data-closing])')
+                ?.focus({ preventScroll: true })
+            }
           }),
         )
       }
@@ -118,10 +120,20 @@ export function GlobeMap() {
           setClickNote({ text: "Couldn't work out which place on today's Earth was here.", year })
         },
       )
+    }
+    m.on('click', (e) => {
+      // Clicks on a layer's dots open that layer's popup instead.
+      const interactive = m.getLayersOrder().filter((id) => id.startsWith(INTERACTIVE_PREFIX))
+      if (interactive.length && m.queryRenderedFeatures(e.point, { layers: interactive }).length) {
+        return
+      }
+      pick(e.lngLat)
     })
+    const stopKeyboardPick = addKeyboardPick(m, (at) => pick(at, true))
 
     return () => {
       stopMovingControls()
+      stopKeyboardPick()
       stopMeasuringCredits()
       centring.current?.stop()
       centring.current = null

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  byDate,
   eventAround,
   formatHistoricDate,
   lifespan,
@@ -49,6 +50,24 @@ describe('history dataset', () => {
     expect([1090, 1150, 1210, 1250].map((y) => eventAround(church, y, 20))).toEqual(
       [true, true, true, false], // prettier-ignore
     )
+  })
+
+  it('leaves out dates too vague to say anything about the time', () => {
+    const altare = parseEvent([1, 'Altare della Patria', [1001, 2000], 1, 41.9, 12.5, 40])
+    expect(eventAround(altare, 1492)).toBe(false)
+    // Where time is counted in centuries, a millennium says something.
+    const tomb = parseEvent([2, 'Tomb', [-2999, -2000], 1, 30, 31, 40])
+    expect(eventAround(tomb, -2499)).toBe(true)
+    const church = parseEvent([3, 'Church', [1401, 1500], 1, 41.9, 12.5, 40])
+    expect(eventAround(church, 1492)).toBe(true)
+  })
+
+  it('puts rough dates after close ones', () => {
+    const church = parseEvent([1, 'Church', [1401, 1500], 1, 50, 2, 40])
+    const conclave = parseEvent([2, 'Conclave', 1492, 0, 50, 2, 40])
+    const chapel = parseEvent([3, 'Chapel', [1470, 1479], 1, 50, 2, 40])
+    const names = [church, conclave, chapel].sort(byDate(1492)).map((e) => e.name)
+    expect(names).toEqual(['Chapel', 'Conclave', 'Church'])
   })
 
   it('says how closely a date is known', () => {

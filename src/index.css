@@ -5,7 +5,7 @@
  */
 :root {
   --bg: #1f1f1f;
-  --panel: rgba(24, 24, 24, 0.84);
+  --panel: rgba(24, 24, 24, 0.88);
   --panel-border: #2b2b2b;
   --text: #cccccc;
   --muted: #9d9d9d;
@@ -136,6 +136,11 @@ button[aria-pressed='true'] {
   outline-offset: 2px;
 }
 
+/* The browser's own grey is too faint on the fields. */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 input:not([type]),
 input[type='search'] {
   width: 100%;
@@ -408,6 +413,10 @@ h3 {
   position: absolute;
   inset: 0;
 }
+/* The map's own buttons (z-index 2 in MapLibre's CSS) stay under the panels. */
+.map-root {
+  isolation: isolate;
+}
 /* MapLibre sets position: relative on its container, so size it explicitly. */
 .map-canvas {
   width: 100%;
@@ -572,9 +581,21 @@ h3 {
 .explore-list > * {
   flex-shrink: 0;
 }
-.explore-list h3 {
+.explore-list h2 {
   margin: 12px 0 0;
   padding: 0 8px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.highlight-group summary,
+.layer-group summary {
+  min-height: 40px;
+  margin: 0;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
 }
 /* Notes line up with the headings and the items' text. */
 .explore-list > p {
@@ -671,19 +692,6 @@ button.primary.surprise {
     transform: translateX(250%);
   }
 }
-.layer-list fieldset {
-  border: none;
-  margin: 0;
-  padding: 0;
-}
-.layer-list legend {
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin-bottom: 2px;
-}
 /* Each layer: its name, with what it shows underneath, and a switch. */
 .layer-list label {
   display: flex;
@@ -723,23 +731,17 @@ button.primary.surprise {
 .layer-list {
   width: 360px;
 }
-.layer-list fieldset + fieldset {
+.layer-group + .layer-group {
   border-top: 1px solid var(--divider);
   margin-top: 4px;
-  padding-top: 8px;
+  padding-top: 4px;
 }
-/* Floated, or the browser draws it across the fieldset's top border. */
-.layer-list legend {
-  float: left;
-  width: 100%;
-  padding: 8px 8px 4px;
-}
-.layer-list legend + label {
-  clear: both;
-}
-.layer-list label.unavailable > :not(.layer-text),
-.layer-list label.unavailable .layer-name {
+/* (Its text isn't faded, which would make it too faint to read.) */
+.layer-list label.unavailable > :not(.layer-text) {
   opacity: 0.6;
+}
+.layer-list label.unavailable .layer-name {
+  color: var(--muted);
 }
 
 /* Bottom stack: place panel (on phones) and time slider, which never overlap. */
@@ -853,7 +855,8 @@ button.primary.surprise {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   min-width: 7em;
-  color: var(--accent);
+  /* The accent alone is too faint where a bright map shows through the panel. */
+  color: color-mix(in srgb, var(--accent) 75%, var(--text));
 }
 .time-input {
   flex: 1 1 140px;
@@ -862,6 +865,7 @@ button.primary.surprise {
 .time-input input {
   height: 32px;
   padding-block: 0;
+  text-overflow: ellipsis;
 }
 /* The slider and, while it is dragged, the date riding over its thumb. */
 .time-track {
@@ -1030,8 +1034,15 @@ button.primary.surprise {
 }
 
 @media (max-width: 700px) {
+  /* Out of sight, but still the page's heading for screen readers. */
   .brand {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
@@ -1053,13 +1064,23 @@ button.primary.surprise {
 @media (max-width: 700px) and (min-height: 501px), (max-width: 700px) and (orientation: portrait) {
   .bottom-stack {
     right: calc(var(--gutter) + var(--safe-right));
+    /* On short phones, no higher than the map's buttons (116px with their gaps). */
+    max-height: calc(
+      100dvh - var(--below-top-bar) - 116px - var(--gutter) - var(--attribution-h) - 2px -
+        var(--safe-bottom)
+    );
+    justify-content: flex-end;
   }
-  .place-panel {
+  .bottom-stack > * {
+    flex-shrink: 0;
+  }
+  /* The place panel gives way to the time slider, whose height depends on its mode. */
+  .bottom-stack > .place-panel {
     position: static;
     width: auto;
     max-height: 40vh;
-    /* On short phones, no higher than the map's buttons (104px) over the time slider. */
-    max-height: min(40vh, 100dvh - var(--below-top-bar) - 275px);
+    flex-shrink: 1;
+    min-height: min(160px, 100dvh - var(--below-top-bar) - 275px);
   }
 }
 /* MapLibre's own margin is 10px. */
@@ -1136,7 +1157,6 @@ button.primary.surprise {
   .time-input {
     flex-basis: 80px;
     min-width: 0;
-    text-overflow: ellipsis;
   }
   /* The credits stay on one line (12px from 387px up), clear of the slider's years. */
   .map-root .maplibregl-ctrl-attrib-inner {
@@ -1170,6 +1190,13 @@ button.primary.surprise {
   }
   button {
     min-width: 40px;
+  }
+  /* Segments keep their look in a 40px hit area, reaching past the track. */
+  .toggle button::after,
+  .mode-toggle button::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
   }
   .map-root .maplibregl-ctrl-group button {
     width: 40px;
@@ -1217,18 +1244,69 @@ button.primary.surprise {
   }
   .bottom-stack {
     right: calc(var(--gutter) + var(--safe-right));
+    /* Under the map's row of buttons (52px with their gap); a taller slider scrolls. */
+    max-height: calc(
+      100dvh - var(--below-top-bar) - 52px - var(--gutter) - var(--attribution-h) - 2px -
+        var(--safe-bottom)
+    );
+  }
+  .time-slider {
+    overflow-y: auto;
+  }
+  .time-slider .mode-toggle button {
+    padding-inline: 8px;
   }
   .bottom-stack:has(.place-panel) {
     right: calc(2 * var(--gutter) + var(--panel-w) + var(--safe-right));
   }
-  /* Side by side, above the time slider. */
-  .map-root .maplibregl-ctrl-top-left {
+  /* In a row, above the time slider. */
+  .map-root .maplibregl-ctrl-top-left,
+  .map-root .maplibregl-ctrl-top-left .maplibregl-ctrl-group {
     display: flex;
+  }
+  .map-root .maplibregl-ctrl-top-left .maplibregl-ctrl-group button + button {
+    border-top: 0;
+    border-left: 1px solid var(--divider);
   }
   .time-input {
     flex-basis: 60px;
     min-width: 0;
-    text-overflow: ellipsis;
+  }
+}
+
+/*
+ * A computer's window zoomed far in (400% leaves 320 × 256 px): the place panel
+ * and the time slider share one scrolling column under the top bar.
+ */
+@media (max-width: 560px) and (max-height: 500px) and (hover: hover) {
+  .bottom-stack,
+  .bottom-stack:has(.place-panel) {
+    right: calc(var(--gutter) + var(--safe-right));
+    max-height: calc(
+      100dvh - var(--below-top-bar) - var(--gutter) - var(--attribution-h) - 2px -
+        var(--safe-bottom)
+    );
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+  .bottom-stack > * {
+    flex-shrink: 0;
+  }
+  .bottom-stack > .place-panel {
+    position: static;
+    width: auto;
+    min-height: 0;
+    max-height: calc(100dvh - var(--below-top-bar) - var(--attribution-h) - 24px);
+    flex-shrink: 0;
+    overscroll-behavior: auto;
+  }
+  .time-slider {
+    overflow-y: visible;
+  }
+}
+@media (max-width: 360px) {
+  .time-slider .mode-toggle button {
+    padding-inline: 8px;
   }
 }
 
@@ -1283,6 +1361,9 @@ a {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--divider);
 }
+.show-more {
+  margin-top: 12px;
+}
 .toggle button,
 .mode-toggle button {
   position: relative;
@@ -1292,7 +1373,7 @@ a {
   border: 0;
   border-radius: calc(var(--radius-sm) - 4px);
   background: transparent;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 50%, var(--text));
   padding: 4px 12px;
 }
 @media (hover: hover) {
@@ -1364,6 +1445,39 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The map fills the page: its focus ring goes inside its edge. */
+.map-canvas .maplibregl-canvas:focus-visible {
+  outline-offset: -4px;
+}
+/* What Enter picks while the map has the keyboard focus (keyboardPick.ts). */
+.map-sight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.map-sight::before {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--text);
+  border-radius: var(--radius-pill);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    inset 0 0 0 2px var(--bg);
+  transform: translate(-50%, -50%);
+}
+.map-sight > span {
+  position: absolute;
+  top: 24px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
 /* Map popups and controls in the app's theme. MapLibre's CSS loads later, so
@@ -2092,6 +2206,20 @@ button.primary:disabled {
     max-width: calc(100vw - 2 * (var(--gutter) + 40px) - var(--safe-left) - var(--safe-right));
   }
   .map-status {
+    border-radius: var(--radius-lg);
+  }
+}
+/* Beside the map's buttons, and clear of a place panel at the side of a low window. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app:has(.place-panel) .map-status-stack {
+    left: calc(144px + var(--safe-left));
+    translate: none;
+    max-width: calc(
+      100vw - 144px - var(--panel-w) - 2 * var(--gutter) - var(--safe-left) - var(--safe-right)
+    );
+  }
+  .map-status {
+    max-width: 100%;
     border-radius: var(--radius-lg);
   }
 }

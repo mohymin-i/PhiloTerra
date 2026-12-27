@@ -13,6 +13,10 @@ const MIN_LETTERS = 2
 /** Where the box folds down to its magnifier when not in use (index.css). */
 const FOLDS = '(max-width: 480px)'
 
+/** How many places a search found, in words. */
+const countOf = (n: number, q: string) =>
+  n === 0 ? `No places found for “${q}”.` : n === 1 ? '1 place found.' : `${n} places found.`
+
 /**
  * Place search, as a combobox: results list under the box, arrow keys move
  * through them, Enter picks (the first, if none is highlighted), Escape or a
@@ -97,7 +101,7 @@ export function SearchBox() {
   const activeId = shown && results[active] ? `${listId}-${active}` : undefined
 
   return (
-    <div className="search panel" ref={box}>
+    <div className="search panel" role="search" ref={box}>
       <div className="search-field">
         <SearchIcon />
         <input
@@ -122,6 +126,10 @@ export function SearchBox() {
           onKeyDown={onKeyDown}
         />
       </div>
+      {/* Always on the page, or screen readers can miss what appears in it. */}
+      <p className="sr-only" role="status">
+        {shown && current && 'results' in current && countOf(results.length, q)}
+      </p>
       {shown && current === null && (
         <div className="search-skeleton">
           <Skeleton lines={4} label="Searching…" />
@@ -145,8 +153,8 @@ export function SearchBox() {
         </p>
       )}
       {shown && current && 'results' in current && results.length === 0 && (
-        <p className="search-note muted small" role="status">
-          No places found for “{q}”.
+        <p className="search-note muted small" aria-hidden="true">
+          {countOf(0, q)}
         </p>
       )}
       <ul
