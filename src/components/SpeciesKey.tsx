@@ -6,6 +6,7 @@ import {
   TOOLS_COLOR,
   yearsBefore1950,
 } from '../data/prehistory'
+import { FARMING_COLOR, FARMING_FROM } from '../data/farming'
 import { useQuery } from '../lib/useQuery'
 import { useAppStore } from '../state/store'
 
@@ -36,6 +37,12 @@ export function SpeciesKey({ year }: { year: number }) {
         <li className="muted">
           <span className="species-dot" style={{ background: DATED_COLOR }} />
           Radiocarbon dates
+        </li>
+      )}
+      {year >= FARMING_FROM && (
+        <li className="muted">
+          <span className="species-dot" style={{ background: FARMING_COLOR }} />
+          Farming (western Eurasia only)
         </li>
       )}
     </ul>

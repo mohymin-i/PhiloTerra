@@ -18,6 +18,7 @@ import { INTERACTIVE_PREFIX, pointFeatures, useGeoJsonLayer } from '../../map/us
 import { usePopupOnClick } from '../../map/usePopupOnClick'
 import { isModernBorder } from '../borders/mapData'
 import type { MapLayerProps } from '../types'
+import { FarmingAreas } from './FarmingAreas'
 
 const DATED = `${INTERACTIVE_PREFIX}prehistory-dated`
 const TOOLS = `${INTERACTIVE_PREFIX}prehistory-tools`
@@ -146,6 +147,7 @@ export function PrehistoryMapLayer({ map, year }: MapLayerProps) {
 
   return (
     <>
+      <FarmingAreas map={map} year={year} />
       <MapLayerStatus query={sites} what="fossil and stone-tool sites" />
       <MapLayerStatus query={dated} what="radiocarbon-dated sites" />
     </>
