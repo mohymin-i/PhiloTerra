@@ -340,6 +340,15 @@
       }
 
       /* Moments */
+      .random {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 15px;
+      }
       .moments {
         list-style: none;
         margin: 0;
@@ -561,6 +570,10 @@
           <p class="intro">
             Each link opens the globe at that place and moment, with the right layers already on.
             From there, drag the time slider or click anywhere else on Earth.
+          </p>
+          <p class="random">
+            <a class="button primary" href="app/#random">Random moment</a>
+            <span>One of a hundred, from every part of the world.</span>
           </p>
           <ul class="moments">
             <li>

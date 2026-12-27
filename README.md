@@ -45,7 +45,7 @@ that. Switch it to Pre-history or Deep time to go further back.
   level, Earth at night and the day–night line.
 - **The place today:** Wikipedia's article on its state or province, the articles and photos
   nearby, and the country's languages, capital, currency and living standards.
-- **Wandering:** search, curated highlights, Surprise me, saved views, a link for every view, and
+- **Wandering:** search, curated highlights, a hundred random moments, Surprise me, saved views, a link for every view, and
   Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code
   and Wikipedia, or [one you import](#themes); metric, SI or imperial units (or each quantity on
