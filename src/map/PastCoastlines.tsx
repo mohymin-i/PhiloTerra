@@ -11,7 +11,7 @@ import { interpolate } from '../lib/math'
 import { useQuery } from '../lib/useQuery'
 import { useSettledValue } from '../lib/useSettledValue'
 import { useAppStore } from '../state/store'
-import { aboveWaterId } from './baseLayers'
+import { aboveWaterId, COAST_RASTER_PREFIX } from './baseLayers'
 import { SwapLayers } from './swapLayers'
 import { tilePng } from './tilePng'
 import {
@@ -80,7 +80,7 @@ export function PastCoastlines({ map, year }: { map: MlMap; year: number }) {
     const layers = new SwapLayers(
       map,
       (bp, n, before) => {
-        const id = `coast-model-${n}`
+        const id = `${COAST_RASTER_PREFIX}${n}`
         map.addSource(id, {
           type: 'raster',
           tiles: [`${PROTOCOL}://${bp}/{z}/{x}/{y}`],

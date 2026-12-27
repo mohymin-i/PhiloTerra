@@ -3,8 +3,9 @@ import type { Map as MlMap } from 'maplibre-gl'
 import { MapLayerStatus } from '../../components/ui'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useSettledValue } from '../../lib/useSettledValue'
-import { areaLayerSlot, hideBaseLayers } from '../../map/baseLayers'
+import { hideBaseLayers } from '../../map/baseLayers'
 import { BOLD_LABEL_FONT, EMPTY, useGeoJsonLayer } from '../../map/useGeoJsonLayer'
+import { useAreaSlot } from '../../map/useAreaSlot'
 import type { MapLayerProps } from '../types'
 import { boxesAround, type Box } from '../../lib/polygons'
 import { borderLabels, borderMapData, isModernBorder } from './mapData'
@@ -29,7 +30,7 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
   // Areas and outlines go under the base map's water, which trims the data's
   // coarse coastlines to the real ones (or above a raster overlay that covers
   // it, see areaLayerSlot). Labels go on top.
-  const slot = useAreaSlot(map)
+  const slot = useAreaSlot(map, AREA_LAYERS)
   useGeoJsonLayer(
     map,
     'borders',
@@ -147,17 +148,4 @@ function useViewBox(map: MlMap): Box[] | null {
     }
   }, [map])
   return box
-}
-
-/** `areaLayerSlot`, kept up to date as overlays come and go. */
-function useAreaSlot(map: MlMap): string | undefined {
-  const [slot, setSlot] = useState(() => areaLayerSlot(map, AREA_LAYERS))
-  useEffect(() => {
-    const update = () => setSlot(areaLayerSlot(map, AREA_LAYERS))
-    map.on('styledata', update)
-    return () => {
-      map.off('styledata', update)
-    }
-  }, [map])
-  return slot
 }
