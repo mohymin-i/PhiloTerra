@@ -2081,6 +2081,10 @@ button.primary:disabled {
   position: static;
   translate: none;
 }
+/* What the view jumped to comes first; other notices, but no failures, wait until it has gone. */
+.jump-banner ~ [role='status'] {
+  display: none;
+}
 /* Clear of the map's buttons, which upright phones have at the top right. */
 @media (max-width: 700px) and (min-height: 501px), (max-width: 700px) and (orientation: portrait) {
   .map-status,

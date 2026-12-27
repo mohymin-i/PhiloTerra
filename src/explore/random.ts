@@ -1,10 +1,11 @@
 /**
  * "Surprise me": a random notable event from the self-hosted history
- * dataset (no API calls), mixed with the curated highlights.
+ * dataset (no API calls), mixed with the curated highlights and moments.
  */
 import { eventTile, eventTileKeys, type HistoryEvent } from '../data/history'
 import type { Target } from '../state/store'
 import { DESTINATIONS, destinationTarget } from './destinations'
+import { MOMENTS } from './moments'
 
 /**
  * Eclipses are placed at their point of greatest eclipse, usually open ocean
@@ -37,15 +38,18 @@ export function eventTarget(e: HistoryEvent): Target {
 }
 
 /**
- * Half the time a curated highlight, half the time a random event (or a
- * highlight if five random tiles had nothing suitable). A failed load is an
- * error for the caller to report, not a reason to quietly pick a highlight.
+ * Half the time a curated highlight or moment, half the time a random event (or a
+ * curated one if five random tiles had nothing suitable). A failed load is an
+ * error for the caller to report, not a reason to quietly pick a curated one.
  */
-export async function surprise(random = Math.random): Promise<{ target: Target; title: string }> {
+export async function surprise(
+  random = Math.random,
+): Promise<{ target: Target; title: string; blurb?: string }> {
   if (random() < 0.5) {
     const e = await randomEvent(random)
     if (e) return { target: eventTarget(e), title: e.name }
   }
-  const d = DESTINATIONS[Math.floor(random() * DESTINATIONS.length)]
-  return { target: destinationTarget(d), title: d.title }
+  const curated = [...DESTINATIONS, ...MOMENTS]
+  const d = curated[Math.floor(random() * curated.length)]
+  return { target: destinationTarget(d), title: d.title, blurb: d.blurb }
 }

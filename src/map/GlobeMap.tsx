@@ -6,6 +6,7 @@ import { useAppStore, type Place } from '../state/store'
 import { DEFAULT_VIEW } from '../state/url'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { JumpBanner } from '../components/JumpBanner'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
@@ -237,6 +238,7 @@ function MapChildren({
   // Layers render only their status lines (if any); those stack above the map.
   return (
     <div className="map-status-stack">
+      <JumpBanner />
       {missingTiles > 0 && (
         <div className="map-status panel" role="alert">
           Part of the map couldn't load.{' '}
