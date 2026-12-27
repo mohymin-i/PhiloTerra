@@ -83,11 +83,15 @@ export function waterLayerId(map: MlMap): string | undefined {
     )?.id
 }
 
+/** The rasters painting the coastlines of the time: clear wherever today's coast still holds. */
+export const COAST_RASTER_PREFIX = 'coast-model-'
+
 /**
  * Where an overlay of areas should go so the coasts stay clean: under the
  * base map's water, which trims coarse coastlines to the real ones. A raster
  * overlay (ocean depth, night lights) covers the water and the land, though,
- * so while one is on, the areas go just above the topmost such raster.
+ * so while one is on, the areas go just above the topmost such raster. The
+ * coastlines of the time don't: they repaint only where the coast has moved.
  * `own` are the overlay's layer ids, which never count as the anchor.
  */
 export function areaLayerSlot(map: MlMap, own: readonly string[]): string | undefined {
@@ -95,7 +99,8 @@ export function areaLayerSlot(map: MlMap, own: readonly string[]): string | unde
   const order = map.getLayersOrder()
   let top = -1
   order.forEach((id, i) => {
-    if (!ids.has(id) && map.getLayer(id)?.type === 'raster') top = i
+    if (ids.has(id) || id.startsWith(COAST_RASTER_PREFIX)) return
+    if (map.getLayer(id)?.type === 'raster') top = i
   })
   if (top < 0) return waterLayerId(map)
   return order.slice(top + 1).find((id) => !own.includes(id))

@@ -9,7 +9,7 @@ export const prehistoryLayer: LayerDef = {
   name: 'Early humans',
   category: 'History',
   description:
-    'Where fossils of humans and their relatives, stone tools and radiocarbon-dated camps are known from, 4 million years ago to 4000 BCE (switch the slider to Pre-history).',
+    'Where fossils of humans and their relatives, stone tools and radiocarbon-dated camps are known from, 4 million years ago to 4000 BCE, and how farming spread across western Eurasia (switch the slider to Pre-history).',
   supportsYear: (year) => timeModeOf(year) === 'prehistoric',
   Panel: PrehistoryPanel,
   leadsPanel: true,

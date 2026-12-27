@@ -9,6 +9,7 @@ import {
   spansMoment,
   yearsBefore1950,
 } from '../../data/prehistory'
+import { FARMING_FROM, farmingAt, farmingText, loadFarming } from '../../data/farming'
 import { formatDistance } from '../../lib/units'
 import { useQuery } from '../../lib/useQuery'
 import { useAppStore } from '../../state/store'
@@ -23,6 +24,7 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
   const bp = yearsBefore1950(year)
   const sites = useQuery('prehistory:sites', loadEarlySites)
   const dated = useQuery('prehistory:dated', loadDatedSites)
+  const farming = useQuery(year >= FARMING_FROM ? 'prehistory:farming' : null, loadFarming)
   const within = formatDistance(NEAR_KM, units)
 
   return (
@@ -82,6 +84,14 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
           )
         }}
       </QueryStatus>
+      {year >= FARMING_FROM && (
+        <QueryStatus query={farming} empty="">
+          {(map) => {
+            const area = farmingAt(map, place.lat, place.lon)
+            return area && <p className="small">{farmingText(area, year)}</p>
+          }}
+        </QueryStatus>
+      )}
       <p className="muted small">
         Sources:{' '}
         <ExternalLink href="https://doi.org/10.1371/journal.pone.0289513">ROAD</ExternalLink> (CC
@@ -89,6 +99,16 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
         from their papers, and{' '}
         <ExternalLink href="https://doi.org/10.1038/s41597-022-01118-7">p3k14c</ExternalLink>, whose
         places in the US and Canada are given by county.
+        {year >= FARMING_FROM && (
+          <>
+            {' '}
+            Farming is traced from{' '}
+            <ExternalLink href="https://doi.org/10.5281/zenodo.25379054">
+              Gronenborn, Horejs et al.’s map
+            </ExternalLink>{' '}
+            (CC BY 4.0) of western Eurasia; it also began in other parts of the world.
+          </>
+        )}
       </p>
     </>
   )

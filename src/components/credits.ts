@@ -146,6 +146,11 @@ export const CREDITS: Credit[] = [
         url: 'https://intcal.org',
         note: 'which turn radiocarbon ages into calendar years',
       },
+      {
+        name: 'Expansion of farming in western Eurasia',
+        url: 'https://doi.org/10.5281/zenodo.25379054',
+        note: 'Gronenborn, Horejs, Hoffmann, Börner & Ober (LEIZA/ÖAI) 2027.1, CC BY 4.0; traced from their map',
+      },
     ],
   },
   {

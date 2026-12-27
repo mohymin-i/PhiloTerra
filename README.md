@@ -30,7 +30,7 @@ that. Switch it to Pre-history or Deep time to go further back.
   foundings around that time.
 - **Pre-history:** from 4 million years ago to 4000 BCE, where fossils of early humans and their
   relatives are known from (Neanderthals, Denisovans, _Homo erectus_ and more), with stone-tool
-  cultures and radiocarbon-dated sites.
+  cultures and radiocarbon-dated sites, and how farming spread across western Eurasia from 9600 BCE.
 - **Deep time:** the Earth's continents, seas and mountains from 540 million to 4 million years
   ago, from maps drawn by geologists, with where a place's ground lay
   then and what it was: sea floor, shallow sea, lowland or mountains.
@@ -215,7 +215,9 @@ credited here stay under their providers' licenses and terms.
   selection made from it, is shared under the same license. Early sites of the Americas and
   Australia are from the papers listed in `scripts/lib/prehistorySites.ts`. Radiocarbon dates are
   from [p3k14c](https://doi.org/10.1038/s41597-022-01118-7) (Bird et al. 2022, CC0), calibrated
-  with [IntCal20, SHCal20 and Marine20](https://intcal.org)
+  with [IntCal20, SHCal20 and Marine20](https://intcal.org). The spread of farming is traced from
+  the [map of western Eurasia](https://doi.org/10.5281/zenodo.25379054) by Gronenborn, Horejs,
+  Hoffmann, Börner and Ober (LEIZA/ÖAI, version 2027.1, CC BY 4.0)
 - **Coastlines of other times:** sea level against the ground for the last 26,000 years from
   [De Groeve et al. (2022)](https://doi.org/10.1111/geb.13573) (CC BY 4.0); ice sheets, and sea
   level to 80,000 years ago, from [PaleoMIST](https://doi.org/10.1594/PANGAEA.905800) (Gowan et al.

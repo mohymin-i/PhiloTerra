@@ -4,6 +4,7 @@ import {
   baseLayerIds,
   bottomLayerId,
   areaLayerSlot,
+  COAST_RASTER_PREFIX,
   hideBaseLayers,
   rememberBaseLayers,
   waterLayerId,
@@ -77,8 +78,11 @@ describe('base layers', () => {
     rememberBaseLayers(map)
     const own = ['areas']
     expect(areaLayerSlot(map, own)).toBe('water')
+    // The coastlines of the time leave the water to trim the areas.
+    layers.splice(3, 0, { id: `${COAST_RASTER_PREFIX}1`, type: 'raster' })
+    expect(areaLayerSlot(map, own)).toBe('water')
     // An app raster (ocean depth) below the labels, with the areas already above it.
-    layers.splice(4, 0, { id: 'bathymetry', type: 'raster' }, { id: 'areas', type: 'fill' })
+    layers.splice(5, 0, { id: 'bathymetry', type: 'raster' }, { id: 'areas', type: 'fill' })
     expect(areaLayerSlot(map, own)).toBe('labels')
   })
 })
