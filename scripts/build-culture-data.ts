@@ -9,9 +9,11 @@
  *
  *   node scripts/build-culture-data.ts
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
+import { changedNames, cleanText } from './lib/snapshot.ts'
 
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'culture')
 const QUERY = `SELECT ?iso ?countryLabel ?capitalLabel WHERE {
@@ -76,7 +78,7 @@ async function query(sparql: string): Promise<string> {
  * languages that Wikidata now gives Oslo instead of an English one) → ''
  */
 function text(cell = ''): string {
-  const v = cell.replace(/^"(.*)"(@[\w-]+)?$/, '$1').replace(/\\"/g, '"')
+  const v = cleanText(cell.replace(/^"(.*)"(@[\w-]+)?$/, '$1').replace(/\\"/g, '"'))
   return /^Q\d+$/.test(v) || v.startsWith('<') ? '' : v
 }
 
@@ -181,6 +183,13 @@ for (const [iso, a] of [...byIso].sort()) {
     ...(currencies.partly.length > 0 && { regionalCurrencies: currencies.partly.map(currency) }),
   }
 }
+
+/** Each country's facts on a line, to compare with those shipped now. */
+const facts = (all: Record<string, object>) =>
+  new Map(Object.entries(all).map(([iso, c]) => [iso, JSON.stringify(c)]))
+const shipped = join(OUT, 'countries.json')
+const before = existsSync(shipped) ? JSON.parse(await readFile(shipped, 'utf8')) : {}
+console.log(changedNames('countries', facts(before), facts(countries)))
 
 await mkdir(OUT, { recursive: true })
 await writeFile(join(OUT, 'countries.json'), JSON.stringify(countries))

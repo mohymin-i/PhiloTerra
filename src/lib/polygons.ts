@@ -174,11 +174,14 @@ export function labelPoint(rings: Position[][]): Position {
   if (!(size > 0)) return [minX, minY]
   // Stop refining once a cell can't beat the best point by more than 2% of the part's size.
   const precision = Math.max(x1 - x0, maxY - minY) / 50
+  // Nor start finer than that: a sliver, as clipping to the view can leave, would
+  // take millions of cells as wide as itself.
+  const step = Math.max(size, precision)
 
   const queue = new CellQueue()
-  for (let x = x0; x < x1; x += size) {
-    for (let y = minY; y < maxY; y += size)
-      queue.push(cell(x + size / 2, y + size / 2, size / 2, scaled))
+  for (let x = x0; x < x1; x += step) {
+    for (let y = minY; y < maxY; y += step)
+      queue.push(cell(x + step / 2, y + step / 2, step / 2, scaled))
   }
   let best = cell((x0 + x1) / 2, (minY + maxY) / 2, 0, scaled)
   while (queue.size) {

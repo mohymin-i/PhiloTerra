@@ -41,4 +41,8 @@ describe('colours', () => {
     expect(contrast(darker, page[0])).toBeGreaterThanOrEqual(4.5)
     expect(contrast(darker, page[0])).toBeLessThan(5.2)
   })
+
+  it('refuses a colour padded out to fill the device’s storage', () => {
+    expect(parseColor(`rgb(${'0'.repeat(1000)}16, 16, 16)`)).toBeNull()
+  })
 })

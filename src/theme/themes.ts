@@ -180,7 +180,7 @@ export function parseTheme(json: unknown, id: string): Theme {
     if (value === undefined) continue
     if (typeof value !== 'string' || !parseColor(value)) {
       throw new ThemeError(
-        `“${token}” has to be a colour such as #1f1f1f or rgba(31, 31, 31, 0.9), not ${JSON.stringify(value)}.`,
+        `“${token}” has to be a colour such as #1f1f1f or rgba(31, 31, 31, 0.9), not ${JSON.stringify(value)?.slice(0, 60)}.`,
       )
     }
     merged[token] = value.trim()
