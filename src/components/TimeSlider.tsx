@@ -25,6 +25,7 @@ import {
 } from '../time/time'
 import { periodAt } from '../time/periods'
 import { useGlide } from '../lib/useGlide'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { usePresence } from '../lib/usePresence'
 import { ChevronIcon, RedoIcon, UndoIcon } from './icons'
 import { PeriodBands } from './PeriodBands'
@@ -69,6 +70,9 @@ const PLACEHOLDERS: Record<TimeMode, string> = {
   historical: '1492, 44 BCE, 8 April 2024…',
 }
 
+/** Where the date box is too narrow for examples (index.css); a date it can't read brings them up. */
+const NARROW = '(max-width: 480px)'
+
 /** Arrow keys step through time at its resolution there (a slider step can be shorter). */
 const ARROWS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 
@@ -80,16 +84,27 @@ export function TimeSlider() {
   const hidden = useAppStore((s) => s.timelineHidden)
   // Its button takes the timeline's place once that has gone.
   const { ref, present, closing } = usePresence<HTMLDivElement>(!hidden)
-  return present ? <Timeline panel={ref} closing={closing} /> : <ShowTimeline />
+  // Hiding it and bringing it back swap one button for the other: the focus goes along.
+  const [toggled, setToggled] = useState(false)
+  const setHidden = (hide: boolean) => {
+    setToggled(true)
+    useAppStore.getState().setTimelineHidden(hide)
+  }
+  return present ? (
+    <Timeline panel={ref} closing={closing} focusHide={toggled} onHide={() => setHidden(true)} />
+  ) : (
+    <ShowTimeline focus={toggled} onShow={() => setHidden(false)} />
+  )
 }
 
 /** The hidden timeline: one button, with the date, that brings it back. */
-function ShowTimeline() {
+function ShowTimeline({ focus, onShow }: { focus: boolean; onShow: () => void }) {
   const year = useAppStore((s) => s.year)
   return (
     <button
       className="show-timeline panel"
-      onClick={() => useAppStore.getState().setTimelineHidden(false)}
+      onClick={onShow}
+      autoFocus={focus}
       aria-label={`Show the timeline (${formatYear(year)})`}
     >
       <ChevronIcon up />
@@ -101,13 +116,17 @@ function ShowTimeline() {
 function Timeline({
   panel,
   closing,
+  focusHide,
+  onHide,
 }: {
   panel: RefObject<HTMLDivElement | null>
   closing: boolean
+  focusHide: boolean
+  onHide: () => void
 }) {
   const year = useAppStore((s) => s.year)
   const mode = timeModeOf(year)
-  const { setYear, undoTime, redoTime, setTimelineHidden } = useAppStore.getState()
+  const { setYear, undoTime, redoTime } = useAppStore.getState()
   const canUndo = useAppStore(
     (s) => s.timeHistory.past.length > 0 || s.year !== s.timeHistory.present,
   )
@@ -125,6 +144,7 @@ function Timeline({
   const modeToggle = useGlide<HTMLDivElement>(mode)
   const track = useRef<HTMLDivElement>(null)
   useVelocityTilt(track)
+  const narrow = useMediaQuery(NARROW)
   const position = Math.round(scale.toPosition(year) * STEPS)
 
   /** A link can leave a mode's own map off, and there would be nothing to see. */
@@ -172,8 +192,9 @@ function Timeline({
   }
 
   return (
-    <div
+    <section
       className="time-slider panel"
+      aria-label="Timeline"
       ref={panel}
       data-closing={closing || undefined}
       inert={closing}
@@ -200,7 +221,7 @@ function Timeline({
               setTyped(e.target.value)
               setRejected(null)
             }}
-            placeholder={PLACEHOLDERS[mode]}
+            placeholder={narrow ? 'Go to…' : PLACEHOLDERS[mode]}
             aria-label="Go to date"
             aria-invalid={rejected}
             aria-describedby={rejected ? 'date-rejected' : undefined}
@@ -208,7 +229,14 @@ function Timeline({
         </form>
         <div className="time-actions">
           {mode === 'historical' && !withinDaysOfNow(year, 1) && (
-            <button className="today" onClick={() => setYear(nowYear())}>
+            <button
+              className="today"
+              onClick={() => {
+                // The button goes once it is today: the focus moves to the slider.
+                track.current?.querySelector('input')?.focus()
+                setYear(nowYear())
+              }}
+            >
               Today
             </button>
           )}
@@ -232,7 +260,8 @@ function Timeline({
           </button>
           <button
             className="icon-button"
-            onClick={() => setTimelineHidden(true)}
+            onClick={onHide}
+            autoFocus={focusHide}
             aria-label="Hide the timeline"
             title="Hide the timeline"
           >
@@ -326,6 +355,6 @@ function Timeline({
           {shown.text}
         </p>
       )}
-    </div>
+    </section>
   )
 }

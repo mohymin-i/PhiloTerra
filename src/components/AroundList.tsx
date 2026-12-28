@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import type { QueryResult } from '../lib/useQuery'
 import { formatCalendarYear } from '../time/time'
+import { MoreList } from './MoreList'
 import { QueryStatus, Toggle } from './ui'
 
 const SHOWN = 25
 
 /**
  * A place's dated records (people, events) with an "Around <year>" /
- * "All time" toggle, showing the first 25 of whichever is picked.
+ * "All time" toggle, showing the first 25 of whichever is picked, and more on request.
  */
 export function AroundList<T extends { id: number }>({
   query,
@@ -54,14 +55,14 @@ export function AroundList<T extends { id: number }>({
             )
           }
           return (
-            <ul className="item-list">
-              {list.slice(0, SHOWN).map((x) => (
-                <li key={x.id}>{children(x)}</li>
-              ))}
-              {list.length > SHOWN && (
-                <li className="muted small">and {list.length - SHOWN} more</li>
-              )}
-            </ul>
+            <MoreList
+              key={scope === 'all' ? scope : `${year}`}
+              items={list}
+              first={SHOWN}
+              itemKey={(x) => x.id}
+            >
+              {children}
+            </MoreList>
           )
         }}
       </QueryStatus>
