@@ -17,14 +17,13 @@ import { useSettledValue } from '../../lib/useSettledValue'
 import { flightMs } from '../../map/flight'
 import { placeMarker } from '../../map/placeMarker'
 import { useAppStore } from '../../state/store'
-import { writeUrlState } from '../../state/url'
 import type { Place } from '../almanac'
 import { WorldClient } from '../client'
 import type { ClimateSummary } from '../messages'
 import { climateKey, geologyKey, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
-import { encodeWorld } from '../url'
+import { worldLinkHash } from '../url'
 import { CURRENT_STEP, RIVER_MIN, type CurrentLines } from '../vectors'
 import { AlmanacPanel } from './AlmanacPanel'
 import { HowItWorks } from './HowItWorks'
@@ -362,8 +361,8 @@ function OpenWorld({ params }: { params: WorldParams }) {
   }
 
   async function shareWorld() {
-    const hash = writeUrlState(useAppStore.getState()) + `&w=${encodeWorld(params)}`
-    setNote(await share(`${params.seed}, an invented world`, shareUrl(hash)))
+    // The world alone: the Earth place, view and moment left open are the sharer's own business.
+    setNote(await share(`${params.seed}, an invented world`, shareUrl(worldLinkHash(params))))
   }
 
   return (

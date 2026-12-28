@@ -7,9 +7,11 @@ const BLACK: Rgba = [0, 0, 0, 1]
 const WHITE: Rgba = [255, 255, 255, 1]
 
 const HEX = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
+/** CSS's own white space: `\s` also takes a no-break space, which browsers refuse in a colour. */
+const SPACE = String.raw`[ \t\r\n\f]*`
 const NUMBER = String.raw`(\d+(?:\.\d+)?|\.\d+)`
 const RGB = new RegExp(
-  String.raw`^rgba?\(\s*${NUMBER}\s*,\s*${NUMBER}\s*,\s*${NUMBER}\s*(?:,\s*${NUMBER}\s*)?\)$`,
+  String.raw`^rgba?\(${SPACE}${NUMBER}${SPACE},${SPACE}${NUMBER}${SPACE},${SPACE}${NUMBER}${SPACE}(?:,${SPACE}${NUMBER}${SPACE})?\)$`,
   'i',
 )
 

@@ -1,0 +1,8 @@
+{
+  "name": "philoterra-mapshaper",
+  "private": true,
+  "description": "mapshaper for the dataset builds, apart from the app so that running it doesn't install this. Its lockfile pins every package it runs.",
+  "dependencies": {
+    "mapshaper": "0.8.14"
+  }
+}

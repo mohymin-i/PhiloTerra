@@ -35,6 +35,9 @@ export function encodeWorld(p: WorldParams): string {
   ].join('_')
 }
 
+/** The hash of a link to a world: nothing but the world. */
+export const worldLinkHash = (p: WorldParams): string => `#w=${encodeWorld(p)}`
+
 export type DecodedWorld = { params: WorldParams } | { error: string }
 
 function inRange(name: keyof typeof RANGES, raw: string): number | null {

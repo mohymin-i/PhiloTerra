@@ -6,7 +6,7 @@
  */
 import type { Note, SavedArticle, SavedView } from './service'
 
-/** Longest values kept; keep in step with firestore.rules. */
+/** Longest values kept; keep these, MOST and the sites below in step with firestore.rules. */
 export const LIMITS = {
   title: 500,
   url: 2000,
@@ -15,6 +15,17 @@ export const LIMITS = {
   place: 300,
   note: 20_000,
 } as const
+
+/** Most kept per person, and most changes in a day, so that no one uses up what all share. */
+export const MOST = { articles: 500, notes: 200, writes: 1000 } as const
+
+/** The only sites articles are saved from (src/lib/wiki.ts), and their pictures' one. */
+const ARTICLE_SITES = ['https://en.wikipedia.org/', 'https://www.wikidata.org/']
+const PICTURE_SITE = 'https://upload.wikimedia.org/'
+
+const isArticleUrl = (v: unknown): v is string =>
+  isString(v, LIMITS.url) && ARTICLE_SITES.some((site) => v.startsWith(site))
+const isPicture = (v: unknown): v is string => isString(v, LIMITS.url) && v.startsWith(PICTURE_SITE)
 
 /** An article from English Wikipedia's search, by its page id. */
 export const wikipediaArticleId = (pageId: number) => `enwiki-${pageId}`
@@ -47,9 +58,9 @@ export function readArticle(id: string, data: unknown): SavedArticle | null {
     !isRecord(data) ||
     !view ||
     !isString(data.title, LIMITS.title) ||
-    !isString(data.url, LIMITS.url) ||
+    !isArticleUrl(data.url) ||
     !isOptional(data.description, LIMITS.description) ||
-    !isOptional(data.thumbnail, LIMITS.url) ||
+    !(data.thumbnail === null || isPicture(data.thumbnail)) ||
     !isTime(data.savedAt)
   ) {
     console.warn(`PhiloTerra: skipped saved article ${id}, which can't be read`, data)
@@ -92,15 +103,14 @@ export const fitView = (view: SavedView): SavedView =>
 
 /**
  * An article within the limits, so it isn't turned away: a long title or
- * description is cut short and an over-long thumbnail address left out (a
- * picture without it is still the article). Its own address is kept whole.
+ * description is cut short, and a thumbnail address that is over-long or from
+ * another site left out (without its picture it is still the article). Its own address is kept whole.
  */
 export const fitArticle = (article: SavedArticle): SavedArticle => ({
   ...article,
   title: clip(article.title, LIMITS.title),
   description: article.description === null ? null : clip(article.description, LIMITS.description),
-  thumbnail:
-    article.thumbnail !== null && article.thumbnail.length <= LIMITS.url ? article.thumbnail : null,
+  thumbnail: isPicture(article.thumbnail) ? article.thumbnail : null,
   view: fitView(article.view),
 })
 

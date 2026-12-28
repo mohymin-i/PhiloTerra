@@ -44,15 +44,40 @@ function fasterStart(): Plugin {
   }
 }
 
+/**
+ * The development server opens files in the developer's editor for whoever
+ * asks (`/__open-in-editor`, for its error overlay), without looking at who
+ * does: any website could, or with --host anyone on the network. This lets
+ * through only the app's own page, on this computer. It runs before Vite's
+ * handler, as plugins' middlewares do.
+ */
+export function guardOpenInEditor(): Plugin {
+  return {
+    name: 'guard-open-in-editor',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__open-in-editor', (req, res, next) => {
+        const local = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/.test(req.socket.remoteAddress ?? '')
+        if (local && req.headers['sec-fetch-site'] === 'same-origin') return next()
+        res.statusCode = 403
+        res.end('Only the app itself may open files in the editor.')
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), fasterStart()],
+  plugins: [react(), fasterStart(), guardOpenInEditor()],
   // Relative asset paths so the build works from any folder, static host or
   // native app wrapper (Capacitor/Tauri).
   base: './',
   // MapLibre v6 loads its web worker from a sibling file; pre-bundling
   // moves the main module away from it and the worker fails to load.
   optimizeDeps: { exclude: ['maplibre-gl'] },
+  // Only what the app is made of, not everything in the project's folder
+  // (local settings, reports, .git).
+  server: { fs: { allow: ['index.html', 'src', 'public', 'node_modules'] } },
   build: {
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {

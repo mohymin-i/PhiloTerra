@@ -20,6 +20,7 @@ import {
   withAlpha,
   type Rgba,
 } from './color'
+import { checkReadable } from './readableTheme'
 import { BASE_THEMES, parseTheme, ThemeError, type ColorToken, type Theme } from './themes'
 
 /** Theme files are tens of kilobytes; anything far bigger is some other file. */
@@ -141,21 +142,6 @@ function fromVsCode(
     'chart.series2': shape(builtIn('chart.series2')),
   }
   return Object.fromEntries(Object.entries(result).map(([k, color]) => [k, formatColor(color)]))
-}
-
-/** A theme whose text can't be made out would leave no way back to Settings. */
-function checkReadable(theme: Theme): void {
-  const color = (token: ColorToken) => parseColor(theme.colors[token])!
-  // (A see-through background is judged with the worst behind it.)
-  const background = over(color('background'), inkFor(color('background')))
-  for (const on of [background, over(color('panel.background'), background)]) {
-    const ratio = contrast(over(color('foreground'), on), on)
-    if (ratio < SHAPE_CONTRAST) {
-      throw new ThemeError(
-        `This theme’s text is too faint to read: its contrast is ${ratio.toFixed(1)}:1, and it needs at least ${SHAPE_CONTRAST}:1.`,
-      )
-    }
-  }
 }
 
 /** A theme from a file's text, or a ThemeError saying what is wrong with it. */

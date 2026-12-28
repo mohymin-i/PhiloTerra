@@ -40,7 +40,10 @@ export interface LibraryStore {
   removeArticle: (id: string) => void
   /** A new, empty note at `view`, first in the list; stored once something is written in it. */
   addNote: (view: SavedView) => Note
-  /** Stores a note's new text. Rejects if it can't be stored, leaving the text in the list. */
+  /**
+   * Stores a note's new text. Rejects if it can't be stored, leaving the text
+   * in the list, or with SessionEnded once its person has gone.
+   */
   writeNote: (id: string, text: string) => Promise<void>
   deleteNote: (id: string) => void
   /** Forgets new notes that were never written in, so never stored. */
@@ -51,11 +54,19 @@ export interface LibraryStore {
 
 const OFF = { kind: 'off' } as const
 
+/**
+ * Why a change wasn't stored when its person has signed out since, or someone
+ * else has signed in: nothing of it may show to whoever is there now.
+ */
+export class SessionEnded extends Error {}
+
 export function createLibraryStore(
   account: UseBoundStore<StoreApi<AccountStore>>,
   now: () => number = Date.now,
 ) {
   let userId: string | null = null
+  /** Goes up whenever someone signs in or out, so what was begun before can tell. */
+  let session = 0
   let open: (() => Promise<AccountData>) | null = null
   let opened: Promise<AccountData> | null = null
   /** The last change queued per article or note, so the next one waits for it. */
@@ -72,12 +83,20 @@ export function createLibraryStore(
     return opened
   }
 
-  /** Runs a change after those queued before it for the same key; rejects if it fails. */
+  /**
+   * Runs a change after those queued before it for the same key. Rejects if it
+   * fails, with SessionEnded if its person has gone by then.
+   */
   function queue(key: string, change: (data: AccountData) => Promise<void>): Promise<void> {
-    const forUser = userId
+    const begun = session
     const run = async () => {
-      if (userId !== forUser) throw new Error('Signed out before the change was stored.')
-      await change(await data())
+      if (session !== begun) throw new SessionEnded('Signed out before the change was stored.')
+      try {
+        await change(await data())
+      } catch (error) {
+        if (session === begun) throw error
+        throw new SessionEnded('Signed out before the change failed.', { cause: error })
+      }
     }
     // Only the order matters here: an earlier change's failure goes to whoever made it.
     const next = (queues.get(key) ?? Promise.resolve()).then(run, run)
@@ -87,6 +106,33 @@ export function createLibraryStore(
     }
     next.then(forget, forget)
     return next
+  }
+
+  /**
+   * Queues a change already on show. If it can't be stored, undoes it and
+   * says so, with Try again; not once its person has gone.
+   */
+  function keep(
+    key: string,
+    change: (data: AccountData) => Promise<void>,
+    { undo, what, retry }: { undo: () => void; what: string; retry: () => void },
+  ) {
+    const begun = session
+    queue(key, change).catch((error: unknown) => {
+      // (Someone may have gone since the change failed, too.)
+      if (error instanceof SessionEnded || session !== begun) {
+        console.warn('PhiloTerra: a change was not stored before its person signed out', error)
+        return
+      }
+      undo()
+      console.warn(`PhiloTerra: ${what}`, error)
+      store.getState().report({
+        message: `${what} ${accountErrorDetail(error)}`.trim(),
+        retry: () => {
+          if (session === begun) retry()
+        },
+      })
+    })
   }
 
   const store = create<LibraryStore>((set, get) => ({
@@ -103,12 +149,14 @@ export function createLibraryStore(
       const previous = articles.items.find((a) => a.id === article.id)
       const saved = fitArticle({ ...article, view, savedAt: now() })
       setArticles((items) => [saved, ...items.filter((a) => a.id !== saved.id)])
-      queue(`article:${saved.id}`, (d) => d.putArticle(saved)).catch((error: unknown) => {
-        setArticles((items) => {
-          const rest = items.filter((a) => a !== saved)
-          return previous && !rest.some((a) => a.id === previous.id) ? [previous, ...rest] : rest
-        })
-        failed(`“${article.title}” wasn't saved.`, error, () => get().saveArticle(article, view))
+      keep(`article:${saved.id}`, (d) => d.putArticle(saved), {
+        undo: () =>
+          setArticles((items) => {
+            const rest = items.filter((a) => a !== saved)
+            return previous && !rest.some((a) => a.id === previous.id) ? [previous, ...rest] : rest
+          }),
+        what: `“${article.title}” wasn't saved.`,
+        retry: () => get().saveArticle(article, view),
       })
     },
     removeArticle: (id) => {
@@ -116,9 +164,11 @@ export function createLibraryStore(
       const removed = articles.kind === 'ready' && articles.items.find((a) => a.id === id)
       if (!removed) return
       setArticles((items) => items.filter((a) => a.id !== id))
-      queue(`article:${id}`, (d) => d.deleteArticle(id)).catch((error: unknown) => {
-        setArticles((items) => (items.some((a) => a.id === id) ? items : [removed, ...items]))
-        failed(`“${removed.title}” wasn't removed.`, error, () => get().removeArticle(id))
+      keep(`article:${id}`, (d) => d.deleteArticle(id), {
+        undo: () =>
+          setArticles((items) => (items.some((a) => a.id === id) ? items : [removed, ...items])),
+        what: `“${removed.title}” wasn't removed.`,
+        retry: () => get().removeArticle(id),
       })
     },
     addNote: (view) => {
@@ -149,9 +199,11 @@ export function createLibraryStore(
       if (!deleted) return
       setNotes((items) => items.filter((n) => n.id !== id))
       if (unwritten.delete(id)) return // never stored
-      queue(`note:${id}`, (d) => d.deleteNote(id)).catch((error: unknown) => {
-        setNotes((items) => (items.some((n) => n.id === id) ? items : [deleted, ...items]))
-        failed("The note wasn't deleted.", error, () => get().deleteNote(id))
+      keep(`note:${id}`, (d) => d.deleteNote(id), {
+        undo: () =>
+          setNotes((items) => (items.some((n) => n.id === id) ? items : [deleted, ...items])),
+        what: "The note wasn't deleted.",
+        retry: () => get().deleteNote(id),
       })
     },
     discardEmptyNotes: () => {
@@ -173,20 +225,15 @@ export function createLibraryStore(
       store.setState({ notes: { kind: 'ready', items: change(notes.items) } })
   }
 
-  function failed(what: string, error: unknown, retry: () => void) {
-    console.warn(`PhiloTerra: ${what}`, error)
-    store.getState().report({ message: `${what} ${accountErrorDetail(error)}`.trim(), retry })
-  }
-
   /** Loads a list, unless the person signs out or switches account meanwhile. */
   async function load<T>(
     name: string,
     read: (d: AccountData) => Promise<T[]>,
     show: (listing: Listing<T>) => void,
   ) {
-    const forUser = userId
+    const begun = session
     const update = (listing: Listing<T>) => {
-      if (userId === forUser) show(listing)
+      if (session === begun) show(listing)
     }
     update({ kind: 'loading' })
     try {
@@ -209,20 +256,22 @@ export function createLibraryStore(
       (notes) => store.setState({ notes }),
     )
 
-  /** Loads the lists of whoever signs in, and forgets them on signing out. */
+  /**
+   * Loads the lists of whoever signs in, once their address is confirmed, and
+   * forgets everything of theirs on signing out. One person can also follow
+   * another with no signing out between (done in another tab).
+   */
   function follow(status: AccountStatus) {
-    const user = status.kind === 'signed-in' ? status.user : null
-    if ((user?.id ?? null) === userId) return
-    userId = user?.id ?? null
+    const now = status.kind === 'signed-in' && status.user.verified ? status : null
+    if ((now?.user.id ?? null) === userId) return
+    userId = now?.user.id ?? null
+    session++
+    open = now && (() => now.service.data(now.user))
     opened = null
     queues.clear()
     unwritten.clear()
-    if (status.kind !== 'signed-in') {
-      open = null
-      store.setState({ articles: OFF, notes: OFF, problem: null })
-      return
-    }
-    open = () => status.service.data(status.user)
+    store.setState({ articles: OFF, notes: OFF, problem: null })
+    if (!now) return
     void loadArticles()
     void loadNotes()
   }

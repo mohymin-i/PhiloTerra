@@ -12,7 +12,7 @@
  *
  * The map paints each phase in one flat colour, so a pixel's colour says its
  * phase. The dates, arrows and rivers drawn over the areas, and their soft
- * edges, go to the nearest area. Runs mapshaper through npx.
+ * edges, go to the nearest area. Runs mapshaper (lib/mapshaper.ts).
  */
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
