@@ -19,6 +19,7 @@ This file adds to the root CLAUDE.md for work in this folder.
 - `node scripts/build-borders-data.ts`: rebuild `public/data/borders/` and `src/data/borderPeriods.ts` (Cliopatria, a pinned release, cleaned into a mosaic per period of unchanged borders, as TopoJSON files of consecutive periods; about 2½ hours on 8 cores, each period kept in a temporary file so memory stays near 1.5 GB)
 - mapshaper (borders, farming, coastlines, country shapes) runs from `scripts/mapshaper/`, a package with its own lockfile, installed on first use with `npm ci --ignore-scripts` (`scripts/lib/mapshaper.ts`): never through `npx`, which would run packages no lockfile pins. To update it, change the version there and run `npm install --ignore-scripts` in that folder
 - Download over HTTPS only, and check hand-fetched files against a pinned hash before opening them (`scripts/lib/checksum.ts`)
+- Text from Wikidata goes through `cleanText`, and the history and culture builds compare themselves with the shipped files (`scripts/lib/snapshot.ts`): they stop if over a tenth is gone (a cut-off answer), and list what was renamed: read the list for vandalism before committing
 - The build scripts fetch through `scripts/lib/fetchRetry.ts` (retries, then fails loudly) and must not default missing source fields: store `null` or throw.
 
 ## Gotchas
