@@ -43,8 +43,9 @@ that. Switch it to Pre-history or Deep time to go further back.
   snowfall shown apart), climate projections, typical monthly climate and the sea state.
 - **The planet:** earthquakes, volcanoes, wildlife, ocean depth, elevation and past and future sea
   level, Earth at night and the day–night line.
-- **The place today:** Wikipedia's article on its state or province, the articles and photos
-  nearby, and the country's languages, capital, currency and living standards.
+- **The place:** Wikipedia's article on the state or empire that held it in the year shown, followed
+  by the one on its state or province today; the articles and photos nearby, and the country's
+  languages, capital, currency and living standards.
 - **Wandering:** search, curated highlights, a hundred random moments, Surprise me, saved views, a link for every view, and
   Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code

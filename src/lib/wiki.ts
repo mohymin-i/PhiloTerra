@@ -127,15 +127,15 @@ export interface NearbyChoice {
 /**
  * Splits articles (nearest first) into the nearest few worth reading, the
  * rest, and the stubs. An article whose length isn't known isn't known to be
- * a stub, so it is kept with the others. `skip` leaves out an article shown
- * elsewhere (the region's own).
+ * a stub, so it is kept with the others. `skip` leaves out articles shown
+ * elsewhere, by page id (the region's own, the historical state's).
  */
 export function chooseNearby(
   articles: Article[],
-  skip?: number,
+  skip: readonly number[] = [],
   count = RECOMMENDED_NEARBY,
 ): NearbyChoice {
-  const shown = articles.filter((a) => a.pageId !== skip)
+  const shown = articles.filter((a) => !skip.includes(a.pageId))
   const isShort = (a: Article) => a.words !== undefined && a.words < SHORT_ARTICLE_WORDS
   const long = shown.filter((a) => !isShort(a))
   return {
@@ -145,13 +145,17 @@ export function chooseNearby(
   }
 }
 
-/** The English Wikipedia article on the state or province a place lies in, or on its country. */
-export interface RegionArticle {
+/** An English Wikipedia article, without a place of its own. */
+export interface TitledArticle {
   pageId: number
   title: string
   description?: string
   url: string
   thumbnail?: string
+}
+
+/** The article on the state or province a place lies in, or on its country. */
+export interface RegionArticle extends TitledArticle {
   /** Whether it is the state's (or province's) article, or the country's, for want of one. */
   level: 'state' | 'country'
 }
@@ -242,24 +246,36 @@ export async function regionArticle(
   const own = candidates.find((id) => enwiki(id) && isCalled(entities[id], name!))
   const title = own ? enwiki(own) : enwiki(country)
   if (!title) return null
+  const article = await articleByTitle(title)
+  return article && { ...article, level: own ? 'state' : 'country' }
+}
 
+/**
+ * The English Wikipedia article with a title, following redirects (articles
+ * get renamed; the link goes to the section, where a redirect names one).
+ * Null if there is none.
+ */
+export async function articleByTitle(title: string): Promise<TitledArticle | null> {
   const info = queryUrl(WIKIPEDIA_API, {
     titles: title,
+    redirects: '1',
     prop: 'pageimages|description|info',
     inprop: 'url',
     piprop: 'thumbnail',
     pithumbsize: '120',
   })
-  type Res = { query?: { pages: (Omit<GeoPage, 'coordinates'> & { missing?: boolean })[] } }
-  const page = (await fetchWiki<Res>(info, { ttlMs: 7 * DAY })).query?.pages[0]
-  if (!page || page.missing) return null
+  type Page = Omit<GeoPage, 'coordinates'> & { missing?: boolean; invalid?: boolean }
+  type Res = { query?: { redirects?: { tofragment?: string }[]; pages?: Page[] } }
+  const { query } = await fetchWiki<Res>(info, { ttlMs: 7 * DAY })
+  const page = query?.pages?.[0]
+  if (!page || page.missing || page.invalid) return null
+  const section = query?.redirects?.at(-1)?.tofragment
   return {
     pageId: page.pageid,
     title: page.title,
     description: page.description,
-    url: page.fullurl,
+    url: section ? articleUrl(page.title, section) : page.fullurl,
     thumbnail: page.thumbnail?.source,
-    level: own ? 'state' : 'country',
   }
 }
 

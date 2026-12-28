@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fetcher from './fetcher'
-import { checkWikimedia, nearbyArticles, regionArticle } from './wiki'
+import { articleByTitle, checkWikimedia, nearbyArticles, regionArticle } from './wiki'
 
 vi.mock('./fetcher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./fetcher')>()),
@@ -29,6 +29,8 @@ interface FakeWiki {
   regions: Item[]
   /** Wikipedia pages by title; any other title is missing. */
   pages: Record<string, { pageid: number; description?: string }>
+  /** Titles that redirect to another page, or to a section of it. */
+  redirects?: Record<string, { to: string; tofragment?: string }>
   /** Pages around a point, for geosearch. */
   nearby?: { pageid: number; title: string; lat?: number; lon?: number }[]
   /** Word counts by page id; pages not here aren't in the search index. */
@@ -82,13 +84,18 @@ function serve(world: FakeWiki) {
       return { entities }
     }
     if (u.host === 'en.wikipedia.org' && q.titles) {
-      const page = world.pages[q.titles]
+      // Another language's title gets no page, only where it leads.
+      if (/^[a-z]{2}:/.test(q.titles)) return { query: { interwiki: [{ title: q.titles }] } }
+      const redirect = q.redirects ? world.redirects?.[q.titles] : undefined
+      const title = redirect?.to ?? q.titles
+      const page = world.pages[title]
       return {
         query: {
+          ...(redirect && { redirects: [{ from: q.titles, ...redirect }] }),
           pages: [
             page
-              ? { ...page, title: q.titles, fullurl: `https://en.wikipedia.org/wiki/${q.titles}` }
-              : { title: q.titles, missing: true },
+              ? { ...page, title, fullurl: `https://en.wikipedia.org/wiki/${title}` }
+              : { title, missing: true },
           ],
         },
       }
@@ -313,6 +320,34 @@ describe("a place's state or province article", () => {
       pages,
     })
     expect(await regionArticle('Punjab', 'IN')).toBeNull()
+  })
+})
+
+describe('an article by its title', () => {
+  it('follows a redirect, to its section where it names one', async () => {
+    serve({
+      countries: {},
+      regions: [],
+      pages: { 'Pratihara dynasty': { pageid: 1 }, 'Later Kingdom': { pageid: 2 } },
+      redirects: {
+        'Gurjara-Pratihara Dynasty': { to: 'Pratihara dynasty' },
+        'Early Kingdom': { to: 'Later Kingdom', tofragment: 'Early period' },
+      },
+    })
+    expect(await articleByTitle('Gurjara-Pratihara Dynasty')).toMatchObject({
+      pageId: 1,
+      title: 'Pratihara dynasty',
+    })
+    expect(await articleByTitle('Early Kingdom')).toMatchObject({
+      title: 'Later Kingdom',
+      url: 'https://en.wikipedia.org/wiki/Later_Kingdom#Early_period',
+    })
+  })
+
+  it('is null where there is none', async () => {
+    serve({ countries: {}, regions: [], pages: {} })
+    expect(await articleByTitle('No such state')).toBeNull()
+    expect(await articleByTitle('id:Kesultanan Sambaliung')).toBeNull()
   })
 })
 
