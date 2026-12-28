@@ -7,7 +7,7 @@ import { usePresence } from '../lib/usePresence'
 import { useAppStore } from '../state/store'
 import { targetFromHash, writeUrlState } from '../state/url'
 import { formatYear } from '../time/time'
-import { DESTINATIONS, destinationTarget } from '../explore/destinations'
+import { destinationTarget, HIGHLIGHTS } from '../explore/destinations'
 import { useBanner } from '../explore/banner'
 import { surprise } from '../explore/random'
 import { useWorldStore } from '../worlds/store'
@@ -37,6 +37,12 @@ export function ExploreMenu() {
   const [note, setNote] = useState('')
   const goTo = useAppStore((s) => s.goTo)
 
+  /** Closes the menu once something in it was picked, with the focus back on its button. */
+  function close() {
+    menu.current?.querySelector<HTMLElement>(':scope > button')?.focus()
+    setOpen(false)
+  }
+
   function update(list: Bookmark[]) {
     setBookmarks(list)
     if (!saveBookmarks(list))
@@ -50,7 +56,7 @@ export function ExploreMenu() {
       const { target, title, blurb } = await surprise()
       goTo(target)
       showBanner({ title, blurb })
-      setOpen(false)
+      close()
     } catch (e) {
       console.warn('PhiloTerra: no random event', e)
       setSurpriseFailed(true)
@@ -68,7 +74,7 @@ export function ExploreMenu() {
 
   function openBookmark(b: Bookmark) {
     goTo(targetFromHash(b.hash, useAppStore.getState().view))
-    setOpen(false)
+    close()
   }
 
   return (
@@ -113,7 +119,7 @@ export function ExploreMenu() {
             </button>
           )}
 
-          <h3>Saved views</h3>
+          <h2>Saved views</h2>
           <button onClick={saveCurrent}>Save this view</button>
           {note && <p className="muted small">{note}</p>}
           {bookmarks.length === 0 ? (
@@ -145,24 +151,33 @@ export function ExploreMenu() {
             </ul>
           )}
 
-          <h3>Highlights</h3>
-          <ul>
-            {DESTINATIONS.map((d) => (
-              <li key={d.id}>
-                <button
-                  className="menu-item"
-                  onClick={() => {
-                    goTo(destinationTarget(d))
-                    showBanner({ title: d.title })
-                    setOpen(false)
-                  }}
-                >
-                  <span>{d.title}</span>
-                  <span className="muted small">{d.blurb}</span>
-                </button>
-              </li>
+          <h2>Highlights</h2>
+          <div>
+            {HIGHLIGHTS.map(({ name, destinations }, i) => (
+              <details key={name} className="highlight-group" open={i === 0}>
+                <summary>
+                  {name} <span className="muted small">{destinations.length}</span>
+                </summary>
+                <ul>
+                  {destinations.map((d) => (
+                    <li key={d.id}>
+                      <button
+                        className="menu-item"
+                        onClick={() => {
+                          goTo(destinationTarget(d))
+                          showBanner({ title: d.title })
+                          close()
+                        }}
+                      >
+                        <span>{d.title}</span>
+                        <span className="muted small">{d.blurb}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </div>

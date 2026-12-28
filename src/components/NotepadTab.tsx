@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { accountErrorDetail } from '../account/errors'
-import { useLibrary, viewLabel, viewNow } from '../account/library'
+import { SessionEnded, useLibrary, viewLabel, viewNow } from '../account/library'
 import { LIMITS } from '../account/records'
 import type { Note } from '../account/service'
-import { useAccountStore } from '../account/store'
+import { canKeep, useAccountStore } from '../account/store'
 import { ListingStatus, SignInPrompt, ViewLink } from './AccountParts'
 import { HoldButton } from './HoldButton'
 
@@ -12,7 +12,7 @@ const SAVE_AFTER_MS = 800
 
 /** The account dialog's Notepad tab: notes, each kept with where and when it was begun. */
 export function NotepadTab() {
-  const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
+  const allowed = useAccountStore(canKeep)
   const notes = useLibrary((s) => s.notes)
   const addNote = useLibrary((s) => s.addNote)
   // The note just made, to type in at once.
@@ -21,7 +21,7 @@ export function NotepadTab() {
   // New notes left empty last time are dropped, as they were never stored.
   useEffect(() => useLibrary.getState().discardEmptyNotes(), [])
 
-  if (!signedIn)
+  if (!allowed)
     return (
       <SignInPrompt>
         Jot down notes as you explore. Each keeps the place and moment it was begun at, and is there
@@ -84,6 +84,8 @@ const NoteCard = memo(function NoteCard({ note, focus }: { note: Note; focus: bo
           if (mounted.current && unsaved.current === null) setSave('saved')
         },
         (error: unknown) => {
+          // Not for whoever is signed in now to see, nor to store.
+          if (error instanceof SessionEnded) return
           // Kept to send again, unless newer text is waiting.
           unsaved.current ??= value
           if (mounted.current) {
@@ -202,7 +204,9 @@ function reportUnsaved(id: string, text: string, error: unknown) {
       useLibrary
         .getState()
         .writeNote(id, text)
-        .catch((e: unknown) => reportUnsaved(id, text, e))
+        .catch((e: unknown) => {
+          if (!(e instanceof SessionEnded)) reportUnsaved(id, text, e)
+        })
     },
   })
 }

@@ -37,6 +37,15 @@ describe('imported themes', () => {
     warn.mockRestore()
   })
 
+  it('leave out one saved before its text was found to be unreadable', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const colors = { ...harbour.colors, background: 'rgba(0, 0, 0, 0)', foreground: '#000' }
+    saveThemes([{ ...harbour, colors }])
+    expect(loadThemes()).toEqual([])
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
   it('replace the one of the same name', () => {
     const edited = { ...harbour, type: 'light' } as Theme
     const other = { ...harbour, id: 'imported:Other' }

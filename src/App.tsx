@@ -23,8 +23,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <GlobeMap />
-      <div className="top-bar">
+      <main>
+        <GlobeMap />
+      </main>
+      <header className="top-bar">
         <h1 className="brand">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
           PhiloTerra
@@ -34,7 +36,7 @@ export default function App() {
         <LayerMenu />
         {ACCOUNTS_RELEASED && <AccountMenu />}
         <SettingsMenu />
-      </div>
+      </header>
       {ACCOUNTS_RELEASED && <AccountProblem />}
       <div className="bottom-stack">
         <PlaceHint />

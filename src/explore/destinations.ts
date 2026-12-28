@@ -4,7 +4,13 @@
  * Dates are Gregorian, like everywhere in the app: events that historians
  * date in the Julian calendar are entered that way and converted.
  */
-import { fromJulianCalendar, gregorianYear, maToYear, nowYear } from '../time/time'
+import {
+  fromJulianCalendar,
+  gregorianYear,
+  HISTORICAL_MIN_YEAR,
+  maToYear,
+  nowYear,
+} from '../time/time'
 import type { Target } from '../state/store'
 
 export interface Destination {
@@ -259,3 +265,15 @@ export function destinationTarget(d: Destination): Target {
     activeLayers: d.layers,
   }
 }
+
+const isIn = (from: number, to: number) => (d: Destination) =>
+  d.when !== 'now' && d.when >= from && d.when < to
+
+/** The highlights by when they are, as the Explore menu groups them. */
+export const HIGHLIGHTS = [
+  { name: 'The ancient world', has: isIn(HISTORICAL_MIN_YEAR, 500) },
+  { name: '500 to 1500', has: isIn(500, 1500) },
+  { name: 'Since 1500', has: isIn(1500, Infinity) },
+  { name: 'Before history', has: isIn(-Infinity, HISTORICAL_MIN_YEAR) },
+  { name: 'Today', has: (d: Destination) => d.when === 'now' },
+].map(({ name, has }) => ({ name, destinations: DESTINATIONS.filter(has) }))

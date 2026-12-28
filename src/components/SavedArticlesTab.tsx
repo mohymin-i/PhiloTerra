@@ -1,16 +1,16 @@
 import { useLibrary } from '../account/library'
-import { useAccountStore } from '../account/store'
+import { canKeep, useAccountStore } from '../account/store'
 import { ListingStatus, SignInPrompt, ViewLink } from './AccountParts'
 import { ExternalLink } from './ui'
 import { CloseIcon } from './icons'
 
 /** The account dialog's Saved articles tab: what was saved, newest first. */
 export function SavedArticlesTab() {
-  const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
+  const allowed = useAccountStore(canKeep)
   const articles = useLibrary((s) => s.articles)
   const removeArticle = useLibrary((s) => s.removeArticle)
 
-  if (!signedIn)
+  if (!allowed)
     return (
       <SignInPrompt>
         Keep the Wikipedia articles you come across, to read later on any device you sign in on.

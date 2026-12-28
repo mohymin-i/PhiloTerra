@@ -4,6 +4,22 @@
  * Firestore. This reads it without importing Firebase, so the main bundle
  * stays without the SDK.
  */
+import { MOST } from './records'
+
+/** Codes for a person having reached one of the limits in MOST. */
+export const LIMIT_CODES = {
+  articles: 'philoterra/too-many-articles',
+  notes: 'philoterra/too-many-notes',
+  writes: 'philoterra/too-many-changes',
+} as const satisfies Record<keyof typeof MOST, string>
+
+export class LimitError extends Error {
+  readonly code: string
+  constructor(limit: keyof typeof MOST) {
+    super(`The limit of ${MOST[limit]} ${limit} is reached.`)
+    this.code = LIMIT_CODES[limit]
+  }
+}
 
 /** Firebase's code for an error, or null for any other error. */
 export function accountErrorCode(error: unknown): string | null {
@@ -21,8 +37,6 @@ const MESSAGES: Record<string, string> = {
   'auth/invalid-email': "That isn't an email address. Check it for typos.",
   'auth/missing-email': 'Enter your email address.',
   'auth/missing-password': 'Enter your password.',
-  'auth/email-already-in-use':
-    'There is already an account with this email address. Sign in to it, or reset its password if you have forgotten it.',
   'auth/weak-password': 'Choose a longer password, of at least 6 characters.',
   // Firebase gives the same answer for an unknown email and a wrong password, so neither is given away.
   'auth/invalid-credential': WRONG_PASSWORD,
@@ -51,6 +65,13 @@ const MESSAGES: Record<string, string> = {
   'permission-denied': DATABASE,
   'not-found': DATABASE,
   'failed-precondition': DATABASE,
+  // Two devices kept changing the same thing at once.
+  aborted: 'Something else was being saved at the same time. Try again.',
+  // PhiloTerra's own limits per person (firestore.ts).
+  [LIMIT_CODES.articles]: `You can keep up to ${MOST.articles} articles. Remove some you no longer need first.`,
+  [LIMIT_CODES.notes]: `You can keep up to ${MOST.notes} notes. Delete some you no longer need first.`,
+  [LIMIT_CODES.writes]:
+    'You have made as many changes as one account can in a day. Try again tomorrow.',
 }
 
 /** A password that isn't the account's, when the email address is already known. */

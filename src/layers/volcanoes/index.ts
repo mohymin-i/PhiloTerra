@@ -7,7 +7,7 @@ export const volcanoesLayer: LayerDef = {
   name: 'Volcanoes',
   category: 'Earth',
   description:
-    'Volcanoes active in the last 12,000 years: large red ones erupting in the year shown, red ones in the century before (Smithsonian GVP).',
+    'Active in the last 12,000 years (Smithsonian GVP). Red: erupted in the century before; large: that year.',
   supportsYear: (year) => year >= -12_000,
   Panel: VolcanoesPanel,
   MapLayer: VolcanoesMapLayer,

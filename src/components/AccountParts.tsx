@@ -4,17 +4,23 @@ import { useAccountDialog } from '../account/dialog'
 import { accountErrorDetail } from '../account/errors'
 import { goToView, useLibrary, viewLabel, type Listing } from '../account/library'
 import type { SavedView } from '../account/service'
+import { useAccountStore } from '../account/store'
 import { Skeleton } from './ui'
 
-/** A tab that needs an account, signed out: what it does, and a way to sign in. */
+/** A tab that needs an account, without one (or its address not yet confirmed): what it does, and the way to it. */
 export function SignInPrompt({ children }: { children: ReactNode }) {
   const show = useAccountDialog((s) => s.show)
+  const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
   return (
     <>
       <p>{children}</p>
-      <p className="muted small">It needs an account, which is free.</p>
+      <p className="muted small">
+        {signedIn
+          ? 'Your email address has to be confirmed first.'
+          : 'It needs an account, which is free.'}
+      </p>
       <button className="account-button" onClick={() => show('account')}>
-        Sign in or create an account
+        {signedIn ? 'Confirm your email address' : 'Sign in or create an account'}
       </button>
     </>
   )

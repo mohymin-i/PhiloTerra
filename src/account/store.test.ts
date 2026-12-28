@@ -3,7 +3,7 @@ import type { AccountService, AccountUser } from './service'
 import { createAccountStore, resumeAccount } from './store'
 
 const saved = new Map<string, string>()
-const ADA: AccountUser = { id: 'u1', email: 'ada@example.org' }
+const ADA: AccountUser = { id: 'u1', email: 'ada@example.org', verified: true }
 
 /** A stand-in for Firebase: `emit` plays the saved session being read, or a sign-in or out. */
 function fakeService() {
@@ -20,6 +20,8 @@ function fakeService() {
     signUp: vi.fn(),
     signIn: vi.fn(),
     signOut: vi.fn(),
+    sendVerification: vi.fn(),
+    checkVerified: vi.fn(),
     sendPasswordReset: vi.fn(),
     deleteAccount: vi.fn(),
     data: vi.fn(),

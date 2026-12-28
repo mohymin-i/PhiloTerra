@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
 
 const BASE =
-  'http://thredds.northwestknowledge.net:8080/thredds/dodsC/TERRACLIMATE_ALL/climatology/TerraClimate_19912020'
+  'https://thredds.northwestknowledge.net/thredds/dodsC/TERRACLIMATE_ALL/climatology/TerraClimate_19912020'
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'climate')
 
 const SRC_ROWS = 4320
@@ -26,11 +26,15 @@ const COLS = SRC_COLS / STRIDE // 720
 /** Cells per tile side: 20 cells of 0.5° = 10°. */
 const TILE_CELLS = 20
 
-/** Packed integer → physical value (from the dataset's attributes). */
+/**
+ * Packed integer → physical value (from the dataset's attributes), and the
+ * range a monthly mean can lie in on Earth (°C, mm), with room to spare:
+ * anything beyond it isn't climate, so the build stops.
+ */
 const VARS = {
-  tmax: { scale: 0.1, offset: -73, fill: -32768 },
-  tmin: { scale: 0.1, offset: -73, fill: -32768 },
-  ppt: { scale: 0.1, offset: 0, fill: -2147483648 },
+  tmax: { scale: 0.1, offset: -73, fill: -32768, min: -80, max: 60 },
+  tmin: { scale: 0.1, offset: -73, fill: -32768, min: -90, max: 50 },
+  ppt: { scale: 0.1, offset: 0, fill: -2147483648, min: 0, max: 5000 },
 } as const
 type Var = keyof typeof VARS
 
@@ -38,7 +42,7 @@ type Var = keyof typeof VARS
 async function month(v: Var, m: number): Promise<Float32Array> {
   const url = `${BASE}_${v}.nc.ascii?${v}[${m}:1:${m}][0:${STRIDE}:${SRC_ROWS - 1}][0:${STRIDE}:${SRC_COLS - 1}]`
   const text = await (await fetchWithRetry(url)).text()
-  const { scale, offset, fill } = VARS[v]
+  const { scale, offset, fill, min, max } = VARS[v]
   const grid = new Float32Array(ROWS * COLS).fill(NaN)
   let rows = 0
   for (const line of text.split('\n')) {
@@ -47,7 +51,11 @@ async function month(v: Var, m: number): Promise<Float32Array> {
     const r = Number(match[1])
     match[2].split(', ').forEach((s, c) => {
       const raw = Number(s)
-      if (raw !== fill) grid[r * COLS + c] = raw * scale + offset
+      if (raw === fill) return
+      const value = raw * scale + offset
+      if (!(value >= min && value <= max))
+        throw new Error(`${v} month ${m}, row ${r}, column ${c}: ${s} (${value}) can't be right`)
+      grid[r * COLS + c] = value
     })
     rows++
   }

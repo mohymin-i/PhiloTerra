@@ -2,13 +2,17 @@ rules_version = '2';
 
 // Who may read and write what in PhiloTerra's account database: each person's
 // saved articles and notes (src/account/firestore.ts), theirs alone. Nothing
-// else is open. The size limits are LIMITS in src/account/records.ts: keep the
-// two in step. Publish these in the Firebase console, under Firestore
+// else is open. The limits are LIMITS and MOST in src/account/records.ts, and
+// the ids and sites are its too: keep the two in step. Publish these in the Firebase console, under Firestore
 // Database › Rules (README, "Accounts").
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      // Anyone can sign up with anyone's address, so nothing is kept until it
+      // is confirmed: else its owner could find someone else's things there.
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
     }
 
     function isText(value, max) {
@@ -37,8 +41,10 @@ service cloud.firestore {
       return hasFields(data, ['title', 'url', 'description', 'thumbnail', 'view', 'savedAt'])
         && isText(data.title, 500)
         && isText(data.url, 2000)
+        && data.url.matches('https://(en[.]wikipedia|www[.]wikidata)[.]org/.*')
         && isOptionalText(data.description, 1000)
         && isOptionalText(data.thumbnail, 2000)
+        && (data.thumbnail == null || data.thumbnail.matches('https://upload[.]wikimedia[.]org/.*'))
         && isView(data.view)
         && data.savedAt is number;
     }
@@ -51,14 +57,71 @@ service cloud.firestore {
         && data.updatedAt is number;
     }
 
+    // What one person keeps and changes is counted in users/{userId}, so that
+    // no one can use up the free plan's quota, which everyone shares. Each
+    // change comes with its count in the same commit: `last` names the one
+    // document changed, and `at` is the time of the commit, so an earlier
+    // count can't stand for a new change.
+    function isCounted(userId, item) {
+      let usage = getAfter(/databases/$(database)/documents/users/$(userId)).data;
+      return usage.last == item && usage.at == request.time;
+    }
+
+    function isUsage(userId, usage, before) {
+      let kind = usage.last.split('/')[0];
+      let item = /databases/$(database)/documents/users/$(userId)/$(kind)/$(usage.last.split('/')[1]);
+      let had = exists(item) ? 1 : 0;
+      let kept = existsAfter(item) ? 1 : 0;
+      return hasFields(usage, ['articles', 'notes', 'writes', 'since', 'at', 'last'])
+        && usage.at == request.time
+        && kind in ['articles', 'notes']
+        && usage.articles == before.articles + (kind == 'articles' ? kept - had : 0)
+        && usage.notes == before.notes + (kind == 'notes' ? kept - had : 0)
+        && (kept == 1
+          ? isWithinLimits(usage, before, kept - had)
+          // Taking something out isn't counted: it was counted when it was put in.
+          : had == 1 && usage.writes == before.writes && usage.since == before.since);
+    }
+
+    function isWithinLimits(usage, before, added) {
+      return (added == 0 || (usage.articles <= 500 && usage.notes <= 200))
+        && (
+          (usage.since == before.since
+            && usage.writes == before.writes + 1
+            && usage.writes <= 1000)
+          // The count starts afresh a day after it last did.
+          || (usage.since == request.time
+            && usage.writes == 1
+            && request.time > before.since + duration.value(1, 'd'))
+        );
+    }
+
+    // It can't be deleted, which would be a way round the limits.
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isUsage(userId, request.resource.data,
+          { 'articles': 0, 'notes': 0, 'writes': 0, 'since': timestamp.value(0) });
+      allow update: if isOwner(userId)
+        && isUsage(userId, request.resource.data, resource.data);
+    }
+
     match /users/{userId}/articles/{articleId} {
-      allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId) && isArticle(request.resource.data);
+      allow get, delete: if isOwner(userId);
+      allow list: if isOwner(userId) && request.query.limit <= 500;
+      allow create, update: if isOwner(userId)
+        && articleId.matches('(enwiki-|wikidata-Q)[0-9]{1,12}')
+        && isArticle(request.resource.data)
+        && isCounted(userId, 'articles/' + articleId);
     }
 
     match /users/{userId}/notes/{noteId} {
-      allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId) && isNote(request.resource.data);
+      allow get, delete: if isOwner(userId);
+      allow list: if isOwner(userId) && request.query.limit <= 200;
+      allow create, update: if isOwner(userId)
+        && noteId.matches('[0-9a-z]{6,12}-[0-9a-z]{2,14}')
+        && isNote(request.resource.data)
+        && isCounted(userId, 'notes/' + noteId);
     }
   }
 }

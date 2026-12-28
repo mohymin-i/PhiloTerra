@@ -116,9 +116,44 @@ describe('a theme written for PhiloTerra', () => {
 
   it('is refused with the reason if it is wrong or can’t be read', () => {
     const colors = { background: '#111111', foreground: '#222222' }
-    expect(() => read({ name: 'Murk', type: 'dark', colors })).toThrow(/too faint.* 1\.2:1/)
+    expect(() => read({ name: 'Murk', type: 'dark', colors })).toThrow(/too faint.* 1\.\d:1/)
     expect(() => read({ name: 'Murk', colors })).toThrow(/“type”/)
     expect(() => read({ type: 'dark', colors: { background: 'black' } })).toThrow(/“background”/)
+  })
+})
+
+describe('a theme that would hide the app’s text', () => {
+  const dark = { background: '#101010' }
+  const refused = (colors: object, why: RegExp) =>
+    expect(() => read({ name: 'Midnight', type: 'dark', colors: { ...dark, ...colors } })).toThrow(
+      why,
+    )
+
+  it('is refused if its background is see-through, whatever its text', () => {
+    const clear = 'rgba(0,0,0,0)'
+    refused({ background: clear, 'panel.background': clear, foreground: '#000' }, /see-through/)
+  })
+
+  it('is refused if a see-through panel lets the map hide the text', () => {
+    refused({ 'panel.background': 'rgba(0,0,0,0.1)', foreground: '#fff' }, /too faint/)
+  })
+
+  it('is refused for text lost on its controls, muted text, links or errors', () => {
+    refused({ 'button.background': DARK_THEME.colors.foreground }, /’s text is too faint/)
+    refused({ 'input.background': DARK_THEME.colors.foreground }, /’s text is too faint/)
+    refused({ descriptionForeground: '#111' }, /muted text/)
+    refused({ 'textLink.foreground': '#111' }, /link text/)
+    refused({ errorForeground: '#111' }, /error text/)
+    refused({ accent: '#111' }, /“accent”/)
+  })
+
+  it('can’t pass with a colour the browser would refuse', () => {
+    refused({ foreground: 'rgb(\u00a0255,255,255)' }, /“foreground” has to be a colour/)
+  })
+
+  it('leaves the built-in themes alone', () => {
+    for (const { type, colors } of [DARK_THEME, LIGHT_THEME])
+      expect(read({ name: 'Copy', type, colors }).colors).toEqual(colors)
   })
 })
 

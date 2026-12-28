@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { DESTINATIONS, destinationTarget } from './destinations'
+import { DESTINATIONS, destinationTarget, HIGHLIGHTS } from './destinations'
 import { addBookmark, removeBookmark } from './bookmarks'
 import { LAYERS } from '../layers/registry'
 import { formatYear, gregorianYear, yearToDate } from '../time/time'
 import { layerSupports } from '../layers/types'
 
 describe('curated destinations', () => {
+  it('are each in one group of the Explore menu', () => {
+    const grouped = HIGHLIGHTS.flatMap((g) => g.destinations.map((d) => d.id))
+    expect(grouped.toSorted()).toEqual(DESTINATIONS.map((d) => d.id).toSorted())
+    expect(HIGHLIGHTS.every((g) => g.destinations.length > 0)).toBe(true)
+  })
+
   it('computes dates, including BCE', () => {
     expect(formatYear(gregorianYear(-43, 3, 15))).toBe('44 BCE')
     expect(yearToDate(gregorianYear(1969, 7, 16, 13, 32))!.toISOString()).toBe(

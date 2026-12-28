@@ -10,3 +10,11 @@ import type { FirebaseOptions } from 'firebase/app'
  * then says accounts aren't available in this copy of the app.
  */
 export const FIREBASE_CONFIG: FirebaseOptions | null = null
+
+/**
+ * The reCAPTCHA v3 site key (public too) with which Firebase App Check tells
+ * this app from a script that calls the project directly. null leaves App
+ * Check out: set it before accounts are released (README, "Accounts"), as the
+ * free quotas are shared by everyone.
+ */
+export const APP_CHECK_SITE_KEY: string | null = null

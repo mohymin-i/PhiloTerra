@@ -10,6 +10,7 @@ import { useQuery } from '../lib/useQuery'
 import { useNearView } from '../lib/useNearView'
 import { useLastDefined } from '../lib/useLastDefined'
 import { usePresence } from '../lib/usePresence'
+import { focusMap } from '../map/focusMap'
 import { layerSupports, type LayerDef } from '../layers/types'
 import { useSettledValue } from '../lib/useSettledValue'
 import type { Place } from '../state/store'
@@ -25,10 +26,10 @@ export function PlaceHint() {
   useEffect(() => useAppStore.subscribe((s) => s.place && setSeen(true)), [])
   if (place || seen) return null
   return (
-    <p className="place-hint panel small" role="note">
+    <aside className="place-hint panel small" aria-label="Getting started">
       Tap or click anywhere on the globe to see what is known about it, then move the slider to
       change the moment.
-    </p>
+    </aside>
   )
 }
 
@@ -63,6 +64,7 @@ export function PlacePanel() {
       ref={panel}
       className="place-panel panel"
       aria-label="Selected place"
+      tabIndex={-1}
       data-closing={closing || undefined}
       inert={closing}
     >
@@ -82,7 +84,14 @@ export function PlacePanel() {
             </p>
           )}
         </div>
-        <button className="icon-button" aria-label="Close" onClick={() => setPlace(null)}>
+        <button
+          className="icon-button"
+          aria-label="Close"
+          onClick={() => {
+            focusMap()
+            setPlace(null)
+          }}
+        >
           <CloseIcon />
         </button>
       </header>

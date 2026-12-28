@@ -8,8 +8,13 @@ import { useAppStore } from '../state/store'
 import { LayersIcon } from './icons'
 import { Switch } from './ui'
 
+/** The groups folded open at first; the others show what is on in them. */
+const OPEN: LayerCategory[] = ['Place', 'History']
+
 export function LayerMenu() {
   const [open, setOpen] = useState(false)
+  // Kept while the page is open, so the menu comes back as it was left.
+  const [unfolded, setUnfolded] = useState(OPEN)
   const menu = useDismiss<HTMLDivElement>(open, setOpen)
   useMenuOrigin(menu, open)
   const {
@@ -47,26 +52,45 @@ export function LayerMenu() {
           data-closing={listClosing || undefined}
           inert={listClosing}
         >
-          {[...groups].map(([category, layers]) => (
-            <fieldset key={category}>
-              <legend>{category}</legend>
-              {layers.map((l) => {
-                const available = layerSupports(l, year)
-                return (
-                  <label key={l.id} className={available ? '' : 'unavailable'}>
-                    <Switch checked={active.includes(l.id)} onChange={() => toggleLayer(l.id)} />
-                    <span className="layer-text">
-                      <span className="layer-name">
-                        {l.name}
-                        {!available && <span className="muted small">Not at this time</span>}
+          {[...groups].map(([category, layers]) => {
+            const on = layers.filter((l) => active.includes(l.id)).length
+            return (
+              <details
+                key={category}
+                className="layer-group"
+                open={unfolded.includes(category)}
+                onToggle={(e) => {
+                  const now = e.currentTarget.open
+                  setUnfolded((was) => [
+                    ...was.filter((c) => c !== category),
+                    ...(now ? [category] : []),
+                  ])
+                }}
+              >
+                <summary>
+                  {category}{' '}
+                  <span className="muted small">
+                    {on} of {layers.length} on
+                  </span>
+                </summary>
+                {layers.map((l) => {
+                  const available = layerSupports(l, year)
+                  return (
+                    <label key={l.id} className={available ? '' : 'unavailable'}>
+                      <Switch checked={active.includes(l.id)} onChange={() => toggleLayer(l.id)} />
+                      <span className="layer-text">
+                        <span className="layer-name">
+                          {l.name}
+                          {!available && <span className="muted small">Not at this time</span>}
+                        </span>
+                        <span className="muted small">{l.description}</span>
                       </span>
-                      <span className="muted small">{l.description}</span>
-                    </span>
-                  </label>
-                )
-              })}
-            </fieldset>
-          ))}
+                    </label>
+                  )
+                })}
+              </details>
+            )
+          })}
         </div>
       )}
     </div>

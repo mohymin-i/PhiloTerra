@@ -115,12 +115,14 @@ export function SignInForms({ service }: { service: AccountService }) {
   const [password, setPassword] = useState('')
   const { busy, error, run, clearError } = useAction()
   const [resetSentTo, setResetSentTo] = useState<string | null>(null)
+  const [signedUpAs, setSignedUpAs] = useState<string | null>(null)
 
   const address = email.trim()
   const switchTo = (next: Mode) => {
     setMode(next)
     clearError()
     setResetSentTo(null)
+    setSignedUpAs(null)
   }
   const link = (to: Mode, text: string) => (
     <button type="button" className="link-button" onClick={() => switchTo(to)}>
@@ -162,9 +164,13 @@ export function SignInForms({ service }: { service: AccountService }) {
     <form
       className="account-form"
       onSubmit={onSubmit(() => {
-        void run(() =>
-          signingUp ? service.signUp(address, password) : service.signIn(address, password),
-        )
+        if (signingUp) {
+          void run(() => service.signUp(address, password)).then((sent) => {
+            if (!sent) return
+            switchTo('sign-in')
+            setSignedUpAs(address)
+          })
+        } else void run(() => service.signIn(address, password))
       })}
     >
       <h3>{signingUp ? 'Create an account' : 'Sign in'}</h3>
@@ -174,6 +180,14 @@ export function SignInForms({ service }: { service: AccountService }) {
           : 'Sign in to keep your saved articles and notes, on every device you use.'}{' '}
         PhiloTerra works the same without one.
       </p>
+      {/* The same whether or not the address had an account: only its owner may know. */}
+      {signedUpAs && (
+        <p className="small" role="status">
+          We've emailed {signedUpAs}. Open the link in it to confirm the address, then sign in here.
+          If you already had an account, the link lets you choose a new password for it instead. It
+          can take a few minutes, and may land in your spam folder.
+        </p>
+      )}
       <EmailField value={email} onChange={setEmail} />
       <PasswordField value={password} onChange={setPassword} isNew={signingUp} />
       <Problem>{error}</Problem>
@@ -184,7 +198,7 @@ export function SignInForms({ service }: { service: AccountService }) {
         <>
           <p className="muted small">
             Google's Firebase runs sign-in for PhiloTerra and keeps your email address, which is
-            used only to sign you in and to reset your password.
+            used only to confirm it is yours, to sign you in and to reset your password.
           </p>
           <p className="small">Already have an account? {link('sign-in', 'Sign in')}</p>
         </>
@@ -216,6 +230,7 @@ export function SignedIn({
 
   return (
     <>
+      {!user.verified && <ConfirmAddress user={user} service={service} />}
       <DialogSection title="Signed in">
         <p>
           Signed in as <strong className="account-email">{user.email}</strong>.
@@ -270,6 +285,53 @@ export function SignedIn({
         )}
       </DialogSection>
     </>
+  )
+}
+
+/** Asks someone signed in to confirm their address, before anything is kept for them. */
+function ConfirmAddress({ user, service }: { user: AccountUser; service: AccountService }) {
+  const check = useAction()
+  const send = useAction()
+  const [said, setSaid] = useState<string | null>(null)
+  return (
+    <DialogSection title="Confirm your email address">
+      <p className="small">
+        Open the link we emailed to <strong className="account-email">{user.email}</strong>. Once
+        the address is confirmed, you can save articles and notes.
+      </p>
+      <Problem>{check.error ?? send.error}</Problem>
+      {said && (
+        <p className="small" role="status">
+          {said}
+        </p>
+      )}
+      <div className="account-actions">
+        <button
+          className="primary"
+          disabled={check.busy}
+          onClick={async () => {
+            setSaid(null)
+            // Once it is confirmed, this section goes away.
+            await check.run(async () => {
+              if (!(await service.checkVerified()))
+                setSaid("The address isn't confirmed yet. Open the link in the email first.")
+            })
+          }}
+        >
+          {check.busy ? 'Checking…' : "I've confirmed it"}
+        </button>
+        <button
+          disabled={send.busy}
+          onClick={async () => {
+            setSaid(null)
+            if (await send.run(() => service.sendVerification()))
+              setSaid('A new link is on its way. It may land in your spam folder.')
+          }}
+        >
+          {send.busy ? 'Sending…' : 'Email me the link again'}
+        </button>
+      </div>
+    </DialogSection>
   )
 }
 

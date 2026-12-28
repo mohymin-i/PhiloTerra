@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { contrast, mix, over, parseColor } from './color'
 import {
   BUILT_IN_THEMES,
   COLOR_TOKENS,
@@ -13,6 +14,30 @@ describe('themes', () => {
   it('give every built-in theme a colour for every token', () => {
     for (const theme of BUILT_IN_THEMES) {
       expect(Object.keys(theme.colors).sort()).toEqual(Object.keys(COLOR_TOKENS).sort())
+    }
+  })
+
+  it('keep text readable on the panels, whatever part of the map shows through', () => {
+    for (const { id, colors } of BUILT_IN_THEMES) {
+      const color = (token: keyof typeof colors) => parseColor(colors[token])!
+      const [text, muted] = [color('foreground'), color('descriptionForeground')]
+      const read = {
+        text,
+        muted,
+        link: color('textLink.foreground'),
+        // As index.css mixes them for the date and for segments not chosen.
+        date: mix(color('accent'), text, 0.25),
+      }
+      for (const map of ['#ffffff', '#000000']) {
+        const panel = over(color('panel.background'), parseColor(map)!)
+        for (const [name, ink] of Object.entries(read)) {
+          expect(contrast(ink, panel), `${id} ${name} over ${map}`).toBeGreaterThanOrEqual(4.5)
+        }
+        const segment = over(color('surface.background'), panel)
+        expect(contrast(mix(muted, text, 0.5), segment), `${id} segment`).toBeGreaterThan(4.5)
+      }
+      // Hints in the fields.
+      expect(contrast(muted, color('input.background')), id).toBeGreaterThanOrEqual(4.5)
     }
   })
 

@@ -1,14 +1,20 @@
 import { WORLDS_RELEASED } from '../features'
 import { followRandomLink } from '../explore/randomLink'
 import { useWorldStore } from '../worlds/store'
-import { encodeWorld, worldFromHash } from '../worlds/url'
+import { worldFromHash, worldLinkHash } from '../worlds/url'
 import { useAppStore } from './store'
 import { targetFromHash, writeUrlState } from './url'
 
-/** The open invented world's part of the hash (src/worlds/url.ts), if one is open. */
-function worldHash(): string {
+/**
+ * The hash for what is on screen. While an invented world is open it is the
+ * world's alone: the Earth place behind it can't be seen, so an address
+ * copied then shouldn't give it away.
+ */
+export function hashNow(): string {
   const { world } = useWorldStore.getState()
-  return world.status === 'open' ? `&w=${encodeWorld(world.params)}` : ''
+  return world.status === 'open'
+    ? worldLinkHash(world.params)
+    : writeUrlState(useAppStore.getState())
 }
 
 /** Opens the world a hash names, refuses a broken one, or closes any world if it names none. */
@@ -31,7 +37,7 @@ export function startUrlSync(): () => void {
   const schedule = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      const hash = writeUrlState(useAppStore.getState()) + worldHash()
+      const hash = hashNow()
       if (hash !== window.location.hash) history.replaceState(null, '', hash)
     }, 300)
   }
@@ -43,9 +49,13 @@ export function startUrlSync(): () => void {
 
   const onHashChange = () => {
     followRandomLink()
-    const s = useAppStore.getState()
-    s.goTo(targetFromHash(window.location.hash, s.view))
-    followWorldHash(window.location.hash)
+    const { hash } = window.location
+    // A link to a world leaves the Earth view as it is, to come back to.
+    if (!WORLDS_RELEASED || worldFromHash(hash) === null) {
+      const s = useAppStore.getState()
+      s.goTo(targetFromHash(hash, s.view))
+    }
+    followWorldHash(hash)
   }
   window.addEventListener('hashchange', onHashChange)
 
