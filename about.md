@@ -23,7 +23,8 @@ A map you can read through time. At any spot on the globe you should be able to:
   and the spread of farming across western Eurasia from 9600 BCE.
 - **Coastlines of the time:** drawn from models of sea level and ice sheets, and from maps where
   rivers or people moved the shore, with a note on the map where a coast differed drastically.
-- **The place:** nearby Wikipedia articles and Commons photos, links to its geology, flora and fauna,
+- **The place:** Wikipedia's articles on the state or empire that held it in the year shown and on its
+  state or province today, nearby articles and Commons photos, links to its geology, flora and fauna,
   and today's country: languages, capital, currency, population and living standards.
 - **Weather and climate:** the week's forecast, the recorded weather on any day since 1940, with
   rain and snowfall apart, projections to 2050, 1991–2020 normals and the sea state.

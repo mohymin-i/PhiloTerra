@@ -121,7 +121,7 @@ describe('nearby articles', () => {
 
   it('keeps every article in exactly one list, in the order given', () => {
     const articles = [3, 900, undefined, 10, 400, 250, 199, 200, 7000].map((w, i) => article(i, w))
-    const { recommended, more, short } = chooseNearby(articles, 4)
+    const { recommended, more, short } = chooseNearby(articles, [4])
     const ids = (list: Article[]) => list.map((a) => a.pageId)
     const all = [...ids(recommended), ...ids(more), ...ids(short)]
     expect(all.sort()).toEqual([0, 1, 2, 3, 5, 6, 7, 8])
@@ -131,7 +131,7 @@ describe('nearby articles', () => {
   })
 
   it('keeps an article of unknown length, and leaves out the one shown above', () => {
-    const { recommended, short } = chooseNearby([article(1), article(2, 900), article(3, 50)], 2)
+    const { recommended, short } = chooseNearby([article(1), article(2, 900), article(3, 50)], [2])
     expect(recommended.map((a) => a.pageId)).toEqual([1])
     expect(short.map((a) => a.pageId)).toEqual([3])
   })
