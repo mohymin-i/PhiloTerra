@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ZONE_CODES } from './biomes'
 import { icosphere, latLonToVector } from './grid'
 import { simplexNoise } from './noise'
 import { DEFAULT_PARAMS, type WorldParams } from './params'
@@ -6,7 +7,7 @@ import { frameOf, MAX_PLATES, startHistory } from './history'
 import { probe } from './probe'
 import { seededRandom } from './random'
 import { Gazetteer } from './regions'
-import { rasterPlan, rasterizeNearest, rasterizeSmooth } from './raster'
+import { rasterPlan } from './raster'
 import {
   BOUNDARY,
   CRUST,
@@ -23,6 +24,7 @@ import {
   plateColorSlots,
   renderTile,
   surfaceHeight,
+  worldRaster,
   type WorldRaster,
 } from './tiles'
 
@@ -31,18 +33,13 @@ const params: WorldParams = { seed: 'Cthonia', ...DEFAULT_PARAMS }
 const world = buildWorld(params, grid)
 
 function rasterOf(w: World): WorldRaster {
-  const plan = rasterPlan(w.grid, 256, 128)
-  return {
-    width: plan.width,
-    height: plan.height,
-    elevation: rasterizeSmooth(plan, w.elevation),
-    plate: rasterizeNearest(plan, w.plate),
-    crust: rasterizeNearest(plan, w.crust),
-    age: rasterizeSmooth(plan, w.ageMyr),
-    spacing: w.grid.spacing,
-    detail: simplexNoise(seededRandom(`${w.params.seed}/detail`)),
-    plateSlots: plateColorSlots(w.grid.offsets, w.grid.neighbors, w.plate, w.plates.length),
-  }
+  return worldRaster(
+    rasterPlan(w.grid, 256, 128),
+    w.grid,
+    frameOf(startHistory(w), 0),
+    simplexNoise(seededRandom(`${w.params.seed}/detail`)),
+    plateColorSlots(w.grid.offsets, w.grid.neighbors, w.plate, w.plates.length),
+  )
 }
 
 describe('building a world', () => {
@@ -174,6 +171,34 @@ describe('tiles', () => {
         expect(Math.sign(surfaceHeight(r, lat, lon, x, y, z, 9))).toBe(sign)
       }
     }
+  })
+
+  it('show plants where there is life, and bare rock where there is none', () => {
+    const size = raster.width * raster.height
+    const climate = {
+      annual: new Float32Array(size).fill(15),
+      rain: new Float32Array(size).fill(900),
+      zone: new Uint8Array(size).fill(ZONE_CODES.indexOf('Cf')),
+      ice: new Uint8Array(size),
+      lakeLevel: new Float32Array(size).fill(NaN),
+      lake: new Uint8Array(size),
+    }
+    const land = { ...raster, elevation: new Float32Array(size).fill(300) }
+    /** The share of a tile's pixels greener than they are red or blue, and how many colours it has. */
+    const look = (life: boolean) => {
+      const tile = renderTile({ ...land, climate: { ...climate, life } }, 'surface', 1, 0, 0, 64)
+      let green = 0
+      const colors = new Set<number>()
+      for (let i = 0; i < tile.length; i += 4) {
+        if (tile[i + 1] > tile[i] && tile[i + 1] > tile[i + 2]) green++
+        colors.add((tile[i] << 16) | (tile[i + 1] << 8) | tile[i + 2])
+      }
+      return { green: green / (tile.length / 4), colors: colors.size }
+    }
+    expect(look(true).green).toBe(1)
+    expect(look(false).green).toBe(0)
+    // Its rock shows: more than one kind.
+    expect(look(false).colors).toBeGreaterThan(2)
   })
 
   it('draw the heights the panel reports', () => {

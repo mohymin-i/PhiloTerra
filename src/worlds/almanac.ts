@@ -231,7 +231,7 @@ export function almanac(
     deepest: extremeOf(byHeight.slice(-CANDIDATES), -1),
     plates: plateFacts(grid, frame, radiusKm, seed),
     boundaries: boundaryLengths(grid, frame, radiusKm),
-    climate: climateFacts(grid, elevation, climate, place),
+    climate: climateFacts(grid, elevation, climate, place, (c) => drawnHeight(c) > 0),
     water: waterFacts(grid, frame, water, cellKm2, regions, place),
   }
 }
@@ -271,6 +271,8 @@ function climateFacts(
   elevation: Int16Array,
   climate: Climate,
   place: (cell: number, wet?: boolean) => Place,
+  /** Whether the map draws a land cell's centre as land: near a ragged coast it can be sea. */
+  drawnDry: (cell: number) => boolean,
 ): AlmanacClimate {
   const { count } = grid
   const zones: Record<KoppenGroup, number> = { A: 0, B: 0, C: 0, D: 0, E: 0 }
@@ -283,10 +285,12 @@ function climateFacts(
   let driest = -1
   const mean = new Float32Array(count)
   const months = new Array<number>(12)
+  const rains = new Array<number>(12)
   for (let c = 0; c < count; c++) {
     let sum = 0
     for (let m = 0; m < 12; m++) {
       months[m] = climate.monthly[m * count + c]
+      rains[m] = climate.monthlyRain[m * count + c]
       sum += months[m]
     }
     mean[c] = sum / 12
@@ -296,7 +300,9 @@ function climateFacts(
     }
     land++
     landIce += climate.ice[c]
-    zones[koppen(months, climate.rain[c]).group]++
+    zones[koppen(months, rains).group]++
+    // The places it leads to must be on land when the map flies there.
+    if (!drawnDry(c)) continue
     if (warmest < 0 || mean[c] > mean[warmest]) warmest = c
     if (coldest < 0 || mean[c] < mean[coldest]) coldest = c
     if (wettest < 0 || climate.rain[c] > climate.rain[wettest]) wettest = c

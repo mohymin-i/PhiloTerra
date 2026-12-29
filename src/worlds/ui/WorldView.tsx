@@ -8,6 +8,7 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '../../map/maplibreWorker'
+import { Switch } from '../../components/ui'
 import { shareUrl } from '../../explore/bookmarks'
 import { WORLD_HISTORY_RELEASED } from '../../features'
 import { share } from '../../lib/share'
@@ -20,7 +21,7 @@ import { useAppStore } from '../../state/store'
 import type { Place } from '../almanac'
 import { WorldClient } from '../client'
 import type { ClimateSummary } from '../messages'
-import { climateKey, geologyKey, type WorldParams } from '../params'
+import { climateKey, geologyKey, withClimate, type WorldParams } from '../params'
 import { useWorldStore } from '../store'
 import type { TileKind } from '../tiles'
 import { worldLinkHash } from '../url'
@@ -82,7 +83,7 @@ const MODES: { value: Mode; label: string; legend: string }[] = [
     value: 'zones',
     label: 'Climate zones',
     legend:
-      'Köppen–Geiger climate zones, in their usual colours: tropical blues, dry reds and yellows, temperate greens, continental teal, polar greys.',
+      'Köppen–Geiger climate zones, in their usual colours: tropical blues, dry reds and yellows, temperate greens (olive where summers are dry), continental teal (violet where a season is dry), polar greys.',
   },
   {
     value: 'temperature',
@@ -109,6 +110,11 @@ const MODES: { value: Mode; label: string; legend: string }[] = [
       'Ocean floor by age: palest at the ridges where it forms, darkest where it is oldest (200 million years and more). Continents in grey.',
   },
 ]
+/** The Surface and Climate zones maps' keys on a world without life. */
+const LIFELESS_LEGENDS: Partial<Record<Mode, string>> = {
+  surface:
+    'Bare ground, as no plants grow, by its rock: pale granite, dark basalt, buff sandstone and mud, dustier where it hardly rains, and ice; the sea by depth.',
+}
 const CLIMATE_MODES: Mode[] = ['surface', 'zones', 'temperature', 'rain']
 
 /**
@@ -299,6 +305,11 @@ function OpenWorld({ params }: { params: WorldParams }) {
   )
   const rivers = riverQuery.data
   const climateDrawn = frameDrawn && drawn.climate === climate
+  // Life switched on or off, and the map still to follow.
+  const changingLife =
+    frameDrawn &&
+    CLIMATE_MODES.includes(mode) &&
+    withClimate(params, drawn.climate).life !== params.life
   useEffect(() => {
     if (map && rivers && climateDrawn) setRiverData(map, rivers)
   }, [map, rivers, climateDrawn])
@@ -379,6 +390,10 @@ function OpenWorld({ params }: { params: WorldParams }) {
             ))}
           </select>
         </label>
+        <label className="world-life">
+          <Switch checked={params.life} onChange={() => open({ ...params, life: !params.life })} />
+          Life
+        </label>
         <button aria-pressed={side === 'planet'} onClick={() => toggleSide('planet')}>
           Planet
         </button>
@@ -421,6 +436,11 @@ function OpenWorld({ params }: { params: WorldParams }) {
             Drawing {params.seed}…
           </p>
         )}
+        {changingLife && (
+          <p className="world-message panel" role="status">
+            {params.life ? `Bringing life to ${params.seed}…` : `Taking life from ${params.seed}…`}
+          </p>
+        )}
         {built.error !== undefined && (
           <div className="world-message panel" role="alert">
             <p>
@@ -441,8 +461,13 @@ function OpenWorld({ params }: { params: WorldParams }) {
               >
                 Map key
               </summary>
-              <p>{MODES.find((m) => m.value === mode)!.legend}</p>
-              {CLIMATE_MODES.includes(mode) && <ClimateNote summary={climateSummary} />}
+              <p>
+                {(!params.life && LIFELESS_LEGENDS[mode]) ||
+                  MODES.find((m) => m.value === mode)!.legend}
+              </p>
+              {CLIMATE_MODES.includes(mode) && (
+                <ClimateNote summary={climateSummary} life={settled.life} />
+              )}
               <div className="world-overlays" role="group" aria-label="Show on the map">
                 {(
                   [
@@ -647,7 +672,7 @@ function CurrentKey({ query }: { query: QueryResult<CurrentLines | null> }) {
 }
 
 /** The climate's regime and global averages, under a climate map's legend. */
-function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
+function ClimateNote({ summary, life }: { summary: QueryResult<ClimateSummary>; life: boolean }) {
   const units = useAppStore((s) => s.units)
   if (summary.loading) return <p className="muted">Working out the climate…</p>
   if (summary.error !== undefined) {
@@ -671,12 +696,21 @@ function ClimateNote({ summary }: { summary: QueryResult<ClimateSummary> }) {
     )
   }
   return (
-    <p className="muted">
-      {s.regime === 'snowball' ? 'Frozen over (a snowball world). ' : ''}
-      On average {formatTemperature(s.meanTemperature, units, 1)}, and{' '}
-      {formatPrecipitation(s.meanRain, units)} of rain and snow a year (Earth: about 15 °C and 1,000
-      mm).
-    </p>
+    <>
+      <p className="muted">
+        {s.regime === 'snowball' ? 'Frozen over (a snowball world). ' : ''}
+        On average {formatTemperature(s.meanTemperature, units, 1)}, and{' '}
+        {formatPrecipitation(s.meanRain, units)} of rain and snow a year (Earth: about{' '}
+        {formatTemperature(15, units)} and {formatPrecipitation(1000, units)}).
+      </p>
+      {s.landRain !== null && (
+        <p className="muted">
+          The land gets {formatPrecipitation(s.landRain, units)} a year.
+          {!life &&
+            ' With no plants to draw water up from the soil and give it back to the air, most of the rain runs off, so the rivers run fuller. Switch Life on to compare.'}
+        </p>
+      )}
+    </>
   )
 }
 

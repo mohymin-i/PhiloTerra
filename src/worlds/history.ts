@@ -25,10 +25,12 @@
  * (erosion.ts), so ranges stand high while they are pushed up and wear
  * away once they're not.
  */
+import { shoreRoughness, wearShores } from './coasts'
 import { erode } from './erosion'
 import { nearestCell, type Grid } from './grid'
 import { fbm, simplexNoise } from './noise'
 import { derive } from './params'
+import { MEAN_ROCK, rockFactor, rockProvinces } from './rocks'
 import { randomBetween, randomUnitVector, seededRandom, type Random } from './random'
 import {
   BOUNDARY,
@@ -70,6 +72,8 @@ export interface Frame {
   elevation: Int16Array
   /** Volcanoes built on the crust (hotspots, island arcs), hundreds of metres. */
   volcanic: Uint8Array
+  /** How readily continental rock wears away: its lithology factor × 100 (rocks.ts; 0 on ocean floor). */
+  rock: Uint8Array
   /** Cells over the hotspots (fixed in the mantle, so the same in every frame). */
   hotspots: number[]
 }
@@ -242,6 +246,8 @@ export interface Sim {
   riftNoise: (x: number, y: number, z: number) => number
   /** Collisions between plate pairs (key a × 64 + b), cells × million years. */
   collisions: Map<number, number>
+  /** The rock of each province of crust, by when it formed (rocks.ts). */
+  provinces: Float32Array
   /** Million years since the start. */
   time: number
   nextRift: number
@@ -389,6 +395,7 @@ export function startHistory(world: World): Sim {
     random,
     riftNoise: simplexNoise(seededRandom(`${params.seed}/rifts`)),
     collisions: new Map(),
+    provinces: rockProvinces(params.seed),
     time: 0,
     // A stagnant lid is one shell: it never rifts.
     nextRift: derived.tectonics === 'plates' ? randomBetween(random, 60, 140) : Infinity,
@@ -939,10 +946,22 @@ function spreadMountains(sim: Sim, dt: number) {
   }
 }
 
+/** How readily each cell's rock wears away: its lithology factor (0 on ocean floor). */
+function rocks(sim: Sim): Float32Array {
+  const rock = new Float32Array(sim.crust.length)
+  for (let c = 0; c < rock.length; c++) {
+    if (sim.crust[c] !== CRUST.continental) continue
+    rock[c] = rockFactor(sim.provinces, sim.time - sim.ageMyr[c], sim.volcanic[c])
+  }
+  return rock
+}
+
 /** Rivers wear the continents down and lay what they carry in basins and on the shelves. */
 function wearDown(sim: Sim, dt: number) {
   const elevation = surfaceHeights(sim, sim.waterPct, sim.swell)
-  const { eroded, deposited } = erode(sim.grid, elevation, sim.crust, sim.radiusKm, dt)
+  const rock = rocks(sim)
+  for (let c = 0; c < rock.length; c++) rock[c] /= MEAN_ROCK
+  const { eroded, deposited } = erode(sim.grid, elevation, sim.crust, sim.radiusKm, dt, rock)
   for (let c = 0; c < sim.crust.length; c++) {
     const change = (deposited[c] - eroded[c]) / 1000
     if (!change) continue
@@ -1498,6 +1517,8 @@ function rift(sim: Sim) {
 export function frameOf(sim: Sim, ma: number): Frame {
   const count = sim.plate.length
   const elevation = surfaceHeights(sim, sim.waterPct, sim.swell)
+  const rock = rocks(sim)
+  wearShores(sim.grid, elevation, shoreRoughness(sim.grid, elevation, rock), sim.waterPct)
   const area = areas(sim)
   const continental = new Array<number>(sim.plates.length).fill(0)
   for (let c = 0; c < count; c++) continental[sim.plate[c]] += sim.crust[c]
@@ -1511,6 +1532,7 @@ export function frameOf(sim: Sim, ma: number): Frame {
     ageMyr: new Uint16Array(count),
     elevation: new Int16Array(count),
     volcanic: new Uint8Array(count),
+    rock: new Uint8Array(count),
     hotspots: sim.hotspots,
   }
   for (let c = 0; c < count; c++) {
@@ -1518,6 +1540,7 @@ export function frameOf(sim: Sim, ma: number): Frame {
     frame.ageMyr[c] = Math.min(65535, Math.max(0, Math.round(sim.ageMyr[c])))
     frame.elevation[c] = Math.max(-32768, Math.min(32767, Math.round(elevation[c])))
     frame.volcanic[c] = Math.min(255, Math.round(sim.volcanic[c] / 100))
+    frame.rock[c] = Math.round(100 * rock[c])
   }
   return frame
 }

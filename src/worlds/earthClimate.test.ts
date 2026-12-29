@@ -55,8 +55,8 @@ for (const name of fs.readdirSync(data('climate'))) {
 interface Pair {
   cell: number
   band: number
-  model: { months: number[]; rain: number }
-  earth: { months: number[]; rain: number }
+  model: { months: number[]; rain: number; rains: number[] }
+  earth: { months: number[]; rain: number; rains: number[] }
 }
 // Land cells with an observation at (or next to) their centre.
 const pairs: Pair[] = []
@@ -79,10 +79,15 @@ for (let c = 0; c < grid.count; c++) {
   pairs.push({
     cell: c,
     band: Math.min(8, Math.floor(Math.abs(lat[c]) / 10)),
-    model: { months: months((m) => climate.monthly[m * grid.count + c]), rain: climate.rain[c] },
+    model: {
+      months: months((m) => climate.monthly[m * grid.count + c]),
+      rain: climate.rain[c],
+      rains: months((m) => climate.monthlyRain[m * grid.count + c]),
+    },
     earth: {
       months: months((m) => (v[m] + v[12 + m]) / 20),
       rain: months((m) => v[24 + m]).reduce((s, x) => s + x, 0),
+      rains: months((m) => v[24 + m]),
     },
   })
 }
@@ -279,12 +284,60 @@ describe('the climate model on Earth’s geography', () => {
     expect(winter).toBeLessThan(-25)
   })
 
+  it('puts most land’s wettest month within two of Earth’s', () => {
+    // 62%; by chance it would be 42% (5 months of 12).
+    const wettest = (rains: number[]) => rains.indexOf(Math.max(...rains))
+    const rainy = pairs.filter((p) => p.earth.rain > 100)
+    const near = rainy.filter((p) => {
+      const apart = Math.abs(wettest(p.model.rains) - wettest(p.earth.rains))
+      return Math.min(apart, 12 - apart) <= 2
+    }).length
+    expect(near / rainy.length).toBeGreaterThan(0.55)
+  })
+
   it('gives most land the same Köppen group as Earth’s', () => {
     const same = pairs.filter(
       (p) =>
-        koppen(p.model.months, p.model.rain).group === koppen(p.earth.months, p.earth.rain).group,
+        koppen(p.model.months, p.model.rains).group === koppen(p.earth.months, p.earth.rains).group,
     ).length
     expect(same / pairs.length).toBeGreaterThan(0.55)
+  })
+})
+
+describe('Earth without life', () => {
+  const bare = computeClimate({ elevation } as Frame, grid, {
+    seed: 'Earth',
+    ...DEFAULT_PARAMS,
+    life: false,
+  })
+  /** The land's rain and how much of it evaporates again, mm a year. */
+  const land = (cl: typeof climate, life: boolean) => {
+    let rain = 0
+    let evaporation = 0
+    let cells = 0
+    for (let c = 0; c < grid.count; c++) {
+      if (elevation[c] <= 0) continue
+      cells++
+      rain += cl.rain[c]
+      evaporation += cl.rain[c] * evaporatedShare(cl.evaporation[c], cl.rain[c], life)
+    }
+    return { rain: rain / cells, evaporation: evaporation / cells }
+  }
+
+  it('gives far less water back to the air, and gets less rain', () => {
+    // Kleidon, Fraedrich & Heimann (2000): over three times the evaporation
+    // on a green planet's land as on a desert one's (3.7 here), and twice the
+    // rain (only 1.1 times here: see climate.ts).
+    const alive = land(climate, true)
+    const dead = land(bare, false)
+    expect(alive.evaporation / dead.evaporation).toBeGreaterThan(3)
+    expect(alive.evaporation / dead.evaporation).toBeLessThan(4.5)
+    expect(alive.rain / dead.rain).toBeGreaterThan(1.05)
+    expect(alive.rain / dead.rain).toBeLessThan(2.2)
+  })
+
+  it('is as warm as with it', () => {
+    expect(bare.monthly).toEqual(climate.monthly)
   })
 })
 

@@ -47,6 +47,7 @@ function toyFrame(
     ageMyr: new Uint16Array(grid.count),
     elevation: new Int16Array(grid.count),
     volcanic: new Uint8Array(grid.count),
+    rock: new Uint8Array(grid.count),
     hotspots,
   }
   for (let c = 0; c < grid.count; c++) {
@@ -216,6 +217,7 @@ describe('explaining a landform', () => {
     elevation: kind === 'trench' ? -8000 : 1200,
     crust: 'continental',
     thicknessKm: 45,
+    rock: 'Basalt',
     ageMyr: 2100,
     plate: 3,
     plateCount,

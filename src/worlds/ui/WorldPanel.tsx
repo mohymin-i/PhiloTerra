@@ -1,3 +1,4 @@
+import { BarChart } from '../../components/charts/BarChart'
 import { LineChart } from '../../components/charts/LineChart'
 import { QueryStatus } from '../../components/ui'
 import { WORLD_HISTORY_RELEASED } from '../../features'
@@ -5,6 +6,7 @@ import { compass, formatLatitude, formatLongitude } from '../../lib/geo'
 import type { QueryResult } from '../../lib/useQuery'
 import {
   convertHeight,
+  convertPrecipitation,
   convertTemperature,
   formatDistance,
   formatFlow,
@@ -173,6 +175,7 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
           </>
         )}
       </dl>
+      <p className="chart-title small">Temperature each month</p>
       <LineChart
         x={c.monthly.map((_, m) => m)}
         series={[
@@ -188,6 +191,21 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
         label="Average temperature each month"
         height={110}
       />
+      {c.rainMm >= 1 && (
+        <>
+          <p className="chart-title small">Rain and snow each month</p>
+          <BarChart
+            label="Average rain and snow each month"
+            labels={MONTHS}
+            values={c.monthlyRain.map((r) => convertPrecipitation(r, units.precipitation))}
+            color="var(--series-1)"
+            formatY={(v) =>
+              formatInUnit(v, units.precipitation, units.precipitation === 'in' ? 1 : 0)
+            }
+            height={110}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -207,6 +225,8 @@ function Facts({ p, ma, seed }: { p: Probe; ma: number; seed: string }) {
           {p.crust === 'continental' ? 'Continental' : 'Ocean floor'},{' '}
           {formatDistance(p.thicknessKm, units)} thick
         </dd>
+        <dt>Rock</dt>
+        <dd>{p.rock}</dd>
         <dt>Age</dt>
         <dd>{formatAge(p.ageMyr)}</dd>
         <dt>Plate</dt>

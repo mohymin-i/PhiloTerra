@@ -48,6 +48,7 @@ describe('Earth’s almanac', () => {
     ageMyr: new Uint16Array(n).fill(100),
     elevation,
     volcanic: new Uint8Array(n),
+    rock: new Uint8Array(n),
     hotspots: [],
   }
   const params: WorldParams = { seed: 'Earth', ...DEFAULT_PARAMS }
@@ -165,6 +166,15 @@ describe('a world’s almanac', () => {
 })
 
 describe('unusual worlds', () => {
+  it('leads to land that is land on the map, where a ragged coast drowns a cell’s centre', () => {
+    const where = (place?: Place) => nearestCell(coarse, ...latLonToVector(place!.lat, place!.lon))
+    const wettest = where(written().a.climate.wettest)
+    const { a, last } = written({}, (cell, e) => (cell === wettest ? -300 : e))
+    const next = where(a.climate.wettest)
+    expect(next).not.toBe(wettest)
+    expect(last.elevation[next]).toBeGreaterThan(0)
+  }, 30_000)
+
   it('has one plate on a planet too small for more', () => {
     expect(written({ radiusEarths: 0.4 }).a.plates).toHaveLength(1)
   })

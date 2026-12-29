@@ -19,6 +19,10 @@
  * The history doesn't depend on the planet's climate settings (they redraw
  * its climate at once), so its rivers carry Earth's runoff by latitude.
  *
+ * How readily rock wears away depends on what it is (rocks.ts): soft
+ * sediments go up to four times as fast as granite, so hard provinces come
+ * to stand above the soft ones around them.
+ *
  * What rivers carry fills closed basins up to their outlets, then reaches
  * the sea, where it builds the continental shelf out to its usual depth;
  * what the shelves near a river's mouth can't hold goes to the deep sea,
@@ -93,6 +97,8 @@ export function erode(
   crust: Uint8Array,
   radiusKm: number,
   stepMyr: number,
+  /** How readily each cell's rock wears away, against the land's average (rocks.ts); all alike without. */
+  rock?: ArrayLike<number>,
 ): Erosion {
   const { count, offsets, neighbors } = grid
   const radius = radiusKm * 1000
@@ -132,7 +138,7 @@ export function erode(
     if (d < 0 || crust[c] !== CRUST.continental || inHollow(c)) continue
     const base = sea[d] ? 0 : inHollow(d) ? filled[d] : lowered[d]
     const drop = elevation[c] - base
-    const F = (f * ERODIBILITY * discharge[c] * years) / length ** 2
+    const F = (f * ERODIBILITY * (rock ? rock[c] : 1) * discharge[c] * years) / length ** 2
     if (drop <= 0 || F <= 0) continue
     lowered[c] = base + (Math.sqrt(1 + 4 * F * drop) - 1) / (2 * F)
     eroded[c] = (elevation[c] - lowered[c]) / f

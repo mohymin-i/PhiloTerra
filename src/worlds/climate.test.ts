@@ -56,6 +56,32 @@ describe('sunlight and vapour', () => {
   })
 })
 
+describe('rain through the year', () => {
+  it('adds up to the year’s', () => {
+    for (let c = 0; c < grid.count; c += 7) {
+      let sum = 0
+      for (let m = 0; m < 12; m++) sum += climate.monthlyRain[m * grid.count + c]
+      expect(sum).toBeCloseTo(climate.rain[c], -1)
+      expect(Math.abs(sum - climate.rain[c])).toBeLessThanOrEqual(0.001 * climate.rain[c] + 0.01)
+    }
+  })
+
+  it('has seasons on a tilted planet and barely any on an upright one', () => {
+    const swing = (cl: typeof climate) => {
+      let total = 0
+      for (let c = 0; c < grid.count; c++) {
+        let most = 0
+        for (let m = 0; m < 12; m++) most = Math.max(most, cl.monthlyRain[m * grid.count + c])
+        total += cl.rain[c] > 0 ? (12 * most) / cl.rain[c] - 1 : 0
+      }
+      return total / grid.count
+    }
+    const upright = computeClimate(frame, grid, { ...earth, tiltDeg: 0 })
+    expect(swing(climate)).toBeGreaterThan(0.3)
+    expect(swing(upright)).toBeLessThan(0.1)
+  })
+})
+
 describe('an Earth-like climate', () => {
   it('averages about Earth’s 14–15 °C, warm tropics, cold poles', () => {
     expect(climate.regime).toBe('temperate')
@@ -162,14 +188,58 @@ describe('Köppen zones', () => {
       { length: 12 },
       (_, m) => cold + ((warm - cold) * (1 - Math.cos((m * Math.PI) / 6))) / 2,
     )
+  /** A year's rain, mm, spread evenly or falling mostly around the turn of the year. */
+  const even = (year: number) => new Array(12).fill(year / 12)
+  const midwinter = (year: number) =>
+    Array.from({ length: 12 }, (_, m) => (year / 12) * (1 + 0.97 * Math.cos((m * Math.PI) / 6)))
+  const midsummer = (year: number) =>
+    Array.from({ length: 12 }, (_, m) => (year / 12) * (1 - 0.97 * Math.cos((m * Math.PI) / 6)))
+
   it('classify the textbook cases (Peel et al. 2007)', () => {
-    expect(koppen(flat(27), 2500).code).toBe('Af')
-    expect(koppen(flat(27), 1200).code).toBe('Aw')
-    expect(koppen(flat(25), 100).code).toBe('BWh')
-    expect(koppen(seasons(-5, 25), 300).code).toBe('BSk')
-    expect(koppen(seasons(5, 20), 800).code).toBe('Cf')
-    expect(koppen(seasons(-15, 22), 600).code).toBe('Df')
-    expect(koppen(seasons(-30, 5), 300).code).toBe('ET')
-    expect(koppen(flat(-20), 100).code).toBe('EF')
+    expect(koppen(flat(27), even(2500)).code).toBe('Af')
+    expect(koppen(flat(25), even(100)).code).toBe('BWh')
+    expect(koppen(seasons(-5, 25), even(300)).code).toBe('BSk')
+    expect(koppen(seasons(5, 20), even(800)).code).toBe('Cf')
+    expect(koppen(seasons(-15, 22), even(600)).code).toBe('Df')
+    expect(koppen(seasons(-30, 5), even(300)).code).toBe('ET')
+    expect(koppen(flat(-20), even(100)).code).toBe('EF')
+  })
+
+  it('tell climates apart by the season their rain falls in', () => {
+    // In the tropics, a dry season makes a savanna, or a monsoon forest where the year is wet enough.
+    expect(koppen(flat(27), midsummer(1200)).code).toBe('Aw')
+    expect(koppen(flat(27), midsummer(3000)).code).toBe('Am')
+    // Dry summers (the Mediterranean) and dry winters (monsoon Asia).
+    expect(koppen(seasons(8, 25), midwinter(700)).code).toBe('Cs')
+    expect(koppen(seasons(8, 25), midsummer(1000)).code).toBe('Cw')
+    expect(koppen(seasons(-10, 22), midwinter(700)).code).toBe('Ds')
+    expect(koppen(seasons(-10, 22), midsummer(700)).code).toBe('Dw')
+    // Six months on, in the south, the same rain falls in the other season.
+    const south = seasons(25, 8)
+    expect(koppen(south, midwinter(1000)).code).toBe('Cw')
+    expect(koppen(south, midsummer(700)).code).toBe('Cs')
+    // Summer rain dries up sooner: the same amount makes a steppe of a hot-summer place.
+    expect(koppen(seasons(3, 21), midwinter(400)).group).toBe('C')
+    expect(koppen(seasons(3, 21), midsummer(400)).group).toBe('B')
+  })
+
+  it('name no plants on a world without life', () => {
+    const plants = /forest|savanna|steppe|tundra|taiga/i
+    const cases: [number[], number[]][] = [
+      [flat(27), even(2500)],
+      [flat(27), midsummer(3000)],
+      [flat(27), midsummer(1200)],
+      [flat(24), even(400)],
+      [seasons(-5, 25), even(300)],
+      [seasons(-15, 18), even(600)],
+      [seasons(-30, 5), even(300)],
+    ]
+    for (const [t, r] of cases) {
+      const alive = koppen(t, r)
+      const bare = koppen(t, r, false)
+      expect(alive.name).toMatch(plants)
+      expect(bare.name).not.toMatch(plants)
+      expect(bare.code).toBe(alive.code)
+    }
   })
 })

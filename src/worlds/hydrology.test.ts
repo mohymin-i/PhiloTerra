@@ -33,6 +33,20 @@ describe('the water balance', () => {
     expect(evaporatedShare(1000, 1000)).toBeCloseTo(0.7, 1)
   })
 
+  it('sends more of the rain to the rivers where no plants grow', () => {
+    for (const [potential, rain] of [
+      [2000, 200],
+      [1000, 1000],
+      [300, 2000],
+    ]) {
+      const bare = evaporatedShare(potential, rain, false)
+      expect(bare).toBeGreaterThan(0)
+      expect(bare).toBeLessThan(evaporatedShare(potential, rain))
+    }
+    // Li et al. (2013), ω = 1.16 on bare ground: 2 − 2^(1/1.16) at φ = 1.
+    expect(evaporatedShare(1000, 1000, false)).toBeCloseTo(0.18, 2)
+  })
+
   it('never evaporates more than the rain or than the air could take', () => {
     for (const [potential, rain] of [
       [100, 1000],

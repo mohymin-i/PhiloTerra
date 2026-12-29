@@ -1,6 +1,6 @@
 /**
  * A world's climate at one moment of its history: monthly temperatures and
- * yearly rain for every cell, from standard simple models.
+ * rain for every cell, from standard simple models.
  *
  * Temperature: a seasonal moist energy-balance model on the sphere. Each
  * place gains sunlight (daily-mean insolation for its latitude and season),
@@ -26,6 +26,29 @@
  * allows (Budyko's curve; see hydrology.ts). Air forced up a windward
  * slope cools until it is saturated and rains what it can no longer hold,
  * so the land beyond lies in a rain shadow.
+ *
+ * Seasons of rain: the year's rain is split between the months by how much
+ * the same model rains at that latitude each month and how much vapour the
+ * place's air can hold then. On Earth's map this puts the wettest month
+ * within two of the real one over ~60% of the land. Moving the Hadley cell
+ * with the season, or carrying the vapour inland month by month, matched
+ * Earth's rain less well, so summer-dry (Mediterranean) and most monsoon
+ * climates are missing.
+ *
+ * Life: plants draw water from the soil and give it back to the air, so
+ * without them more of the rain runs off (hydrology.ts) and less falls again
+ * further inland. In the global model of Kleidon, Fraedrich & Heimann (2000,
+ * Climatic Change 44) a world as green as it could be has twice the rain on
+ * land, and over three times the evaporation, of a desert one. On Earth's
+ * map this model has 3.7 times the evaporation with life, but only a tenth
+ * more rain: here the winds make up most of the loss with vapour from the
+ * sea, so rivers carry twice as much without life, where theirs carry about
+ * a third more. Temperatures are
+ * kept the same either way: bare ground also reflects more sunlight, and
+ * published models differ even on which way the whole effect goes (that one
+ * has a desert world's land 1.2 K warmer, under fixed seas; Davin & de
+ * Noblet-Ducoudré 2010, J. Climate 23, has clearing the forests cool the
+ * globe by 1 K).
  */
 import { borders, icosphere, locate, nearestCell, type Grid } from './grid'
 import type { Frame } from './history'
@@ -172,6 +195,8 @@ export interface Climate {
   monthly: Float32Array
   /** Yearly precipitation, mm. */
   rain: Float32Array
+  /** The same month by month, mm: 12 months × cells, January first. */
+  monthlyRain: Float32Array
   /**
    * What open water would evaporate here in a year, mm: at sea what it does
    * (unless frozen over), on land the potential evaporation that bounds how
@@ -340,8 +365,10 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   // latent heat of its ice once frozen (< 0).
   let seaHeat = new Float64Array(n)
   let nextHeat = new Float64Array(n)
-  // Sunlight the sea absorbs each month of the last year, W/m² (for evaporation).
+  // Sunlight the sea absorbs each month of the last year, W/m², and what is
+  // left of it once the sea has stored or given up heat (for evaporation).
   const absorbed = new Float32Array(12 * n)
+  const released = new Float32Array(12 * n)
   const energy = new Float32Array(n)
   const slope = new Float32Array(n)
   // A year of daily sunlight, the same every year.
@@ -437,6 +464,9 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
         const heat = seaHeat[i] + dt * (heating - selfSea * (top - tSea[i]))
         nextHeat[i] = heat
         nextSea[i] = heat >= 0 ? SEA_FREEZES + heat / OCEAN_HEAT : top
+      }
+      if (month >= 0) {
+        released[month * n + i] += (12 * (absorbedSea - (nextHeat[i] - seaHeat[i]) / dt)) / steps
       }
     }
     ;[tLand, nextLand] = [nextLand, tLand]
@@ -597,6 +627,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     monthlyLand,
     monthlySea,
     absorbed,
+    released,
     frame,
     grid,
     annual,
@@ -613,14 +644,27 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
     let sum = 0
     for (let m = 0; m < 12; m++) {
       const at = m * BANDS + b0
-      const sun = moist.sun[at] + f * (moist.sun[at + 1] - moist.sun[at])
-      sum += evaporativeShare(fine[m * grid.count + c]) * sun
+      // Land barely stores heat, so its evaporation follows the sunlight.
+      const from = frame.elevation[c] > 0 ? moist.sun : moist.heat
+      const heat = from[at] + f * (from[at + 1] - from[at])
+      sum += evaporativeShare(fine[m * grid.count + c]) * heat
     }
     evaporation[c] = (moist.evaporationScale * sum * YEAR_SECONDS) / 12
   }
-  const rain = precipitation(frame, grid, fine, evaporation, d, moist, spin, winds)
+  const { rain, monthlyRain } = precipitation(
+    frame,
+    grid,
+    fine,
+    evaporation,
+    d,
+    moist,
+    spin,
+    winds,
+    params.life,
+  )
   if (runaway) {
     rain.fill(0)
+    monthlyRain.fill(0)
     evaporation.fill(0)
     ice.fill(0)
   }
@@ -633,6 +677,7 @@ export function computeClimate(frame: Frame, grid: Grid, params: WorldParams): C
   return {
     monthly: fine,
     rain,
+    monthlyRain,
     evaporation,
     ice,
     windEast: winds.east,
@@ -808,10 +853,18 @@ function evaporativeShare(celsius: number): number {
 interface MoistBands {
   /** Rain per unit of the air's vapour, P / ((p/g)·q), at each band's centre, 1/s. */
   rainRate: Float64Array
-  /** Open water's evaporation, kg/m²/s, is this times its evaporative share (`evaporativeShare`) and the month's band sunlight. */
+  /** The same for each month (12 × bands), January first. */
+  monthlyRate: Float64Array
+  /** Open water's evaporation, kg/m²/s, is this times its evaporative share (`evaporativeShare`) and the month's `heat`. */
   evaporationScale: number
   /** Sunlight absorbed at the surface by month and band (12 × BANDS), W/m². */
   sun: Float64Array
+  /**
+   * The same less what the sea stores in summer, plus what it gives up in
+   * winter (12 × BANDS), W/m²: what open water has to evaporate with. The sea
+   * evaporates most in autumn and winter, long after its sunniest month.
+   */
+  heat: Float64Array
   /** The Hadley cell's low-level mass transport towards lower x at each band edge, kg/s. */
   hadley: Float64Array
   /** How far from the equator the Hadley cell carries the transport, in x (Infinity: everywhere). */
@@ -902,6 +955,7 @@ function moistBands(
   monthlyLand: Float32Array,
   monthlySea: Float32Array,
   absorbed: Float32Array,
+  released: Float32Array,
   frame: Frame,
   grid: Grid,
   annual: Float32Array,
@@ -923,13 +977,16 @@ function moistBands(
   const fit = legendreFitter(xs)
   const t = new Float64Array(12 * BANDS)
   const sun = new Float64Array(12 * BANDS)
+  const heat = new Float64Array(12 * BANDS)
   for (let m = 0; m < 12; m++) {
     const tc = fit((i) => land[i] * monthlyLand[m * n + i] + (1 - land[i]) * monthlySea[m * n + i])
     const sc = fit((i) => absorbed[m * n + i])
+    const hc = fit((i) => released[m * n + i])
     for (let b = 0; b < BANDS; b++) {
       const x = -1 + (b + 0.5) * dx
       t[m * BANDS + b] = evaluate(tc, x, scratch)
       sun[m * BANDS + b] = Math.max(0, evaluate(sc, x, scratch))
+      heat[m * BANDS + b] = Math.max(0, evaluate(hc, x, scratch))
     }
   }
 
@@ -966,7 +1023,7 @@ function moistBands(
   for (let b = 0; b < BANDS; b++) {
     for (let m = 0; m < 12; m++) {
       const k = m * BANDS + b
-      pattern[k] = evaporativeShare(t[k]) * sun[k]
+      pattern[k] = evaporativeShare(t[k]) * heat[k]
       weighted += (sea[b] * open[b] * pattern[k]) / 12
     }
     wet += sea[b] * open[b]
@@ -991,6 +1048,7 @@ function moistBands(
   const flux = new Float64Array(BANDS + 1) // vapour carried towards higher x, kg/s
   const hadley = new Float64Array(BANDS + 1)
   const rain = new Float64Array(BANDS)
+  const monthlyRate = new Float64Array(12 * BANDS)
   const held = new Float64Array(BANDS) // the year's mean vapour
   for (let m = 0; m < 12; m++) {
     let hMax = -Infinity
@@ -1018,12 +1076,14 @@ function moistBands(
     for (let b = 0; b < BANDS; b++) {
       const evaporation = open[b] * scale * pattern[m * BANDS + b]
       const converging = -(flux[b + 1] - flux[b]) / (2 * Math.PI * a * a * dx)
-      rain[b] += Math.max(0, evaporation + converging) / 12
+      const falling = Math.max(0, evaporation + converging)
+      rain[b] += falling / 12
+      monthlyRate[m * BANDS + b] = falling / vapour[b]
     }
   }
   const rainRate = new Float64Array(BANDS)
   for (let b = 0; b < BANDS; b++) rainRate[b] = rain[b] / held[b]
-  return { rainRate, evaporationScale: scale, sun, hadley, width }
+  return { rainRate, monthlyRate, evaporationScale: scale, sun, heat, hadley, width }
 }
 
 /**
@@ -1043,7 +1103,8 @@ function precipitation(
   moist: MoistBands,
   spin: number,
   winds: Winds,
-): Float32Array {
+  life: boolean,
+): { rain: Float32Array; monthlyRain: Float32Array } {
   const { xyz, offsets, neighbors, count } = grid
   const edges = borders(grid)
   const locked = d.tidallyLocked
@@ -1085,10 +1146,13 @@ function precipitation(
   // summer counts for far more than its winter, and at the year's average
   // temperature its air would seem full.
   const capacity = new Float32Array(count)
+  const monthlyCapacity = new Float32Array(12 * count)
   for (let c = 0; c < count; c++) {
     const below = (LAPSE_RATE * Math.max(0, frame.elevation[c])) / 1000
     for (let m = 0; m < 12; m++) {
-      capacity[c] += vapourMass(monthly[m * count + c] + below, g) / RELATIVE_HUMIDITY / 12
+      const holds = vapourMass(monthly[m * count + c] + below, g) / RELATIVE_HUMIDITY
+      monthlyCapacity[m * count + c] = holds
+      capacity[c] += holds / 12
     }
   }
 
@@ -1186,7 +1250,7 @@ function precipitation(
       const lifted = slopeRain(c)
       if (sweep % 4 === 0) {
         const rainHere = (above[c] * rate[c] * vapour[c] + lifted) * YEAR_SECONDS
-        lost[c] = 1 - evaporatedShare(evaporation[c], rainHere)
+        lost[c] = 1 - evaporatedShare(evaporation[c], rainHere, life)
       }
       // Air nothing carries away and that never rains (still air on a locked
       // planet's night side) has no steady state: its vapour reaches no other
@@ -1203,10 +1267,27 @@ function precipitation(
   }
 
   const rain = new Float32Array(count)
+  const monthlyRain = new Float32Array(12 * count)
+  const shares = new Float64Array(12)
   for (let c = 0; c < count; c++) {
-    const r =
-      frame.elevation[c] > 0 ? above[c] * rate[c] * vapour[c] + slopeRain(c) : rate[c] * vapour[c]
-    rain[c] = r * YEAR_SECONDS // kg/m² = mm
+    const onLand = frame.elevation[c] > 0
+    const falling = (onLand ? above[c] : 1) * rate[c] * vapour[c] * YEAR_SECONDS // kg/m² = mm
+    const lifted = onLand ? slopeRain(c) * YEAR_SECONDS : 0
+    rain[c] = falling + lifted
+    const [b0, f] = bandOf(axisOf(locked, xyz[3 * c], xyz[3 * c + 2]))
+    let sum = 0
+    for (let m = 0; m < 12; m++) {
+      const at = m * BANDS + b0
+      const rateHere =
+        moist.monthlyRate[at] + f * (moist.monthlyRate[at + 1] - moist.monthlyRate[at])
+      shares[m] = rateHere * monthlyCapacity[m * count + c]
+      sum += shares[m]
+    }
+    for (let m = 0; m < 12; m++) {
+      monthlyRain[m * count + c] =
+        (sum > 0 ? (falling * shares[m]) / sum : falling / 12) +
+        (lifted * monthlyCapacity[m * count + c]) / (12 * capacity[c])
+    }
   }
-  return rain
+  return { rain, monthlyRain }
 }

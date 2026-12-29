@@ -7,8 +7,18 @@
  * shade relief and tint by height itself.
  */
 import type { Noise3 } from './noise'
-import { KOPPEN_COLORS, SURFACE_COLORS, ZONE_CODES } from './biomes'
-import { sampleIndex, sampleSmooth } from './raster'
+import { bareGround, KOPPEN_COLORS, SURFACE_COLORS, ZONE_CODES } from './biomes'
+import { roundShores, shoreRoughness } from './coasts'
+import type { Grid } from './grid'
+import type { Frame } from './history'
+import {
+  rasterizeNearest,
+  rasterizeSmooth,
+  sampleIndex,
+  sampleSmooth,
+  type RasterPlan,
+} from './raster'
+import { hardness } from './rocks'
 import { encodeTerrarium, mercatorLatitude } from '../map/terrarium'
 
 export interface WorldRaster {
@@ -20,6 +30,11 @@ export interface WorldRaster {
   crust: Uint8Array
   /** Crust age, million years (blended; shown for ocean floor). */
   age: Float32Array
+  /** How ragged the coast is, 0 (smooth) to 1 (fjords), and how hard the rock is, 0–1 (coasts.ts, rocks.ts). */
+  rough: Float32Array
+  hard: Float32Array
+  /** The rock's lithology factor × 100, as in the frame (0 on ocean floor). */
+  rock: Uint8Array
   /** The grid's spacing, radians: detail starts below it. */
   spacing: number
   detail: Noise3
@@ -39,6 +54,40 @@ export interface ClimateRaster {
   /** Lakes: their surface, m (NaN: none), and 1 fresh, 2 salt (see hydrology.ts). */
   lakeLevel: Float32Array
   lake: Uint8Array
+  /** Whether plants cover the ground, or it is bare rock. */
+  life: boolean
+}
+
+/** A frame of a world's history as rasters, ready to draw. */
+export function worldRaster(
+  plan: RasterPlan,
+  grid: Grid,
+  frame: Pick<Frame, 'elevation' | 'plate' | 'crust' | 'ageMyr' | 'rock'>,
+  detail: Noise3,
+  plateSlots: Uint8Array,
+): WorldRaster {
+  const { width, height } = plan
+  const rock = Float32Array.from(frame.rock, (v) => v / 100)
+  const rough = rasterizeSmooth(plan, shoreRoughness(grid, frame.elevation, rock))
+  const elevation = rasterizeSmooth(plan, frame.elevation)
+  return {
+    width,
+    height,
+    elevation: roundShores(elevation, rough, width, height, grid.spacing),
+    plate: rasterizeNearest(plan, frame.plate),
+    crust: rasterizeNearest(plan, frame.crust),
+    age: rasterizeSmooth(plan, frame.ageMyr),
+    rough,
+    // Ocean floor and its volcanoes: basalt.
+    hard: rasterizeSmooth(
+      plan,
+      rock.map((v) => hardness(v || 1)),
+    ),
+    rock: rasterizeNearest(plan, frame.rock),
+    spacing: grid.spacing,
+    detail,
+    plateSlots,
+  }
 }
 
 export type TileKind = 'dem' | 'plates' | 'age' | 'surface' | 'temperature' | 'rain' | 'zones'
@@ -56,13 +105,33 @@ export function detailOctaves(spacing: number, pixel: number): number {
 
 /** Detail octaves of the warp; the first is applied at every zoom, so shapes hold as you zoom. */
 const MAX_WARP_OCTAVES = 3
+/** Ragged coasts go on wandering in finer steps, as fjords and skerries do. */
+const MAX_SHORE_OCTAVES = 5
+/**
+ * How much of each octave's wander the smoothest and the most ragged coast
+ * take (tuned, so coasts spread between the two as Earth's do: see
+ * coasts.test.ts).
+ */
+const SMOOTH_WANDER = [0.35, 0.06, 0, 0, 0]
+const RAGGED_WANDER = [1.7, 3, 3.6, 3.2, 2.6]
+
+/** Where to read the world's rasters for a point, in degrees. */
+interface Position {
+  /** For what covers the ground and the plates, whose edges wander the same everywhere. */
+  lat: number
+  lon: number
+  /** For heights, and so coasts. */
+  shoreLat: number
+  shoreLon: number
+}
 
 /**
  * Where to read the world's rasters for a point: nudged by noise (domain
  * warping), up to about half a grid cell, so coasts and plate edges wander
- * instead of following the grid's straight triangle edges.
+ * instead of following the grid's straight triangle edges. Heights wander
+ * as far as the coast there is ragged.
  */
-export function warpedPosition(
+function warpedPosition(
   r: WorldRaster,
   lat: number,
   lon: number,
@@ -70,26 +139,44 @@ export function warpedPosition(
   y: number,
   z: number,
   octaves: number,
-): [number, number] {
+): Position {
+  const rough = sampleSmooth(r.rough, r.width, r.height, lat, lon)
   let amplitude = (r.spacing * 180) / Math.PI / 2
   let f = 1 / r.spacing
   let dLat = 0
   let dLon = 0
-  const n = Math.min(MAX_WARP_OCTAVES, 1 + octaves)
+  let shoreLat = 0
+  let shoreLon = 0
+  const n = Math.min(rough > 0.4 ? MAX_SHORE_OCTAVES : MAX_WARP_OCTAVES, 1 + octaves)
   for (let o = 0; o < n; o++) {
     // Two offset copies of the noise give the two directions.
-    dLat += amplitude * r.detail(x * f + 17.1, y * f + 3.7, z * f - 9.2)
-    dLon += amplitude * r.detail(x * f - 5.3, y * f + 21.4, z * f + 11.9)
+    const toLat = amplitude * r.detail(x * f + 17.1, y * f + 3.7, z * f - 9.2)
+    const toLon = amplitude * r.detail(x * f - 5.3, y * f + 21.4, z * f + 11.9)
+    if (o < MAX_WARP_OCTAVES) {
+      dLat += toLat
+      dLon += toLon
+    }
+    // (Finer steps start from nothing at 0.4, so there is no seam there.)
+    const share = o < MAX_WARP_OCTAVES ? rough ** 2 : (rough - 0.4) / 0.6
+    const wander = SMOOTH_WANDER[o] + share * (RAGGED_WANDER[o] - SMOOTH_WANDER[o])
+    shoreLat += wander * toLat
+    shoreLon += wander * toLon
     amplitude *= 0.5
     f *= 2
   }
-  return [lat + dLat, lon + dLon / Math.max(0.1, Math.cos((lat * Math.PI) / 180))]
+  const narrow = Math.max(0.1, Math.cos((lat * Math.PI) / 180))
+  return {
+    lat: lat + dLat,
+    lon: lon + dLon / narrow,
+    shoreLat: lat + shoreLat,
+    shoreLon: lon + shoreLon / narrow,
+  }
 }
 
 /**
  * Height at a point: the world's smooth height, read at the warped position,
  * plus fractal detail, rougher on high ground than in lowlands and on the
- * ocean floor.
+ * ocean floor, and on hard rock than on soft (`detailedHeight`).
  */
 export function surfaceHeight(
   r: WorldRaster,
@@ -100,32 +187,49 @@ export function surfaceHeight(
   z: number,
   octaves: number,
 ): number {
-  const [wLat, wLon] = warpedPosition(r, lat, lon, x, y, z, octaves)
-  return detailedHeight(r, wLat, wLon, x, y, z, octaves)
+  return detailedHeight(r, warpedPosition(r, lat, lon, x, y, z, octaves), x, y, z, octaves)
 }
 
-/** `surfaceHeight` for a point whose warped position is known. */
+/** Heights over which rivers' valleys come to shape the relief, m: from lowlands to mountains. */
+const VALLEYS_FROM = 200
+const VALLEYS_FULL = 1000
+
+/**
+ * `surfaceHeight` for a point whose warped position is known. The detail is
+ * worn as land is: on high ground it is cut by valleys (the creases of the
+ * noise's absolute value, a usual stand-in for river valleys), hard rock
+ * keeps bolder relief than soft, and ground that stands up a little at one
+ * scale is rougher at the next, as resistant beds are, while the hollows
+ * between fill and smooth over.
+ */
 function detailedHeight(
   r: WorldRaster,
-  wLat: number,
-  wLon: number,
+  at: Position,
   x: number,
   y: number,
   z: number,
   octaves: number,
 ): number {
-  const base = sampleSmooth(r.elevation, r.width, r.height, wLat, wLon)
+  const base = sampleSmooth(r.elevation, r.width, r.height, at.shoreLat, at.shoreLon)
   if (!octaves) return base
+  const hard = sampleSmooth(r.hard, r.width, r.height, at.shoreLat, at.shoreLon)
+  const valleys = Math.max(0, Math.min(1, (base - VALLEYS_FROM) / (VALLEYS_FULL - VALLEYS_FROM)))
   // Near sea level the relief shrinks with the height (low plains are
   // nearly flat, like the Amazon's), so detail never sinks land more than
   // ~12 m up below the sea, or raises shallow shelves out of it: the
   // octaves together stay under 4 + 2/3 of the height.
-  let amplitude = Math.min(base > 0 ? 60 + 0.3 * base : 50, 2 + Math.abs(base) / 3)
+  let amplitude = Math.min(
+    (0.6 + 0.7 * hard) * (base > 0 ? 60 + 0.3 * base : 50),
+    2 + Math.abs(base) / 3,
+  )
   let f = 1 / r.spacing
   let detail = 0
   for (let o = 0; o < octaves; o++) {
-    detail += amplitude * r.detail(x * f, y * f, z * f)
-    amplitude *= 0.5
+    const n = r.detail(x * f, y * f, z * f)
+    // 2.2 |n| − 0.75 averages about nothing, as n does.
+    const v = n + valleys * (2.2 * Math.abs(n) - 0.75 - n)
+    detail += amplitude * v
+    amplitude *= base > 0 ? 0.5 * Math.min(1, 0.75 + 0.5 * v) : 0.5
     f *= 2
   }
   return base + detail
@@ -287,7 +391,9 @@ function climateColor(
     return kind === 'zones' ? ZONE_SEA : ramp(SEA_STOPS, -height)
   }
   if (kind === 'zones') return KOPPEN_COLORS[code]
-  return climate.ice[s] ? SURFACE_COLORS.EF : SURFACE_COLORS[code]
+  if (climate.ice[s] || code === 'EF') return SURFACE_COLORS.EF
+  if (climate.life) return SURFACE_COLORS[code]
+  return bareGround(r.rock[s] / 100, sampleSmooth(climate.rain, r.width, r.height, lat, lon))
 }
 
 /** RGBA pixels of one tile. */
@@ -321,14 +427,15 @@ export function renderTile(
       const o = 4 * (py * size + px)
       const sx = cosLat * cosLon[px]
       const sy = cosLat * sinLon[px]
-      const [wLat, wLon] = warpedPosition(r, lat, lonOf[px], sx, sy, sz, octaves)
+      const at = warpedPosition(r, lat, lonOf[px], sx, sy, sz, octaves)
       if (kind === 'dem') {
-        encodeTerrarium(detailedHeight(r, wLat, wLon, sx, sy, sz, octaves), out, o)
+        encodeTerrarium(detailedHeight(r, at, sx, sy, sz, octaves), out, o)
         continue
       }
+      const { lat: wLat, lon: wLon } = at
       const s = sampleIndex(r.width, r.height, wLat, wLon)
       if (r.climate && CLIMATE_KINDS.includes(kind)) {
-        const height = detailedHeight(r, wLat, wLon, sx, sy, sz, octaves)
+        const height = detailedHeight(r, at, sx, sy, sz, octaves)
         const [red, green, blue] = climateColor(r, kind, s, height, wLat, wLon)
         out[o] = red
         out[o + 1] = green

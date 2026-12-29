@@ -8,7 +8,10 @@
  * evaporation / rain, by Budyko's curve in Fu's form, E/P = 1 + φ − (1 +
  * φ^ω)^(1/ω) (Fu 1981; Zhang et al. 2004, Water Resour. Res. 40), with
  * ω = 2.6, which matches Budyko's own curve fitted to the world's rivers.
- * The rest runs off.
+ * The rest runs off. Much of that evaporation is plants drawing water up
+ * from their roots, and ω rises with the share of the ground they cover, as
+ * 2.36 × cover + 1.16 over 26 of the world's big river basins (Li et al.
+ * 2013, Water Resour. Res. 49), so a world without life has ω = 1.16.
  *
  * Flow: a priority flood (Barnes, Lehman & Mulla 2014, Comput. Geosci. 62)
  * spreads from the sea over the land, lowest ground first, so each cell
@@ -25,8 +28,9 @@
 import type { Grid } from './grid'
 import { CRUST, Heap } from './tectonics'
 
-/** Budyko's curve in Fu's form: ω = 2.6 (see above). */
+/** Budyko's curve in Fu's form: ω with Earth's plants, and on bare ground (see above). */
 const BUDYKO_OMEGA = 2.6
+const BARE_OMEGA = 1.16
 /** How much higher than the flood's last step a cell is raised, m, so filled hollows still slope to their outlet. */
 const FLOOD_STEP = 1e-4
 /** Filled this far above the ground, m, a cell lies in a hollow (more than the flood's slope adds). */
@@ -122,16 +126,20 @@ export function drainage(
   return { filled, via, order, lowest }
 }
 
-/** The share of its rain a place evaporates again, from its potential evaporation and rain (any one unit). */
-export function evaporatedShare(potential: number, rain: number): number {
+/**
+ * The share of its rain a place evaporates again, from its potential
+ * evaporation and rain (any one unit), with plants on it or none.
+ */
+export function evaporatedShare(potential: number, rain: number, life = true): number {
   if (rain <= 0) return 1
+  const omega = life ? BUDYKO_OMEGA : BARE_OMEGA
   const phi = potential / rain
   if (!Number.isFinite(phi)) return 1
   // 1 + φ − (1 + φ^ω)^(1/ω), written so it stays exact where it is dry: as
   // written there, φ^ω cancels against itself (over 1 from φ ≈ 10⁶, NaN once
   // φ^ω overflows), so for φ > 1 it is 1 − φ((1 + φ^−ω)^(1/ω) − 1).
-  if (phi <= 1) return 1 + phi - Math.exp(Math.log1p(phi ** BUDYKO_OMEGA) / BUDYKO_OMEGA)
-  return 1 - phi * Math.expm1(Math.log1p(phi ** -BUDYKO_OMEGA) / BUDYKO_OMEGA)
+  if (phi <= 1) return 1 + phi - Math.exp(Math.log1p(phi ** omega) / omega)
+  return 1 - phi * Math.expm1(Math.log1p(phi ** -omega) / omega)
 }
 
 export interface Hydrology {
@@ -155,6 +163,7 @@ export function hydrology(
   rain: Float32Array,
   evaporation: Float32Array,
   radiusKm: number,
+  life = true,
 ): Hydrology {
   const { count, offsets, neighbors } = grid
   // Cells are all close to the same size; mm a year over one, in m³/s.
@@ -167,7 +176,7 @@ export function hydrology(
   let totalRunoff = 0
   for (let c = 0; c < count; c++) {
     if (elevation[c] <= 0) continue
-    const evaporated = rain[c] * evaporatedShare(evaporation[c], rain[c])
+    const evaporated = rain[c] * evaporatedShare(evaporation[c], rain[c], life)
     runoff[c] = rain[c] - evaporated
     lakeLoss[c] = Math.max(0, evaporation[c] - evaporated) * toFlow
     totalRunoff += runoff[c] * toFlow

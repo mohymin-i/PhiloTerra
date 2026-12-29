@@ -30,6 +30,7 @@ import {
   renderTile,
   surfaceHeight,
   TILE_SIZE,
+  worldRaster,
   type ClimateRaster,
   type WorldRaster,
 } from './tiles'
@@ -70,6 +71,10 @@ interface ClimateEntry {
   climate: Climate
   water: Hydrology
   raster: ClimateRaster
+  /** Whether plants cover the land. */
+  life: boolean
+  /** The land's average rain, mm a year (null without land). */
+  landRain: number | null
   /** The ocean currents its winds drive, once asked for (null: a tidally locked world has none). */
   currents?: Currents | null
 }
@@ -156,18 +161,7 @@ function rasterOf(c: Current, index: number): WorldRaster {
     c.rasters.set(index, cached)
     return cached
   }
-  const frame = c.frames[index]
-  const raster: WorldRaster = {
-    width: plan!.width,
-    height: plan!.height,
-    elevation: rasterizeSmooth(plan!, frame.elevation),
-    plate: rasterizeNearest(plan!, frame.plate),
-    crust: rasterizeNearest(plan!, frame.crust),
-    age: rasterizeSmooth(plan!, frame.ageMyr),
-    spacing: grid!.spacing,
-    detail: c.detail,
-    plateSlots: c.slots[index],
-  }
+  const raster = worldRaster(plan!, grid!, c.frames[index], c.detail, c.slots[index])
   c.rasters.set(index, raster)
   if (c.rasters.size > RASTER_CACHE) c.rasters.delete(c.rasters.keys().next().value!)
   return raster
@@ -185,21 +179,30 @@ function climateOf(c: Current, frame: number, settings: string) {
     c.climates.set(id, cached)
     return cached
   }
-  const climate = computeClimate(c.frames[frame], grid!, withClimate(c.params, settings))
+  const params = withClimate(c.params, settings)
+  const climate = computeClimate(c.frames[frame], grid!, params)
   const elevation = c.frames[frame].elevation
-  const water = hydrology(grid!, elevation, climate.rain, climate.evaporation, c.radiusKm)
+  const { life } = params
+  const water = hydrology(grid!, elevation, climate.rain, climate.evaporation, c.radiusKm, life)
   const count = grid!.count
   const zones = new Uint8Array(count)
   const annual = new Float32Array(count)
   const months = new Array<number>(12)
+  const rains = new Array<number>(12)
+  let land = 0
+  let landRain = 0
   for (let cell = 0; cell < count; cell++) {
     let sum = 0
     for (let m = 0; m < 12; m++) {
       months[m] = climate.monthly[m * count + cell]
+      rains[m] = climate.monthlyRain[m * count + cell]
       sum += months[m]
     }
     annual[cell] = sum / 12
-    zones[cell] = ZONE_CODES.indexOf(koppen(months, climate.rain[cell]).code as never)
+    zones[cell] = ZONE_CODES.indexOf(koppen(months, rains).code)
+    if (elevation[cell] <= 0) continue
+    land++
+    landRain += climate.rain[cell]
   }
   const raster: ClimateRaster = {
     annual: rasterizeSmooth(plan!, annual),
@@ -208,8 +211,15 @@ function climateOf(c: Current, frame: number, settings: string) {
     ice: rasterizeNearest(plan!, climate.ice),
     lakeLevel: rasterizeNearest(plan!, water.lakeLevel),
     lake: rasterizeNearest(plan!, water.lake),
+    life,
   }
-  const entry: ClimateEntry = { climate, water, raster }
+  const entry: ClimateEntry = {
+    climate,
+    water,
+    raster,
+    life,
+    landRain: land ? landRain / land : null,
+  }
   c.climates.set(id, entry)
   if (c.climates.size > CLIMATE_CACHE) c.climates.delete(c.climates.keys().next().value!)
   return entry
@@ -306,7 +316,7 @@ scope.onmessage = (e) => {
       build(request.id, request.key, request.params)
     } else if (request.type === 'climate') {
       const c = currentWorld(request.key, request.frame)
-      const { climate } = climateOf(c, request.frame, request.climate)
+      const { climate, landRain } = climateOf(c, request.frame, request.climate)
       scope.postMessage({
         id: request.id,
         type: 'climate',
@@ -314,6 +324,7 @@ scope.onmessage = (e) => {
           regime: climate.regime,
           meanTemperature: climate.meanTemperature,
           meanRain: climate.meanRain,
+          landRain,
         },
       })
     } else if (request.type === 'almanac') {
@@ -369,7 +380,7 @@ scope.onmessage = (e) => {
       })
     } else {
       const c = currentWorld(request.key, request.frame)
-      const { climate, water } = climateOf(c, request.frame, request.climate)
+      const { climate, water, life } = climateOf(c, request.frame, request.climate)
       scope.postMessage({
         id: request.id,
         type: 'probe',
@@ -385,6 +396,7 @@ scope.onmessage = (e) => {
           water,
           c.regions[request.frame],
           () => currentsOf(c, request.frame, request.climate),
+          life,
         ),
       })
     }

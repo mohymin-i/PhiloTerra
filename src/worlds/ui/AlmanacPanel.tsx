@@ -93,6 +93,12 @@ function PlanetFacts({ a, params, units }: { a: Almanac; params: WorldParams; un
         </dd>
         <dt>Year</dt>
         <dd>{Math.round(d.yearDays).toLocaleString()} Earth days</dd>
+        <dt>Life</dt>
+        <dd>
+          {params.life
+            ? 'Plants grow wherever the climate lets them'
+            : 'None: the land is bare rock, sand and mud'}
+        </dd>
       </dl>
     </section>
   )

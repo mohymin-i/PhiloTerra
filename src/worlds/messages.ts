@@ -25,6 +25,8 @@ export interface ClimateSummary {
   regime: 'runaway' | 'snowball' | 'temperate'
   meanTemperature: number
   meanRain: number
+  /** The land's own average rain and snow, mm a year (null without land). */
+  landRain: number | null
 }
 
 export type WorkerRequest =

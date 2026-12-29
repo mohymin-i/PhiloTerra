@@ -1888,6 +1888,13 @@ button.primary:disabled {
   font-weight: normal;
   margin-right: auto;
 }
+.world-life {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 4px;
+}
 .world-note {
   flex-basis: 100%;
   margin: 0;

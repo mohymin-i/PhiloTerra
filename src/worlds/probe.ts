@@ -8,6 +8,7 @@ import type { Climate } from './climate'
 import type { Hydrology } from './hydrology'
 import { landformAt, type Landform } from './landforms'
 import { regionNear, type FrameRegions, type Region } from './regions'
+import { rockName } from './rocks'
 import { BOUNDARY, CRUST, plateVelocity } from './tectonics'
 import { PROBE_OCTAVES, surfaceHeight, type WorldRaster } from './tiles'
 
@@ -18,6 +19,8 @@ export interface Probe {
   elevation: number
   crust: 'continental' | 'oceanic'
   thicknessKm: number
+  /** What rock it is, and how readily it wears away. */
+  rock: string
   ageMyr: number
   /** 0-based plate number, and how many there are. */
   plate: number
@@ -53,6 +56,8 @@ export interface SpotPlace {
 export interface SpotClimate {
   /** Monthly temperatures, °C, January first. */
   monthly: number[]
+  /** Monthly rain and snow, mm, January first, and the year's. */
+  monthlyRain: number[]
   rainMm: number
   zone: Zone
   ice: boolean
@@ -98,6 +103,8 @@ export function probe(
   regions?: FrameRegions,
   /** The ocean currents, asked for only at sea (they take a moment to work out the first time). */
   currents?: () => Currents | null,
+  /** Whether plants cover the land. */
+  life = true,
 ): Probe {
   const frame = frames[index]
   const [x, y, z] = latLonToVector(lat, lon)
@@ -127,6 +134,7 @@ export function probe(
     elevation,
     crust: frame.crust[cell] === CRUST.continental ? 'continental' : 'oceanic',
     thicknessKm: frame.thicknessKm[cell],
+    rock: rockName(frame.rock[cell] / 100),
     ageMyr: frame.ageMyr[cell],
     plate,
     plateCount: new Set(frame.plate).size,
@@ -142,7 +150,7 @@ export function probe(
       elevation: frames.map((f) => f.elevation[cell]),
     },
     climate: climate && {
-      ...spotClimate(climate, cell, grid.count, frame.elevation, water),
+      ...spotClimate(climate, cell, grid.count, frame.elevation, life, water),
       current: sea ? spotCurrent(sea, x, y, z, lat) : undefined,
     },
   }
@@ -179,15 +187,18 @@ function spotClimate(
   cell: number,
   count: number,
   elevation: Int16Array,
+  life: boolean,
   water?: Hydrology,
 ): SpotClimate {
   const monthly = Array.from({ length: 12 }, (_, m) => climate.monthly[m * count + cell])
+  const monthlyRain = Array.from({ length: 12 }, (_, m) => climate.monthlyRain[m * count + cell])
   const east = climate.windEast[cell]
   const north = climate.windNorth[cell]
   return {
     monthly,
+    monthlyRain,
     rainMm: climate.rain[cell],
-    zone: koppen(monthly, climate.rain[cell]),
+    zone: koppen(monthly, monthlyRain, life),
     ice: climate.ice[cell] === 1,
     windFrom: mod((Math.atan2(-east, -north) * 180) / Math.PI, 360),
     regime: climate.regime,

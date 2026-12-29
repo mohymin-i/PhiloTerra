@@ -41,6 +41,16 @@ describe('world links', () => {
     expect(withField('plates', '25')).toHaveProperty('error')
   })
 
+  it('say when life is switched off, and only then', () => {
+    expect(encodeWorld(earth)).toBe('1_Cthonia_G_1_1_24_23.4_71_earth_12')
+    const lifeless = encodeWorld({ ...earth, life: false })
+    expect(lifeless).toBe('1_Cthonia_G_1_1_24_23.4_71_earth_12_lifeless')
+    expect(decodeWorld(lifeless)).toEqual({ params: { ...earth, life: false } })
+    for (const bad of ['_life', '_', '_dead', '_lifeless_lifeless']) {
+      expect(decodeWorld(encodeWorld(earth) + bad)).toHaveProperty('error')
+    }
+  })
+
   it('refuse numbers written any other way', () => {
     for (const raw of ['1e0', '+1', '.5', '1.', ' 1', '0x1', '', 'NaN', 'Infinity', '1,5']) {
       expect(withField('distanceAu', raw)).toHaveProperty('error')
@@ -76,6 +86,7 @@ describe('world links', () => {
         waterPct: within('waterPct'),
         air: pick(ATMOSPHERES),
         plates: Math.round(within('plates')),
+        life: random() < 0.5,
       }
       expect(decodeWorld(encodeWorld(p))).toEqual({ params: p })
     }

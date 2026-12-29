@@ -27,6 +27,8 @@ export interface WorldParams {
   air: Atmosphere
   /** Number of tectonic plates at the start. */
   plates: number
+  /** Whether plants cover the land where the climate lets them, or it is bare rock. */
+  life: boolean
 }
 
 /** Allowed values; a link outside them is rejected, not clamped. */
@@ -121,22 +123,30 @@ const ALBEDO = 0.3
 
 /**
  * The settings a world's geology depends on (its name, size, water and
- * plates). The star, orbit, day, tilt and air shape only its climate, so
- * changing them doesn't rebuild its history.
+ * plates). The star, orbit, day, tilt, air and life shape only its climate
+ * and what covers its ground, so changing them doesn't rebuild its history.
  */
 export function geologyKey(p: WorldParams): string {
   return [p.seed, p.radiusEarths, p.waterPct, p.plates].join('_')
 }
 
-/** The climate settings (star, orbit, day, tilt, air), as a short URL-safe string. */
+/** The climate settings (star, orbit, day, tilt, air, life), as a short URL-safe string. */
 export function climateKey(p: WorldParams): string {
-  return [p.star, p.distanceAu, p.dayHours, p.tiltDeg, p.air].join('~')
+  const life = p.life ? 'life' : LIFELESS
+  return [p.star, p.distanceAu, p.dayHours, p.tiltDeg, p.air, life].join('~')
 }
+
+/** How a world without life says so in links and climate keys. */
+export const LIFELESS = 'lifeless'
 
 /** A world's params with the climate settings of a `climateKey` string. */
 export function withClimate(p: WorldParams, key: string): WorldParams {
-  const [star, distanceAu, dayHours, tiltDeg, air] = key.split('~')
-  if (!STAR_TYPES.includes(star as StarType) || !ATMOSPHERES.includes(air as Atmosphere)) {
+  const [star, distanceAu, dayHours, tiltDeg, air, life] = key.split('~')
+  if (
+    !STAR_TYPES.includes(star as StarType) ||
+    !ATMOSPHERES.includes(air as Atmosphere) ||
+    !['life', LIFELESS].includes(life)
+  ) {
     throw new Error(`Not a climate: ${key}`)
   }
   return {
@@ -146,6 +156,7 @@ export function withClimate(p: WorldParams, key: string): WorldParams {
     dayHours: Number(dayHours),
     tiltDeg: Number(tiltDeg),
     air: air as Atmosphere,
+    life: life === 'life',
   }
 }
 
@@ -158,6 +169,7 @@ export const DEFAULT_PARAMS: Omit<WorldParams, 'seed'> = {
   waterPct: 71,
   air: 'earth',
   plates: 12,
+  life: true,
 }
 
 export interface Derived {

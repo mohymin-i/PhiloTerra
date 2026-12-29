@@ -30,6 +30,7 @@ function toyFrame(
     ageMyr: new Uint16Array(n).fill(100),
     elevation: new Int16Array(n).fill(-4000),
     volcanic: new Uint8Array(n),
+    rock: new Uint8Array(n),
     hotspots: [],
   }
   for (let c = 0; c < n; c++) {

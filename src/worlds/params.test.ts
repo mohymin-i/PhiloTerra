@@ -176,9 +176,12 @@ describe('geology and climate settings', () => {
       dayHours: 19.5,
       tiltDeg: 41.2,
       air: 'thin',
+      life: false,
     }
     expect(withClimate(earth, climateKey(other))).toEqual(other)
-    expect(() => withClimate(earth, 'O~1~24~23.4~earth')).toThrow()
-    expect(() => withClimate(earth, 'G~1~24~23.4~vacuum')).toThrow()
+    expect(() => withClimate(earth, 'O~1~24~23.4~earth~life')).toThrow()
+    expect(() => withClimate(earth, 'G~1~24~23.4~vacuum~life')).toThrow()
+    expect(() => withClimate(earth, 'G~1~24~23.4~earth')).toThrow()
+    expect(() => withClimate(earth, 'G~1~24~23.4~earth~maybe')).toThrow()
   })
 })
