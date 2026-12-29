@@ -12,7 +12,10 @@ import {
   Equator,
   Horizon,
   Illumination,
+  KM_PER_AU,
+  type LocalSolarEclipseInfo,
   MoonPhase,
+  NextLocalSolarEclipse,
   Observer,
   SearchAltitude,
   SearchLocalSolarEclipse,
@@ -22,7 +25,7 @@ import {
   SiderealTime,
 } from 'astronomy-engine'
 import { wrapLongitude, type LatLon } from '../lib/geo'
-import { mod } from '../lib/math'
+import { clamp, mod } from '../lib/math'
 import {
   dateToYear,
   formatCalendarYear,
@@ -203,37 +206,120 @@ export function tonight(place: LatLon, t: AstroTime): AstroTime {
   return new AstroTime(localMidnight(t, place.lon).ut + 1)
 }
 
-export interface EclipseSummary {
-  kind: string
-  peak: AstroTime
-  /** Fraction of the Sun covered (solar) at this place. */
-  obscuration?: number
-  /** Whether the eclipse is visible from this place. */
-  visible: boolean
+/** The Sun's and the Moon's mean radii, km. */
+const SUN_RADIUS_KM = 695_700
+const MOON_RADIUS_KM = 1737.4
+
+/**
+ * The share of the Sun's disc the Moon covers, seen from a place at a moment,
+ * and the kind of eclipse that is (null when the discs don't meet).
+ */
+export function sunCovered(
+  place: LatLon,
+  t: AstroTime,
+): { obscuration: number; kind: 'partial' | 'annular' | 'total' | null } {
+  const disc = (body: Body, radiusKm: number) => {
+    const { vec } = Equator(body, t, observer(place), true, true)
+    const distance = vec.Length()
+    return { vec, distance, radius: Math.asin(radiusKm / (distance * KM_PER_AU)) }
+  }
+  const sun = disc(Body.Sun, SUN_RADIUS_KM)
+  const moon = disc(Body.Moon, MOON_RADIUS_KM)
+  // Half the chord between the two directions gives small angles their full precision.
+  const half =
+    Math.hypot(
+      sun.vec.x / sun.distance - moon.vec.x / moon.distance,
+      sun.vec.y / sun.distance - moon.vec.y / moon.distance,
+      sun.vec.z / sun.distance - moon.vec.z / moon.distance,
+    ) / 2
+  const apart = 2 * Math.asin(Math.min(1, half))
+  const [r, m] = [sun.radius, moon.radius]
+  if (apart >= r + m) return { obscuration: 0, kind: null }
+  if (m >= apart + r) return { obscuration: 1, kind: 'total' }
+  if (r >= apart + m) return { obscuration: (m / r) ** 2, kind: 'annular' }
+  // Two circles' overlap: a segment of each, cut off by the line through where they cross.
+  const segment = (own: number, other: number) => {
+    const angle = Math.acos(clamp((apart ** 2 + own ** 2 - other ** 2) / (2 * apart * own), -1, 1))
+    return own ** 2 * (angle - Math.sin(2 * angle) / 2)
+  }
+  return { obscuration: (segment(r, m) + segment(m, r)) / (Math.PI * r ** 2), kind: 'partial' }
 }
 
-/** Next solar eclipse visible from this place (within ~ a few decades). */
-export function nextLocalSolarEclipse(place: LatLon, t: AstroTime): EclipseSummary {
-  const e = SearchLocalSolarEclipse(t, observer(place))
-  return {
-    kind: e.kind,
-    peak: e.peak.time,
-    obscuration: e.obscuration,
-    visible: e.peak.altitude > 0,
+/** A solar eclipse as a place sees it. */
+export interface SolarEclipse {
+  kind: string
+  /** When the most of the Sun is covered with the Sun still up. */
+  best: AstroTime
+  /** The share of the Sun covered then. */
+  obscuration: number
+  /** Where the peak comes below the horizon: the Sun rises or sets eclipsed, at its best then. */
+  at: 'sunrise' | 'sunset' | null
+}
+
+/** What a place sees of an eclipse: its peak or, with the Sun down then, the sunrise or sunset nearest it. */
+function seenFrom(place: LatLon, e: LocalSolarEclipseInfo): SolarEclipse {
+  if (e.peak.altitude > 0) {
+    return { kind: e.kind, best: e.peak.time, obscuration: e.obscuration, at: null }
+  }
+  const up = (ut: number) => bodyHorizontal(Body.Sun, place, new AstroTime(ut)).altitude > 0
+  /** The moment the Sun crosses the horizon between a time it is up and the peak, when it isn't. */
+  const crossing = (light: number) => {
+    let dark = e.peak.time.ut
+    for (let i = 0; i < 30; i++) {
+      const middle = (light + dark) / 2
+      if (up(middle)) light = middle
+      else dark = middle
+    }
+    return new AstroTime(light)
+  }
+  const seen = (
+    [
+      ['sunset', e.partial_begin],
+      ['sunrise', e.partial_end],
+    ] as const
+  )
+    .filter(([, event]) => up(event.time.ut))
+    .map(([at, event]) => {
+      const best = crossing(event.time.ut)
+      const { obscuration, kind } = sunCovered(place, best)
+      return { kind: kind ?? 'partial', best, obscuration, at }
+    })
+  // Around midnight in a high summer the Sun may set and rise again in one eclipse.
+  return seen.reduce((a, b) => (b.obscuration > a.obscuration ? b : a))
+}
+
+/** Next solar eclipse to be seen from this place, at the most the place sees of it. */
+export function nextLocalSolarEclipse(place: LatLon, t: AstroTime): SolarEclipse {
+  let e = SearchLocalSolarEclipse(t, observer(place))
+  for (;;) {
+    const seen = seenFrom(place, e)
+    // One that would be "0% covered" is none to wait for.
+    if (seen.obscuration >= 0.005) return seen
+    e = NextLocalSolarEclipse(e.peak.time, observer(place))
   }
 }
 
-/** Next lunar eclipse anywhere, and whether the Moon is up here at its peak. */
-export function nextLunarEclipse(place: LatLon, t: AstroTime): EclipseSummary {
+export interface LunarEclipse {
+  kind: string
+  peak: AstroTime
+  /** Whether the Moon is up here at the peak, only during another part of it, or not at all. */
+  visible: 'peak' | 'part' | 'no'
+}
+
+/** Next lunar eclipse anywhere, and what of it can be seen here. */
+export function nextLunarEclipse(place: LatLon, t: AstroTime): LunarEclipse {
   let e = SearchLunarEclipse(t)
   // Skip faint penumbral eclipses; few people notice them.
   for (let i = 0; i < 10 && e.kind === 'penumbral'; i++) {
     e = SearchLunarEclipse(new AstroTime(e.peak.ut + 10))
   }
+  const up = (minutes: number) =>
+    bodyHorizontal(Body.Moon, place, e.peak.AddDays(minutes / 1440)).altitude > 0
   return {
     kind: e.kind,
     peak: e.peak,
-    visible: bodyHorizontal(Body.Moon, place, e.peak).altitude > 0,
+    // (`sd_partial`: half the time the Moon spends touching the Earth's dark shadow.)
+    visible: up(0) ? 'peak' : up(-e.sd_partial) || up(e.sd_partial) ? 'part' : 'no',
   }
 }
 

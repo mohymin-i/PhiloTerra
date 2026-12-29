@@ -14,7 +14,11 @@ const STEP = 0.25
 /** Upper bounds of the encoded skyglow value for Bortle classes 1–8 (9 above). */
 const BORTLE_THRESHOLDS = [10, 22, 40, 58, 78, 100, 125, 160]
 
-/** Naked-eye limiting magnitude by Bortle class (index 0 = class 1). */
+/**
+ * Naked-eye limiting magnitude by Bortle class (index 0 = class 1). The first
+ * three are fainter than the star catalog goes (FAINTEST_STAR), so those skies
+ * look alike in the planetarium, which says so.
+ */
 const BORTLE_LIMIT = [7.6, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.1, 4.0]
 
 export const BORTLE_LABELS = [

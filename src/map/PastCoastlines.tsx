@@ -4,7 +4,7 @@ import type { ExpressionSpecification, FilterSpecification } from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { coastlinesCaveat, coastNotesAt } from '../coastlines/notes'
 import { LOST_LAND, TILE_SIZE, WATER } from '../coastlines/render'
-import { MapLayerStatus } from '../components/ui'
+import { MapLayerStatus, StatusSlot } from '../components/ui'
 import { COAST_MAX_ZOOM, coastlines } from '../data/coastlines'
 import { seaLevelAt } from '../data/earth'
 import { interpolate } from '../lib/math'
@@ -210,13 +210,16 @@ function Caveat({ year, mean }: { year: number; mean: number | null }) {
   const text = coastlinesCaveat(year, mean, units)
   // What it warns of, whatever the figures.
   const kind = text?.slice(0, 30)
-  if (!text || !kind || seen.includes(kind)) return null
   return (
-    <div className="map-status panel" role="status">
-      {text}{' '}
-      <button className="link-button" onClick={() => setSeen([...seen, kind])}>
-        OK
-      </button>
-    </div>
+    <StatusSlot>
+      {text && kind && !seen.includes(kind) && (
+        <div className="map-status panel">
+          {text}{' '}
+          <button className="link-button" onClick={() => setSeen([...seen, kind])}>
+            OK
+          </button>
+        </div>
+      )}
+    </StatusSlot>
   )
 }

@@ -6,6 +6,9 @@ import { DAY, fetchJson } from '../lib/fetcher'
 import { rgbRamp } from '../lib/math'
 import { dataUrl, loadOnce } from '../lib/selfHosted'
 
+/** The faintest magnitude in the catalog (MAG_LIMIT in scripts/build-sky-data.ts). */
+export const FAINTEST_STAR = 6.5
+
 export interface Star {
   /** J2000 right ascension and declination, degrees. */
   ra: number

@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { Body, Equator, Horizon } from 'astronomy-engine'
 import { astroTimeForYear, observer } from './astro'
-import { eqjToHor, horizontal, limitingMagnitude, project, unproject } from './project'
-import { starVector } from './catalog'
+import {
+  eqjToHor,
+  horizontal,
+  limitingMagnitude,
+  project,
+  screenDirection,
+  unproject,
+} from './project'
+import { FAINTEST_STAR, starVector } from './catalog'
+import { limitForBortle } from './skyglow'
+import { data, fs } from '../worlds/testData'
 import { dateToYear } from '../time/time'
 
 describe('sky projection', () => {
@@ -51,6 +60,53 @@ describe('sky projection', () => {
     const east = project({ ...view, zoom: 1, rotation: 0 }, 0, 90)
     expect(east.x).toBeCloseTo(20)
     expect(east.y).toBeCloseTo(200)
+  })
+
+  it('points along the great circle, as the lit side of the Moon does', () => {
+    type Point = { alt: number; az: number }
+    const vector = ({ alt, az }: Point) => {
+      const [a, z] = [(alt * Math.PI) / 180, (az * Math.PI) / 180]
+      return [Math.cos(a) * Math.cos(z), Math.cos(a) * Math.sin(z), Math.sin(a)]
+    }
+    /** A thousandth of the way along the straight line in space from one to the other, seen from here. */
+    const step = (from: Point, to: Point): Point => {
+      const [f, t] = [vector(from), vector(to)]
+      const [x, y, z] = f.map((v, i) => v + (t[i] - v) / 1000)
+      return {
+        alt: (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI,
+        az: (Math.atan2(y, x) * 180) / Math.PI,
+      }
+    }
+    const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+    let furthest = 0
+    for (let i = 0; i < 200; i++) {
+      const view = { cx: 200, cy: 180, radius: 170, zoom: 1.5, rotation: (i * 31) % 360 }
+      const moon = { alt: 2 + ((i * 7) % 85), az: (i * 53) % 360 }
+      const sun = { alt: -60 + ((i * 11) % 70), az: (i * 113) % 360 }
+      const p = project(view, moon.alt, moon.az)
+      const near = step(moon, sun)
+      const q = project(view, near.alt, near.az)
+      const direction = screenDirection(view, moon, sun)
+      expect(turn(direction, Math.atan2(q.y - p.y, q.x - p.x))).toBeLessThan(0.01)
+      const far = project(view, sun.alt, sun.az)
+      furthest = Math.max(furthest, turn(direction, Math.atan2(far.y - p.y, far.x - p.x)))
+    }
+    // The straight line to where the Sun is on screen can point almost the other way.
+    expect(furthest).toBeGreaterThan(2)
+  })
+
+  it('knows how faint its stars go, short of the darkest skies', () => {
+    const stars = JSON.parse(
+      new TextDecoder().decode(fs.readFileSync(data('sky/stars.json'))),
+    ) as number[][]
+    expect(Math.max(...stars.map((s) => s[2]))).toBe(FAINTEST_STAR)
+    // What the planetarium's note says: the limits of Bortle 1 to 3 are fainter, 4's isn't.
+    expect([1, 2, 3, 4].map((b) => limitForBortle(b) > FAINTEST_STAR)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ])
   })
 
   it('dims the sky with twilight', () => {

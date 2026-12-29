@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { axisMargin, linear, niceDomain, niceTicks } from './scale'
+import { axisMargin, linear, niceDomain, niceTicks, tickDecimals } from './scale'
 import { useWidth } from './useWidth'
 
 interface Props {
   labels: string[]
   values: number[]
   color: string
-  formatY: (y: number) => string
+  /** A value with its unit; `decimals` is given for the axis, whose labels must be exact. */
+  formatY: (y: number, decimals?: number) => string
   label: string
   height?: number
 }
@@ -20,7 +21,8 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
   const [, y1] = niceDomain(values, true)
   const sy = linear(0, y1, height - M.bottom, M.top)
   const ticks = niceTicks(0, y1, 3)
-  const left = axisMargin(ticks.map(formatY))
+  const decimals = tickDecimals(ticks)
+  const left = axisMargin(ticks.map((t) => formatY(t, decimals)))
   const band = (width - left - M.right) / values.length
   const barW = Math.max(2, band - 2) // 2px surface gap between bars
 
@@ -37,7 +39,7 @@ export function BarChart({ labels, values, color, formatY, label, height = 120 }
           <g key={t}>
             <line className="grid" x1={left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
             <text className="axis" x={left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
-              {formatY(t)}
+              {formatY(t, decimals)}
             </text>
           </g>
         ))}

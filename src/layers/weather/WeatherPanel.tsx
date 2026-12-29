@@ -228,7 +228,7 @@ function Projection({ lat, lon, year }: { lat: number; lon: number; year: number
                   },
                 ]}
                 formatX={(v) => String(v)}
-                formatY={(v) => formatInUnit(v, unit)}
+                formatY={(v, decimals) => formatInUnit(v, unit, decimals)}
                 markX={y}
                 referenceY={
                   base === null
@@ -302,7 +302,7 @@ function Normals({ lat, lon }: { lat: number; lon: number }) {
                   },
                 ]}
                 formatX={(m) => MONTH_NAMES[m]}
-                formatY={(v) => formatInUnit(v, temp)}
+                formatY={(v, decimals) => formatInUnit(v, temp, decimals)}
               />
               <p className="chart-title small">
                 Precipitation per month <span className="muted">(rain and melted snow)</span>
@@ -312,7 +312,9 @@ function Normals({ lat, lon }: { lat: number; lon: number }) {
                 labels={MONTHS}
                 values={normals.map((n) => convertPrecipitation(n.precip, precip))}
                 color="var(--series-1)"
-                formatY={(v) => formatInUnit(v, precip, precip === 'in' ? 1 : 0)}
+                formatY={(v, decimals = precip === 'in' ? 1 : 0) =>
+                  formatInUnit(v, precip, decimals)
+                }
               />
               <details className="small">
                 <summary>Show as table</summary>
@@ -337,7 +339,10 @@ function Normals({ lat, lon }: { lat: number; lon: number }) {
                   </tbody>
                 </table>
               </details>
-              <p className="muted small">TerraClimate (University of Idaho), 0.5° grid.</p>
+              <p className="muted small">
+                TerraClimate (University of Idaho), sampled every 0.5°: this is one spot near here,
+                about 4 km across, so hills, valleys and coasts nearby can differ.
+              </p>
             </>
           )
         }}

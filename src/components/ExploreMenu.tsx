@@ -20,6 +20,7 @@ import {
   type Bookmark,
 } from '../explore/bookmarks'
 import { CloseIcon, CompassIcon } from './icons'
+import { StatusSlot } from './ui'
 
 export function ExploreMenu() {
   const [open, setOpen] = useState(false)
@@ -43,10 +44,14 @@ export function ExploreMenu() {
     setOpen(false)
   }
 
-  function update(list: Bookmark[]) {
+  /** Shows and stores the list, saying `done` or that this browser wouldn't store it. */
+  function update(list: Bookmark[], done = '') {
     setBookmarks(list)
-    if (!saveBookmarks(list))
-      setNote("This browser won't keep saved views. A private window may be the reason.")
+    setNote(
+      saveBookmarks(list)
+        ? done
+        : "This browser won't keep saved views. A private window may be the reason.",
+    )
   }
 
   async function onSurprise() {
@@ -68,8 +73,7 @@ export function ExploreMenu() {
   function saveCurrent() {
     const s = useAppStore.getState()
     const name = `${s.place?.name ?? 'View'} · ${formatYear(s.year)}`
-    update(addBookmark(bookmarks, name, writeUrlState(s)))
-    setNote('Saved on this device.')
+    update(addBookmark(bookmarks, name, writeUrlState(s)), 'Saved on this device.')
   }
 
   function openBookmark(b: Bookmark) {
@@ -121,7 +125,7 @@ export function ExploreMenu() {
 
           <h2>Saved views</h2>
           <button onClick={saveCurrent}>Save this view</button>
-          {note && <p className="muted small">{note}</p>}
+          <StatusSlot>{note && <p className="muted small">{note}</p>}</StatusSlot>
           {bookmarks.length === 0 ? (
             <p className="muted small">
               Keeps this place and moment on this device, with the layers you have on.

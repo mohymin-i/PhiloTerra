@@ -8,7 +8,7 @@ import {
   type PaleoPosition,
 } from '../../data/deepTime'
 import { sampleMap } from '../../deeptime/paleoMap'
-import { formatLatitude, formatLongitude } from '../../lib/geo'
+import { formatLatitude, formatLongitude, latitudeBelt } from '../../lib/geo'
 import { useQuery } from '../../lib/useQuery'
 import { formatHeight } from '../../lib/units'
 import { useAppStore } from '../../state/store'
@@ -16,14 +16,6 @@ import { yearToMa } from '../../time/time'
 import { periodAt } from '../../time/periods'
 import type { PanelProps } from '../types'
 import { usePaleoPosition } from './usePaleoPosition'
-
-function climateZone(lat: number): string {
-  const a = Math.abs(lat)
-  if (a < 15) return 'in the tropics'
-  if (a < 35) return 'in the subtropics'
-  if (a < 60) return 'at mid-latitudes'
-  return 'near the pole'
-}
 
 const mapName = (m: MapInfo) => `${m.name} (${m.ma} million years ago)`
 
@@ -64,7 +56,7 @@ export function DeepTimePanel({ place, year }: PanelProps) {
                     <strong>
                       {formatLatitude(p.lat, 0)}, {formatLongitude(p.lon, 0)}
                     </strong>
-                    , {climateZone(p.lat)}: <strong>{landscape(h)}</strong>,{' '}
+                    , {latitudeBelt(p.lat)}: <strong>{landscape(h)}</strong>,{' '}
                     {h < 0
                       ? `about ${formatHeight(h, units)} deep`
                       : `about ${formatHeight(h, units)} above the sea`}

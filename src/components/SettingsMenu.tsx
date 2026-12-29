@@ -30,7 +30,7 @@ import { CREDITS } from './credits'
 import { Dialog, DialogSection } from './Dialog'
 import { HoldButton } from './HoldButton'
 import { GearIcon } from './icons'
-import { ExternalLink, Toggle } from './ui'
+import { ExternalLink, StatusSlot, Toggle } from './ui'
 
 const SYSTEMS = Object.keys(UNIT_SYSTEMS) as UnitSystem[]
 
@@ -350,11 +350,7 @@ function StoredData() {
           {busy ? 'Clearing…' : 'Clear cache'}
         </button>
       </Row>
-      {status && (
-        <p className="muted small" role="status">
-          {status}
-        </p>
-      )}
+      <StatusSlot>{status && <p className="muted small">{status}</p>}</StatusSlot>
       <Row
         name="Reset settings"
         about="Puts the theme, units and clock back as they were on your first visit. Hold the button down to reset."

@@ -15,7 +15,7 @@ import {
 import { compass } from '../../lib/geo'
 import type { PanelProps } from '../types'
 import { BORTLE_LABELS, artificialLightFactor, bortleInYear } from '../../sky/skyglow'
-import { QueryStatus } from '../../components/ui'
+import { QueryStatus, StatusSlot } from '../../components/ui'
 import { useAppStore } from '../../state/store'
 import { lazyNamed } from '../lazy'
 import { useBortle } from './useBortle'
@@ -116,13 +116,15 @@ export function SkyPanel({ place, year }: PanelProps) {
         </dd>
         <dt>Next solar eclipse here</dt>
         <dd>
-          {date(solar.peak)}: {solar.kind}
-          {solar.obscuration !== undefined && `, ${Math.round(solar.obscuration * 100)}% covered`}
+          {date(solar.best)}: {solar.kind}, {Math.round(solar.obscuration * 100)}% covered
+          {solar.at && ` at ${solar.at}`}
         </dd>
         <dt>Next lunar eclipse</dt>
         <dd>
           {date(lunar.peak)}: {lunar.kind}
-          {lunar.visible ? ', visible here' : ', not visible here'}
+          {lunar.visible === 'no' && ', not visible here'}
+          {lunar.visible === 'peak' && ', visible here'}
+          {lunar.visible === 'part' && ', partly visible here (the Moon is down at its peak)'}
         </dd>
       </dl>
       <p className="muted small">
@@ -133,8 +135,8 @@ export function SkyPanel({ place, year }: PanelProps) {
         createPortal(
           <Suspense
             fallback={
-              <div className="sky-view" role="status">
-                Loading planetarium…
+              <div className="sky-view">
+                <StatusSlot>Loading planetarium…</StatusSlot>
               </div>
             }
           >

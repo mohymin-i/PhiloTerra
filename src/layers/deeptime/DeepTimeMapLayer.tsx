@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addProtocol, removeProtocol } from 'maplibre-gl'
 import { ago, atlas, snapMa } from '../../data/deepTime'
+import { StatusSlot } from '../../components/ui'
 import { useAppStore } from '../../state/store'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { baseLayerIds, hideBaseLayers } from '../../map/baseLayers'
@@ -128,11 +129,5 @@ function SurfaceStatus({ state, ma }: { state: SurfaceState; ma: number }) {
         : state.loading
           ? `Moving the continents to ${ago(ma)}…`
           : null
-  return (
-    text && (
-      <div className="map-status panel" role="status">
-        {text}
-      </div>
-    )
-  )
+  return <StatusSlot>{text && <div className="map-status panel">{text}</div>}</StatusSlot>
 }

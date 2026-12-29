@@ -138,7 +138,8 @@ export const EARLY_SITES: {
   { name: 'Debra L. Friedkin', lat: 30.89, lon: -97.71, from: 15_500, to: 13_200, what: 'Stone tools beneath a Clovis layer', doi: '10.1126/science.1201855' },
   { name: 'Page-Ladson', lat: 30.16, lon: -83.96, from: 14_600, to: 14_500, what: 'Stone tools beside a butchered mastodon', doi: '10.1126/sciadv.1600375' },
   { name: 'Paisley Caves', lat: 42.76, lon: -120.55, from: 14_500, to: 12_700, what: 'Human coprolites and stemmed points', doi: '10.1126/science.1218443' },
-  { name: 'Monte Verde', lat: -41.5, lon: -73.2, from: 14_220, to: 13_980, what: 'Camp with hearths, seaweed and wooden stakes', doi: '10.1126/science.1156533' },
+  // Surovell et al. 2026 (Science) date the ground under it to the middle Holocene; its excavators disagree.
+  { name: 'Monte Verde', lat: -41.5, lon: -73.2, from: 14_220, to: 13_980, what: 'Camp with hearths, seaweed and wooden stakes', doi: '10.1126/science.1156533', debated: true },
   { name: 'Arroyo Seco 2', lat: -38.36, lon: -60.24, from: 14_060, to: 13_070, what: 'Stone tools and hunted megafauna', doi: '10.1371/journal.pone.0162870' },
   { name: 'Anzick', lat: 46.0, lon: -110.66, from: 12_700, to: 12_550, what: 'Burial of a Clovis child', doi: '10.1038/nature13025' },
 ] // prettier-ignore

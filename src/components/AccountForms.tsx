@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { accountErrorMessage, isWrongPassword } from '../account/errors'
 import type { AccountService, AccountUser } from '../account/service'
 import { DialogSection } from './Dialog'
+import { StatusSlot } from './ui'
 
 /** Firebase's shortest password, unless the project sets stricter rules (then it says so). */
 const MIN_PASSWORD = 6
@@ -142,12 +143,14 @@ export function SignInForms({ service }: { service: AccountService }) {
         <p className="small">We'll email you a link to choose a new password.</p>
         <EmailField value={email} onChange={setEmail} />
         <Problem>{error}</Problem>
-        {resetSentTo && (
-          <p className="small" role="status">
-            If {resetSentTo} has an account, a link to reset its password is on its way. It can take
-            a few minutes, and may land in your spam folder.
-          </p>
-        )}
+        <StatusSlot>
+          {resetSentTo && (
+            <p className="small">
+              If {resetSentTo} has an account, a link to reset its password is on its way. It can
+              take a few minutes, and may land in your spam folder.
+            </p>
+          )}
+        </StatusSlot>
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Sending…' : 'Email me a link'}
         </button>
@@ -181,13 +184,15 @@ export function SignInForms({ service }: { service: AccountService }) {
         PhiloTerra works the same without one.
       </p>
       {/* The same whether or not the address had an account: only its owner may know. */}
-      {signedUpAs && (
-        <p className="small" role="status">
-          We've emailed {signedUpAs}. Open the link in it to confirm the address, then sign in here.
-          If you already had an account, the link lets you choose a new password for it instead. It
-          can take a few minutes, and may land in your spam folder.
-        </p>
-      )}
+      <StatusSlot>
+        {signedUpAs && (
+          <p className="small">
+            We've emailed {signedUpAs}. Open the link in it to confirm the address, then sign in
+            here. If you already had an account, the link lets you choose a new password for it
+            instead. It can take a few minutes, and may land in your spam folder.
+          </p>
+        )}
+      </StatusSlot>
       <EmailField value={email} onChange={setEmail} />
       <PasswordField value={password} onChange={setPassword} isNew={signingUp} />
       <Problem>{error}</Problem>
@@ -251,12 +256,14 @@ export function SignedIn({
           To change your password, we'll email you a link to choose a new one.
         </p>
         <Problem>{reset.error}</Problem>
-        {resetSent && (
-          <p className="small" role="status">
-            The link is on its way to {user.email}. It can take a few minutes, and may land in your
-            spam folder.
-          </p>
-        )}
+        <StatusSlot>
+          {resetSent && (
+            <p className="small">
+              The link is on its way to {user.email}. It can take a few minutes, and may land in
+              your spam folder.
+            </p>
+          )}
+        </StatusSlot>
         <button
           className="account-button"
           disabled={reset.busy}
@@ -300,11 +307,7 @@ function ConfirmAddress({ user, service }: { user: AccountUser; service: Account
         the address is confirmed, you can save articles and notes.
       </p>
       <Problem>{check.error ?? send.error}</Problem>
-      {said && (
-        <p className="small" role="status">
-          {said}
-        </p>
-      )}
+      <StatusSlot>{said && <p className="small">{said}</p>}</StatusSlot>
       <div className="account-actions">
         <button
           className="primary"

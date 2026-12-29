@@ -1,4 +1,11 @@
-import { Fragment, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { FetchError } from '../lib/fetcher'
 import { useGlide } from '../lib/useGlide'
 import type { QueryResult } from '../lib/useQuery'
@@ -6,6 +13,24 @@ import { useReportLoading } from './sectionLoading'
 
 /** A rate-limited free service: retrying now would only fail again. */
 const isRateLimited = (error: unknown) => error instanceof FetchError && error.status === 429
+
+/**
+ * Where a message that comes and goes is shown, read out by screen readers.
+ * They can miss one that arrives together with its role="status", so this is
+ * on the page first, empty (and taking no room), and what it says a moment
+ * later.
+ */
+export function StatusSlot({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  // Drawn twice on purpose: the place, then the message.
+  // oxlint-disable-next-line react/set-state-in-effect
+  useEffect(() => setReady(true), [])
+  return (
+    <div role="status" className="status-slot">
+      {ready && children}
+    </div>
+  )
+}
 
 /**
  * Placeholder lines that shimmer where something is loading, read out as
@@ -101,14 +126,10 @@ export function MapLayerStatus({
       </div>
     )
   }
-  if (query.loading && loading) {
-    return (
-      <div className="map-status panel" role="status">
-        {loading}
-      </div>
-    )
-  }
-  return null
+  if (!loading) return null
+  return (
+    <StatusSlot>{query.loading && <div className="map-status panel">{loading}</div>}</StatusSlot>
+  )
 }
 
 /** Children joined with a separator, skipping empty ones (false, null, ''). */

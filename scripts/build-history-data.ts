@@ -157,8 +157,8 @@ function dateOf(row: Row): DateCell | null {
   if (precision >= 9) return row.circa ? [year, year] : year
   if (precision < 6) return null
   const size = 10 ** (9 - precision)
-  // Vaguer dates keep Wikidata's own count, with no year 0: the 12th century (1100, or any year
-  // in it) is 1101–1200, the 5th BCE (-500) 500–401 BCE.
+  // Vaguer dates keep Wikidata's own count, with no year 0: the 12th century (1200, or any
+  // other year in it) is 1101–1200, the 5th BCE (-500) 500–401 BCE.
   const n = Math.abs(year)
   const first =
     precision === 8 ? Math.floor(n / size) * size : Math.floor((n - 1) / size) * size + 1

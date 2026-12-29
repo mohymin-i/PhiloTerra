@@ -86,7 +86,7 @@ function ThroughTime({ p, ma, units }: { p: Probe; ma: number; units: Units }) {
           },
         ]}
         formatX={(x) => (x === 0 ? 'Now' : `${-x} Ma`)}
-        formatY={(y) => formatInUnit(y, units.height)}
+        formatY={(y, decimals) => formatInUnit(y, units.height, decimals)}
         label={`Height at this spot over the last ${through.ma[0]} million years`}
         markX={-ma}
         referenceY={{ value: 0, label: 'Sea level' }}
@@ -184,7 +184,7 @@ function ClimateFacts({ c, sea, units }: { c: SpotClimate; sea: boolean; units: 
         ]}
         formatX={(m) => MONTHS[m] ?? ''}
         xTicks={[0, 3, 6, 9]}
-        formatY={(t) => formatInUnit(t, units.temperature)}
+        formatY={(t, decimals) => formatInUnit(t, units.temperature, decimals)}
         label="Average temperature each month"
         height={110}
       />

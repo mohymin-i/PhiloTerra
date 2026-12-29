@@ -16,13 +16,21 @@ import {
   tonight,
   yearOfAstroTime,
 } from '../../sky/astro'
-import { loadCatalog, starColor, starVector, type Catalog, type Star } from '../../sky/catalog'
+import {
+  FAINTEST_STAR,
+  loadCatalog,
+  starColor,
+  starVector,
+  type Catalog,
+  type Star,
+} from '../../sky/catalog'
 import { nightLimit } from '../../sky/skyglow'
 import {
   eqjToHor,
   horizontal,
   limitingMagnitude,
   project,
+  screenDirection,
   skyColor,
   unproject,
   type DomeView,
@@ -278,9 +286,10 @@ export function SkyView({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <p className="muted small">
-          Stars: HYG database (CC BY-SA 4.0). Constellation figures: d3-celestial. Positions include
-          precession and proper motion; far from today they are approximate. Dates are Gregorian,
-          extended back before 1582.
+          Stars: HYG database (CC BY-SA 4.0), down to magnitude {FAINTEST_STAR}; under the darkest
+          skies (Bortle 1 to 3) keen eyes see a little fainter. Constellation figures: d3-celestial.
+          Positions include precession and proper motion; far from today they are approximate. Dates
+          are Gregorian, extended back before 1582.
         </p>
       </div>
     </div>
@@ -471,8 +480,12 @@ function drawSolarSystem(scene: Scene, { sun, moon, planets }: SkyPositions) {
   if (moon.altitude > -1) {
     const q = project(view, moon.altitude, moon.azimuth)
     // The lit limb faces the Sun, wherever it is (below the horizon too).
-    const sq = project(view, sun.altitude, sun.azimuth)
-    drawMoon(ctx, q.x, q.y, 9 * scale, moon.illuminated, Math.atan2(sq.y - q.y, sq.x - q.x))
+    const towardSun = screenDirection(
+      view,
+      { alt: moon.altitude, az: moon.azimuth },
+      { alt: sun.altitude, az: sun.azimuth },
+    )
+    drawMoon(ctx, q.x, q.y, 9 * scale, moon.illuminated, towardSun)
     scene.hits.push({
       x: q.x,
       y: q.y,
@@ -556,7 +569,7 @@ function placeLabels(ctx: CanvasRenderingContext2D, labels: Label[]) {
 
 /**
  * Moon disk with its phase. `illuminated` is the lit fraction (0–1) and
- * `towardSun` the screen angle (radians) from the Moon to the Sun, so the lit
+ * `towardSun` the screen angle (radians) in which the Sun lies, so the lit
  * limb faces the Sun in either hemisphere.
  */
 function drawMoon(

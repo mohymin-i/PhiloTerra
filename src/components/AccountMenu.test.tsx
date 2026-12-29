@@ -53,6 +53,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** What the dialog's status messages say (their places are on the page while empty, too). */
+const said = () =>
+  [...container.querySelectorAll('[role="status"]')].map((s) => s.textContent).join('')
+
 const button = (name: string) => {
   const found = [...container.querySelectorAll('button')].find(
     (b) => (b.getAttribute('aria-label') ?? b.textContent) === name,
@@ -287,9 +291,7 @@ it('answers a sign-up the same whoever has the address, and says to confirm it',
   type(input('password'), 'analytical')
   await act(async () => button('Create account').click())
   expect(s.signUp).toHaveBeenCalledWith('ada@example.org', 'analytical')
-  expect(container.querySelector('[role="status"]')?.textContent).toContain(
-    "We've emailed ada@example.org.",
-  )
+  expect(said()).toContain("We've emailed ada@example.org.")
   button('Sign in') // ready to sign in once confirmed
 })
 

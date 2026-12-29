@@ -60,6 +60,30 @@ export function unproject(view: DomeView, x: number, y: number): { alt: number; 
   return { alt, az }
 }
 
+/**
+ * The screen angle (radians, as Math.atan2 gives it: x to the right, y down)
+ * in which a great circle leaves one point of the sky for another, such as
+ * from the Moon towards the Sun, whichever way the Moon is lit from. The dome
+ * bends great circles, so the straight line between the two points on screen
+ * points elsewhere.
+ */
+export function screenDirection(
+  view: DomeView,
+  from: { alt: number; az: number },
+  to: { alt: number; az: number },
+): number {
+  const rad = Math.PI / 180
+  const [a, b, turn] = [from.alt * rad, to.alt * rad, (to.az - from.az) * rad]
+  // The great circle's bearing at `from`, counted from the zenith towards growing azimuths.
+  const bearing = Math.atan2(
+    Math.sin(turn) * Math.cos(b),
+    Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(turn),
+  )
+  // A stereographic projection keeps angles, so the bearing is the same on screen: there the
+  // zenith is towards the dome's centre, and azimuths grow anticlockwise.
+  return Math.PI / 2 - (from.az - view.rotation) * rad + bearing
+}
+
 /** Faintest magnitude visible for a given Sun altitude (dark sky, no light pollution). */
 export function limitingMagnitude(sunAlt: number): number {
   return interpolate(

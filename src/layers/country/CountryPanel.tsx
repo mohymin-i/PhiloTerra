@@ -20,6 +20,8 @@ import type { PanelProps } from '../types'
 
 const list = (xs: string[]) => xs.join(', ')
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+/** For a chart's axis, whose labels must be exact: "1.25M". */
+const COMPACT_EXACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 4 })
 
 /**
  * Why no country is shown: the point is in no country's outline and
@@ -136,6 +138,8 @@ function Indicators({
   const pop = at(population)
   const le = at(life)
   const g = at(gdp)
+  /** The year in the heading. */
+  const shown = before ? first : pop?.year
 
   return (
     <>
@@ -154,7 +158,11 @@ function Indicators({
         {le && (
           <>
             <dt>Life expectancy</dt>
-            <dd>{le.value.toFixed(1)} years</dd>
+            <dd>
+              {le.value.toFixed(1)} years
+              {/* The figures come out at different times, so its latest may be from before the population's. */}
+              {le.year !== shown && <span className="muted small"> · in {le.year}</span>}
+            </dd>
           </>
         )}
         {g && (
@@ -174,7 +182,7 @@ function Indicators({
           { name: 'Population', color: 'var(--series-1)', values: population.map((p) => p.value) },
         ]}
         formatX={(v) => String(v)}
-        formatY={(v) => COMPACT.format(v)}
+        formatY={(v, decimals) => (decimals === undefined ? COMPACT : COMPACT_EXACT).format(v)}
         markX={Math.floor(year)}
         height={130}
       />

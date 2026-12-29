@@ -21,6 +21,16 @@ export const formatLatitude = (lat: number, digits: number) => hemisphere(lat, '
 /** "12.500° E", with `digits` decimals. */
 export const formatLongitude = (lon: number, digits: number) => hemisphere(lon, 'E', 'W', digits)
 
+/** Where on the Earth a latitude lies: the tropics reach 23.4° from the equator. */
+export function latitudeBelt(lat: number): string {
+  const a = Math.abs(lat)
+  if (a <= 23.4) return 'in the tropics'
+  if (a < 35) return 'in the subtropics'
+  if (a < 60) return 'at mid-latitudes'
+  if (a < 80) return 'at high latitudes'
+  return 'near the pole'
+}
+
 /** 16-point compass direction for a bearing or azimuth in degrees: 93 → "E". */
 export function compass(degrees: number): string {
   const dirs = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ')

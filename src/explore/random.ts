@@ -19,7 +19,7 @@ export async function randomEvent(random = Math.random): Promise<HistoryEvent | 
   for (let attempt = 0; attempt < 5 && keys.length; attempt++) {
     const events = await eventTile(keys[Math.floor(random() * keys.length)])
     // Tiles are sorted by notability; pick among the best-known.
-    const candidates = events.slice(0, 25).filter((e) => e.date.from >= -3000 && !isEclipse(e))
+    const candidates = events.slice(0, 25).filter((e) => e.date.from >= -2999 && !isEclipse(e))
     if (candidates.length) return candidates[Math.floor(random() * candidates.length)]
   }
   return null

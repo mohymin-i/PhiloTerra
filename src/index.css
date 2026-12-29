@@ -598,7 +598,8 @@ h3 {
   color: var(--text);
 }
 /* Notes line up with the headings and the items' text. */
-.explore-list > p {
+.explore-list > p,
+.explore-list > .status-slot > p {
   margin: 0;
   padding: 0 8px;
 }
@@ -2163,6 +2164,11 @@ button.primary:disabled {
   }
 }
 
+/* Messages that come and go (StatusSlot in ui.tsx). Out of the flow while there is
+   nothing to say, so it leaves no gap, but still on the page for screen readers. */
+.status-slot:empty {
+  position: absolute;
+}
 .map-status,
 .map-status-stack {
   position: absolute;
@@ -2191,12 +2197,12 @@ button.primary:disabled {
   align-items: center;
   gap: 8px;
 }
-.map-status-stack > .map-status {
+.map-status-stack .map-status {
   position: static;
   translate: none;
 }
 /* What the view jumped to comes first; other notices, but no failures, wait until it has gone. */
-.jump-banner ~ [role='status'] {
+.status-slot:has(.jump-banner) ~ .status-slot > * {
   display: none;
 }
 /* Clear of the map's buttons, which upright phones have at the top right. */
@@ -2698,7 +2704,8 @@ select option {
 .account-dialog .tab-panel {
   padding-top: 12px;
 }
-.account-dialog .tab-panel > p {
+.account-dialog .tab-panel > p,
+.account-dialog .tab-panel > .status-slot > p {
   margin: 0 0 12px;
 }
 .account-dialog .tab-panel > .dialog-section:first-child {

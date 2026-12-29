@@ -10,7 +10,7 @@ import { PersonIcon } from './icons'
 import { NotepadTab } from './NotepadTab'
 import { SavedArticlesTab } from './SavedArticlesTab'
 import { Tabs } from './Tabs'
-import { Skeleton } from './ui'
+import { Skeleton, StatusSlot } from './ui'
 
 const TABS = [
   { id: 'saved', label: 'Saved articles' },
@@ -96,13 +96,8 @@ function AccountTab() {
     case 'signed-out':
       return (
         <>
-          {notice ? (
-            <p className="small" role="status">
-              {notice}
-            </p>
-          ) : (
-            reason && <p className="small">{reason}</p>
-          )}
+          <StatusSlot>{notice && <p className="small">{notice}</p>}</StatusSlot>
+          {!notice && reason && <p className="small">{reason}</p>}
           <SignInForms service={status.service} />
         </>
       )

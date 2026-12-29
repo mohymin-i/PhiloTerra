@@ -18,6 +18,15 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks
 }
 
+/** The fewest decimals that write every tick as it is (22.5 takes one), so none is rounded off its line. */
+export function tickDecimals(ticks: number[]): number {
+  const exact = (digits: number) =>
+    ticks.every((t) => Math.abs(Number(t.toFixed(digits)) - t) <= Math.abs(t) * 1e-9)
+  let digits = 0
+  while (digits < 10 && !exact(digits)) digits++
+  return digits
+}
+
 /** Domain padded to tick boundaries so marks don't touch the plot edge. */
 export function niceDomain(values: number[], includeZero = false): [number, number] {
   const finite = values.filter(Number.isFinite)

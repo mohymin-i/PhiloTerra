@@ -1,6 +1,6 @@
 import { useState, type PointerEvent } from 'react'
 import { clamp } from '../../lib/math'
-import { axisMargin, linear, niceDomain, niceTicks } from './scale'
+import { axisMargin, linear, niceDomain, niceTicks, tickDecimals } from './scale'
 import { useWidth } from './useWidth'
 
 export interface Series {
@@ -15,7 +15,8 @@ interface Props {
   x: number[]
   series: Series[]
   formatX: (x: number) => string
-  formatY: (y: number) => string
+  /** A value with its unit; `decimals` is given for the axis, whose labels must be exact. */
+  formatY: (y: number, decimals?: number) => string
   /** Accessible summary of what the chart shows. */
   label: string
   height?: number
@@ -47,7 +48,8 @@ export function LineChart({
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null)
   const [y0, y1] = niceDomain(referenceY ? [...all, referenceY.value] : all)
   const ticksY = niceTicks(y0, y1, 4)
-  const left = axisMargin(ticksY.map(formatY))
+  const decimals = tickDecimals(ticksY)
+  const left = axisMargin(ticksY.map((t) => formatY(t, decimals)))
   const sx = linear(x[0], x[x.length - 1], left, width - M.right)
   const sy = linear(y0, y1, height - M.bottom, M.top)
   const ticksX = xTicks ?? niceTicks(x[0], x[x.length - 1], 5).filter((t) => t >= x[0])
@@ -102,7 +104,7 @@ export function LineChart({
           <g key={t}>
             <line className="grid" x1={left} x2={width - M.right} y1={sy(t)} y2={sy(t)} />
             <text className="axis" x={left - 6} y={sy(t)} dy="0.32em" textAnchor="end">
-              {formatY(t)}
+              {formatY(t, decimals)}
             </text>
           </g>
         ))}

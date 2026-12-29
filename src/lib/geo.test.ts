@@ -7,6 +7,7 @@ import {
   distanceKm,
   formatLatitude,
   formatLongitude,
+  latitudeBelt,
   tileKeysForBBox,
   wrapLongitude,
 } from './geo'
@@ -24,6 +25,18 @@ describe('geo', () => {
     expect(formatLatitude(-33.8688, 1)).toBe('33.9° S')
     expect(formatLongitude(151.2093, 0)).toBe('151° E')
     expect(coordKey({ lat: 41.8955, lon: 12.4733 }, 2)).toBe('41.90,12.47')
+  })
+
+  it('names the belt a latitude lies in', () => {
+    const belts = [0, -15, 20, 23, -25, 45, 60, -70, 85].map(latitudeBelt)
+    expect(belts).toEqual([
+      ...Array(4).fill('in the tropics'),
+      'in the subtropics',
+      'at mid-latitudes',
+      'at high latitudes',
+      'at high latitudes',
+      'near the pole',
+    ])
   })
 
   it('computes great-circle distance', () => {

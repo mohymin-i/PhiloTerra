@@ -5,7 +5,8 @@
  * Source: NASA Black Marble 2016 (VIIRS night lights, public domain), read
  * from NASA GIBS map tiles at zoom 4. Light from towns spreads through the
  * atmosphere, so the night-lights brightness is blurred at two scales
- * (~25 km and ~80 km) as a rough skyglow model. (The World Atlas of Night Sky
+ * (standard deviations of ~40 km and ~95 km, narrower from east to west away
+ * from the equator, as the grid is) as a rough skyglow model. (The World Atlas of Night Sky
  * Brightness would be more accurate, but its licence forbids redistribution.)
  *
  *   node scripts/build-skyglow.ts
@@ -103,8 +104,8 @@ function boxBlur(src: Float32Array, radiusCells: number): Float32Array {
   }
   return a
 }
-const near = boxBlur(grid, 1) // ~25 km
-const far = boxBlur(grid, 3) // ~80 km
+const near = boxBlur(grid, 1) // standard deviation 1.4 cells, ~40 km
+const far = boxBlur(grid, 3) // 3.5 cells, ~95 km
 const glow = near.map((v, i) => 0.6 * v + 0.4 * far[i])
 
 // 4. Encode sqrt-scaled to 8-bit grey for precision in dark areas.

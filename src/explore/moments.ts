@@ -134,7 +134,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'soweto-votes',
       'South Africa votes',
-      'On 27 April 1994 South Africans of every race vote together for the first time, and elect Nelson Mandela.',
+      'On 27 April 1994 South Africans of every race vote together for the first time, and Nelson Mandela’s party wins.',
       -26.2678,
       27.8585,
       gregorianYear(1994, 4, 27, 8),

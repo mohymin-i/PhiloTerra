@@ -51,6 +51,11 @@ describe('the shipped early sites', () => {
     }
   })
 
+  it('mark the sites whose age is disputed', () => {
+    const debated = sites.filter((s) => s.debated).map((s) => s.name)
+    expect(debated.sort()).toEqual(['Cooper’s Ferry', 'Madjedbebe', 'Monte Verde', 'White Sands'])
+  })
+
   it('have nobody in the Americas before White Sands', () => {
     const americas = <T extends { lat: number; lon: number }>(list: T[]) =>
       list.filter((s) => inBox(s, -170, -34, -60, 75))

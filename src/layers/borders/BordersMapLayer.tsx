@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Map as MlMap } from 'maplibre-gl'
-import { MapLayerStatus } from '../../components/ui'
+import { MapLayerStatus, StatusSlot } from '../../components/ui'
 import { useLastDefined } from '../../lib/useLastDefined'
 import { useSettledValue } from '../../lib/useSettledValue'
 import { hideBaseLayers } from '../../map/baseLayers'
@@ -107,14 +107,14 @@ export function BordersMapLayer({ map, year }: MapLayerProps) {
       },
     },
   ])
-  if (period === null) {
-    return (
-      <div className="map-status panel" role="status">
-        {BEFORE_BORDERS}
-      </div>
-    )
-  }
-  return <MapLayerStatus query={query} what="the historical borders" />
+  return (
+    <>
+      <StatusSlot>
+        {period === null && <div className="map-status panel">{BEFORE_BORDERS}</div>}
+      </StatusSlot>
+      {period !== null && <MapLayerStatus query={query} what="the historical borders" />}
+    </>
+  )
 }
 
 /**

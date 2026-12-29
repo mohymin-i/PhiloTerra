@@ -18,12 +18,13 @@ vi.mock('../data/history', () => ({
   eventTile: async () => [
     event('solar eclipse of May 18, 1920'),
     event('lunar eclipse of June 4, 1993', 1993),
+    event('Too early by a year', -3000), // 3001 BCE
     event('Founding of Rome', -752),
   ],
 }))
 
 describe('Surprise me', () => {
-  it('never picks an eclipse (placed at sea, at the point of greatest eclipse)', async () => {
+  it('never picks an eclipse (placed at sea), or anything from before 3000 BCE', async () => {
     for (const r of [0, 0.3, 0.6, 0.99]) {
       expect((await randomEvent(() => r))?.name).toBe('Founding of Rome')
     }

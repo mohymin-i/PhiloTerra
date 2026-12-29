@@ -7,6 +7,7 @@ import { DEFAULT_VIEW } from '../state/url'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { JumpBanner } from '../components/JumpBanner'
+import { StatusSlot } from '../components/ui'
 import { INTERACTIVE_PREFIX } from './useGeoJsonLayer'
 import { rememberBaseLayers } from './baseLayers'
 import { addControls } from './controls'
@@ -260,14 +261,16 @@ function MapChildren({
         </div>
       )}
       {/* Only while the map it was about is on show. */}
-      {clickNote?.year === year && (
-        <div className="map-status panel" role="status">
-          {clickNote.text}{' '}
-          <button className="link-button" onClick={closeClickNote}>
-            OK
-          </button>
-        </div>
-      )}
+      <StatusSlot>
+        {clickNote?.year === year && (
+          <div className="map-status panel">
+            {clickNote.text}{' '}
+            <button className="link-button" onClick={closeClickNote}>
+              OK
+            </button>
+          </div>
+        )}
+      </StatusSlot>
       {/* Deep time draws its own Earth. First, so the layers' areas and dots go over it. */}
       {timeModeOf(year) !== 'geologic' && (
         <ErrorBoundary

@@ -3,6 +3,7 @@
  * grid, built by scripts/build-climate-normals.ts. Zero API calls.
  */
 import { DAY, fetchJson } from '../lib/fetcher'
+import { wrapLongitude } from '../lib/geo'
 import { clamp, mod } from '../lib/math'
 import { dataUrl, loadOnce } from '../lib/selfHosted'
 
@@ -55,23 +56,28 @@ async function cell(r: number, c: number): Promise<number[] | undefined> {
   return tile[`${r}_${c}`]
 }
 
+/** The grid's points around a place, its own and the eight about it, nearest first. */
+export function cellsAround(lat: number, lon: number): [number, number][] {
+  const [r, c] = cellFor(lat, lon)
+  // A degree of longitude is shorter the nearer the poles.
+  const shrink = Math.cos((lat * Math.PI) / 180)
+  const cells: { cell: [number, number]; distance: number }[] = []
+  for (const row of [r - 1, r, r + 1]) {
+    if (row < 0 || row >= ROWS) continue
+    for (const col of [c - 1, c, c + 1]) {
+      const north = LAT0 - row * STEP - lat
+      const east = wrapLongitude(LON0 + col * STEP - lon) * shrink
+      cells.push({ cell: [row, mod(col, COLS)], distance: Math.hypot(north, east) })
+    }
+  }
+  return cells.sort((a, b) => a.distance - b.distance).map((x) => x.cell)
+}
+
 /** Normals for the nearest land cell (looking one cell around, for coasts); null at sea. */
 export async function climateNormals(lat: number, lon: number): Promise<MonthlyNormal[] | null> {
-  const [r, c] = cellFor(lat, lon)
-  const exact = await cell(r, c)
-  if (exact) return decode(exact)
-  for (const [dr, dc] of [
-    [0, 1],
-    [0, -1],
-    [1, 0],
-    [-1, 0],
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ]) {
-    const v = await cell(r + dr, mod(c + dc, COLS))
-    if (v) return decode(v)
+  for (const [r, c] of cellsAround(lat, lon)) {
+    const values = await cell(r, c)
+    if (values) return decode(values)
   }
   return null
 }
