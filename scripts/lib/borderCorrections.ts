@@ -195,7 +195,7 @@ const EARLY_SUCCESSIONS: Succession[] = [
   ['Khalji Dynasty', 'Tughlaq Dynasty', 1320],
   // Western Europe
   ['West Franks', 'Kingdom of France', 987],
-  ['County of Savoy', 'Duchy of Savoy', '1416-02-19'],
+  ['County of Savoy', 'Duchy of Savoy', '1416-02-28'],
   ['Kingdom of Wessex', 'Kingdom of England', 927],
   ['Emirate of Córdoba', 'Caliphate of Córdoba', 929],
   ['Kingdom of England', 'North Sea Empire', 1016],
@@ -747,7 +747,7 @@ const SWISS_REGIMES: [string, When][] = [
 /** Britain's colonies, under Cliopatria's names for them. */
 const BRITISH_REGIMES: [string, When][] = [
   ['English Colonial Empire', 1600],
-  ['British Colonial Empire', '1707-05-01'],
+  ['British Colonial Empire', '1707-05-12'],
   ['Kingdom of Great Britain', 1794],
   ['United Kingdom', 1801],
   ['British Empire', 1803],
@@ -3011,7 +3011,7 @@ const HOLDS: Hold[] = [
   ...inTurn(BRITISH_REGIMES)(GIBRALTAR, '1704-08-04', 2012),
   // Tangier: Moroccan once the English left, an international zone (occupied by Spain from June
   // 1940 to October 1945), and Moroccan again from October 1956
-  { shape: TANGIER, as: 'Sharifian Empire', from: '1684-02-06', until: 1912 },
+  { shape: TANGIER, as: 'Sharifian Empire', from: '1684-02-16', until: 1912 },
   { shape: TANGIER, as: 'Tangier International Zone', from: 1912, until: '1940-06-14' },
   { shape: TANGIER, as: 'Francoist Spain', from: '1940-06-14', until: '1945-10-11' },
   { shape: TANGIER, as: 'Tangier International Zone', from: '1945-10-11', until: '1956-10-29' },
@@ -3034,20 +3034,20 @@ const HOLDS: Hold[] = [
   { shape: ANDORRA, as: 'Principality of Andorra', from: 1814, until: 2012 },
   // Geneva, a republic from 1536, French from 1798 to 1813, a Swiss canton from 1815; and
   // Basel, Swiss from 1501
-  { shape: GENEVA, as: 'Republic of Geneva', from: '1536-05-21', until: '1798-04-15' },
+  { shape: GENEVA, as: 'Republic of Geneva', from: '1536-05-31', until: '1798-04-15' },
   ...french(GENEVA, '1798-04-15', '1813-12-31'),
   { shape: GENEVA, as: 'Republic of Geneva', from: '1813-12-31', until: '1815-05-19' },
   ...swiss(GENEVA, '1815-05-19', 2012),
-  ...swiss(BASEL, '1501-07-13', 2012),
+  ...swiss(BASEL, '1501-07-23', 2012),
   // Singapore, founded in February 1819, and never part of the Federation of Malaya
   { shape: SINGAPORE, as: 'British Colonial Empire', from: '1819-02-06', until: 1820 },
   { shape: SINGAPORE, as: 'British Colonial Empire', from: '1957-08-31', until: 1958 },
   // Portuguese India until India took it in December 1961 (Dadra and Nagar Haveli in 1954)
-  ...portuguese(TISWADI, '1510-11-25', 1543),
+  ...portuguese(TISWADI, '1510-12-05', 1543),
   ...portuguese(OLD_CONQUESTS, 1543, 1788),
   ...portuguese(GOA, 1788, '1961-12-19'),
-  ...portuguese(DAMAN, '1559-02-02', '1961-12-19'),
-  ...portuguese(DIU, '1535-10-25', '1961-12-19'),
+  ...portuguese(DAMAN, '1559-02-12', '1961-12-19'),
+  ...portuguese(DIU, '1535-11-04', '1961-12-19'),
   ...portuguese(DADRA_NAGAR_HAVELI, 1785, '1954-08-02'),
   // French India, handed back after Napoleon and handed over to India in 1954 (Chandernagore
   // in 1950)
@@ -3130,8 +3130,8 @@ const HOLDS: Hold[] = [
   // The County of Nice: Savoy's from 1388 (Cliopatria gives it to Genoa, France and Milan), French
   // in two wars and from 1792 to 1814, France's from 1860; in the war Vichy's, then Italian-held
   // and German-held
-  { shape: NICE, as: 'County of Savoy', from: '1388-09-28', until: '1416-02-19' },
-  { shape: NICE, as: 'Duchy of Savoy', from: '1416-02-19', until: 1564 },
+  { shape: NICE, as: 'County of Savoy', from: '1388-10-06', until: '1416-02-28' },
+  { shape: NICE, as: 'Duchy of Savoy', from: '1416-02-28', until: 1564 },
   { shape: NICE, as: 'House of Savoy', from: 1564, until: 1691 },
   { shape: NICE, as: 'Kingdom of France', from: 1691, until: 1697 },
   { shape: NICE, as: 'House of Savoy', from: 1697, until: 1707 },
@@ -3147,7 +3147,7 @@ const HOLDS: Hold[] = [
   {
     shape: [['House of Savoy', 1564]],
     as: 'Duchy of Savoy',
-    from: '1418-12-11',
+    from: '1418-12-20',
     until: 1536,
     only: PIEDMONT_CORE,
   },
@@ -3157,13 +3157,13 @@ const HOLDS: Hold[] = [
     until: 1540,
     only: [['Duchy of Savoy', 1530]],
   },
-  { shape: [['Duchy of Savoy', 1530]], from: 1536, until: '1559-04-03', only: AOSTA_VALLEY },
-  { shape: [['House of Savoy', 1564]], from: '1559-04-03', until: 1564 },
+  { shape: [['Duchy of Savoy', 1530]], from: 1536, until: '1559-04-13', only: AOSTA_VALLEY },
+  { shape: [['House of Savoy', 1564]], from: '1559-04-13', until: 1564 },
   {
     shape: [['House of Savoy', 1564]],
     as: 'Kingdom of France',
-    from: '1559-04-03',
-    until: '1563-02-07',
+    from: '1559-04-13',
+    until: '1563-02-17',
     only: TURIN,
   },
   // Piedmont after the king left in 1798: French, Austrian-held from Suvorov's campaign to

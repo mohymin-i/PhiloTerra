@@ -12,6 +12,7 @@ import {
   type BorderSnapshot,
 } from './borders'
 import { twoSquares } from './topojson.fixture'
+import { fromJulianCalendar, gregorianYear } from '../time/time'
 
 /** Polities by name, each with the rings of its parts, and the land borders to draw. */
 function snapshot(
@@ -46,6 +47,31 @@ describe('historical borders', () => {
       const next = BORDER_PERIODS[BORDER_PERIODS.indexOf(period) + 1] ?? BORDERS_END
       expect(period).toBeLessThanOrEqual(year)
       expect(next).toBeGreaterThan(year)
+    }
+  })
+
+  it('changes on Gregorian days where the sources give Julian ones', () => {
+    const old: [string, number, number, number][] = [
+      ['Nice goes to Savoy', 1388, 9, 28],
+      ['Savoy becomes a duchy', 1416, 2, 19],
+      ['Savoy inherits Piedmont', 1418, 12, 11],
+      ['Constantinople falls', 1453, 5, 29],
+      ['Basel joins the Swiss', 1501, 7, 13],
+      ['Portugal takes Goa', 1510, 11, 25],
+      ['Tenochtitlan falls', 1521, 8, 13],
+      ['Diu is ceded', 1535, 10, 25],
+      ['Geneva becomes a republic', 1536, 5, 21],
+      ['Portugal takes Daman', 1559, 2, 2],
+      ['The peace of Cateau-Cambrésis', 1559, 4, 3],
+      ['Turin is handed back', 1563, 2, 7],
+      ['The English leave Tangier', 1684, 2, 6],
+      ['England and Scotland unite', 1707, 5, 1],
+    ]
+    // Kept to five decimals of a year (startOf in scripts/lib/corrections.ts).
+    const kept = (year: number) => Math.floor(year * 1e5) / 1e5
+    for (const [what, year, month, day] of old) {
+      expect(BORDER_PERIODS, what).toContain(kept(fromJulianCalendar(year, month, day, 0)))
+      expect(BORDER_PERIODS, what).not.toContain(kept(gregorianYear(year, month, day, 0)))
     }
   })
 
