@@ -30,7 +30,10 @@ it('leaves the Earth place out of the address while an invented world is open', 
 
 it('gives the step of an open story, and the place again once it closes', () => {
   useAppStore.setState({ place: { lat: 42.28, lon: -83.74 } })
-  useStoryStore.getState().open(STORIES[0], 6)
+  useStoryStore.getState().open(
+    STORIES.find((s) => s.id === 'alexander')!,
+    6,
+  )
   expect(hashNow()).toBe('#story=alexander.7')
   useStoryStore.getState().close()
   expect(hashNow()).toContain('p=42.28000,-83.74000')

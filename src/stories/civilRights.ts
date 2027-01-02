@@ -9,7 +9,7 @@ export const CIVIL_RIGHTS: Story = {
   title: 'The civil rights movement',
   blurb:
     'How Black Americans and their allies fought racial segregation and won equal rights in law, and the violence they faced. 1896 to 1971.',
-  usStates: true,
+  regions: 'us-states',
   key: {
     city: 'City',
     event: 'Protest, ruling or other event',
@@ -436,7 +436,7 @@ export const CIVIL_RIGHTS: Story = {
       },
       reading: ['Brown v. Board of Education', 'Southern Manifesto'],
       places: ['washington', 'topeka', 'summerton', 'farmville', 'wilmington'],
-      states: {
+      marks: {
         names: [
           'Alabama',
           'Arkansas',
@@ -713,7 +713,7 @@ export const CIVIL_RIGHTS: Story = {
       },
       reading: ['Voting Rights Act of 1965', 'Shelby County v. Holder'],
       places: ['washingtonVote'],
-      states: {
+      marks: {
         names: ['Alabama', 'Georgia', 'Louisiana', 'Mississippi', 'South Carolina', 'Virginia'],
         label:
           'the states covered in full from August 1965. The act also covered about forty counties of North Carolina, and Alaska',
@@ -738,7 +738,7 @@ export const CIVIL_RIGHTS: Story = {
       },
       reading: ['Loving v. Virginia'],
       places: ['washington', 'centralPoint'],
-      states: {
+      marks: {
         names: [
           'Alabama',
           'Arkansas',

@@ -10,7 +10,7 @@ export const GREAT_MIGRATION: Story = {
   title: 'The Great Migration',
   blurb:
     'How six million Black Americans left the South for the cities of the North and West, why they went, what they met there, and how the country changed. 1910 to the present.',
-  usStates: true,
+  regions: 'us-states',
   key: {
     city: 'City or town',
     event: 'Court case, protest or other event',

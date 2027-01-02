@@ -59,9 +59,7 @@ A map you can read through time. At any spot on the globe you should be able to:
 2. **Accounts:** optional sign-in with an email address, so saved Wikipedia articles and a notepad
    follow you to every device (in progress: built, to be released once tried on a real Firebase
    project).
-3. **Stories**, guided tours through a series of events on the globe. Alexander's
-   conquests, Sulla's and Caesar's civil wars, the fall of the Roman Empire, the Black Death,
-   the Atlantic slave trade, silver and the first global economy, the Industrial Revolution,
-   the American Revolution, the road to the American Civil War, votes for women, the civil
-   rights movement and the Great Migration are there; more will follow.
+3. **Stories**, guided tours through a series of events on the globe. Twenty-two are there,
+   from the spread of the Bantu-speaking peoples and the Polynesian migrations to the civil
+   rights movement (README.md lists them); more will follow.
 4. **Native apps** for iOS and Android.

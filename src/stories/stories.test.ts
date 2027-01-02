@@ -6,7 +6,7 @@ import {
   readBorderFile,
   type BorderTopology,
 } from '../data/borders'
-import type { StoryLand, UsStates } from '../data/stories'
+import type { StoryLand, Regions } from '../data/stories'
 import { inPart, polygonParts } from '../lib/polygons'
 import { DEFAULT_LAYERS, useAppStore } from '../state/store'
 import { DEFAULT_VIEW } from '../state/url'
@@ -100,15 +100,24 @@ it('lists the stories by when they start', () => {
   const starts = STORIES.map((s) => s.steps[0].when)
   expect(starts).toEqual(starts.toSorted((a, b) => a - b))
   expect(STORIES.map((s) => s.id)).toEqual([
+    'bantu',
+    'polynesia',
+    'bronze-age-collapse',
+    'qin',
     'alexander',
     'sulla',
     'caesar',
+    'han-fall',
     'rome',
     'black-death',
     'slave-trade',
+    'sengoku',
+    'mughals',
     'silver',
     'industry',
     'american-revolution',
+    'latin-america',
+    'haiti',
     'civil-war-prelude',
     'votes-for-women',
     'civil-rights',
@@ -116,12 +125,16 @@ it('lists the stories by when they start', () => {
   ])
 })
 
-it('marks US states that are on the map', () => {
-  const states = read<UsStates>('stories/us-states.json').features.map((f) => f.properties.name)
-  expect(states).toHaveLength(51)
+it('marks regions that are on the map', () => {
+  const namesOf = (set: string) =>
+    read<Regions>(`stories/${set}.json`).features.map((f) => f.properties.name)
+  const regions = { 'us-states': namesOf('us-states'), japan: namesOf('japan') }
+  expect(regions['us-states']).toHaveLength(51)
+  expect(regions.japan).toHaveLength(45)
   for (const story of STORIES)
     for (const step of story.steps)
-      for (const name of step.states?.names ?? []) expect(states, step.title).toContain(name)
+      for (const name of step.marks?.names ?? [])
+        expect(story.regions && regions[story.regions], step.title).toContain(name)
 })
 
 it('marks countries that the borders of the moment have', () => {
@@ -198,7 +211,7 @@ describe('the camera', () => {
 })
 
 describe('links to a story', () => {
-  const [story] = STORIES
+  const story = STORIES.find((s) => s.id === 'alexander')!
   it('open it at a step', () => {
     expect(storyHash(story, 6)).toBe('#story=alexander.7')
     expect(storyFromHash('#story=alexander.7')).toEqual({ story, step: 6 })
@@ -212,7 +225,7 @@ describe('links to a story', () => {
 })
 
 describe('telling a story', () => {
-  const [story] = STORIES
+  const story = STORIES.find((s) => s.id === 'alexander')!
   const before = {
     view: { lat: 10, lon: 20, zoom: 5 },
     place: { lat: 10, lon: 20, name: 'Somewhere' },
