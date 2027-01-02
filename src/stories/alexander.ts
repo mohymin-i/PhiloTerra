@@ -831,14 +831,14 @@ export const ALEXANDER: Story = {
       wins: false,
       bounds: [19, 20, 78, 46],
       long: [
-        'Alexander’s generals govern in the names of his half-brother and his infant son, and are soon at war with each other. Olympias has the half-brother killed in 317 BCE and is herself put to death the next year. Cassander, who controls Macedon, later has Roxana and her son murdered. The son is about thirteen. The surviving generals take the title of king.',
+        'Alexander’s generals govern in the names of his half-brother and his infant son, and are soon at war with each other. Olympias has the half-brother killed in 317 BCE and is herself put to death the next year. Cassander, who controls Macedon, has Roxana and her son murdered, probably in 310 or 309 BCE, when the son is about thirteen. The surviving generals take the title of king.',
         'In 301 BCE Antigonus, the strongest of them in Asia, is killed at the battle of Ipsus. Ptolemy holds Egypt, Seleucus most of western Asia, Lysimachus Thrace and much of Anatolia, and Cassander Macedon. Seleucus has already ceded the Indus lands to Chandragupta Maurya in exchange for five hundred war elephants.',
         'Greek becomes a language of government and trade from Egypt to Bactria and remains in use there for centuries, alongside Egyptian, Aramaic and other local languages.',
       ],
       short:
         'Alexander’s generals go to war with each other, and his half-brother, widow and young son are all murdered. By 301 BCE Ptolemy holds Egypt, Seleucus most of western Asia, Lysimachus Thrace and much of Anatolia, and Cassander Macedon. Greek remains in use from Egypt to Bactria for centuries.',
       uncertain:
-        'The map labels Cassander’s kingdom the Macedonian Empire, following its source, and the borders between the new kingdoms are approximate. The number of people killed in these wars is unknown.',
+        'The map labels Cassander’s kingdom the Macedonian Empire, following its source, and the borders between the new kingdoms are approximate. Dates proposed for the murder of Roxana and her son range from 311 to 304 BCE. The number of people killed in these wars is unknown.',
       picture: {
         file: 'Seleukos I Nikator Bronze Roman 100BCE-100CE Museo Archeologico Nazionale Naples AN 5590 1.jpg',
         caption: 'Seleucus I, in a Roman bronze found at Herculaneum.',
