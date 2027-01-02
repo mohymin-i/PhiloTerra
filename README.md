@@ -47,10 +47,13 @@ that. Switch it to Pre-history or Deep time to go further back.
   by the one on its state or province today; the articles and photos nearby, and the country's
   languages, capital, currency and living standards.
 - **Stories:** history told step by step on the globe, with changing borders, routes and battles.
-  There are thirteen: Alexander's conquests, Sulla's civil wars, Caesar's civil war, the fall
-  of the Roman Empire, the Black Death, the Atlantic slave trade, silver and the first global
-  economy, the Industrial Revolution, the American Revolution, the road to the American Civil
-  War, votes for women, the civil rights movement and the Great Migration in the United States
+  There are twenty-two: the spread of the Bantu-speaking peoples, the Polynesian migrations, the
+  Bronze Age collapse, the rise of the Qin dynasty, Alexander's conquests, Sulla's civil wars,
+  Caesar's civil war, the fall of the Han dynasty, the fall of the Roman Empire, the Black Death,
+  the Atlantic slave trade, the end of the Sengoku period, the Mughal conquest of India, silver
+  and the first global economy, the Industrial Revolution, the American Revolution, the Latin
+  American wars of independence, the Haitian Revolution, the road to the American Civil War,
+  votes for women, the civil rights movement and the Great Migration in the United States
 - **Wandering:** search, curated highlights, a hundred random moments, Surprise me, saved views, a link for every view, and
   Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code
@@ -271,7 +274,7 @@ See [about.md](about.md) for the original idea. Coming later:
   progress)
 - **Accounts:** optional sign-in with an email address, to keep saved articles and notes on
   every device (in progress)
-- **More stories**, among them the Napoleonic Wars and the Haitian Revolution
+- **More stories**, among them the Napoleonic Wars and the Silk Roads
 - Native iOS and Android apps
 
 PhiloTerra is a personal, non-commercial project.
