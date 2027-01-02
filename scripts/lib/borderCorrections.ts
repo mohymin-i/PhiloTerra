@@ -1710,6 +1710,7 @@ const HOLDS: Hold[] = [
   { shape: box(110.5, 29.5, 112.9, 32), as: 'Qin', from: bc(278), until: bc(221) },
   // Qi fell in 221 BCE, which made the king of Qin emperor; the far south was taken by 214
   { shape: [['Qi', bc(230)]], as: 'Qin Dynasty', from: bc(221), until: bc(218) },
+  { shape: box(115.5, 36.3, 116.4, 37), as: 'Qin Dynasty', from: bc(221), until: bc(218) }, // a sliver of Qi left over
   { shape: [['Qin Dynasty', bc(209)]], from: bc(214), until: bc(209) },
   // …Wu held the middle Yangtze and the far south when the Han fell
   { shape: [['Eastern Wu', 250]], from: 220, until: 222 },
