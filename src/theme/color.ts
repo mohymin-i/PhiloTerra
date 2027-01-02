@@ -7,15 +7,20 @@ const BLACK: Rgba = [0, 0, 0, 1]
 const WHITE: Rgba = [255, 255, 255, 1]
 
 const HEX = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
+/** CSS's own white space: `\s` also takes a no-break space, which browsers refuse in a colour. */
+const SPACE = String.raw`[ \t\r\n\f]*`
+const MAX_LENGTH = 100
 const NUMBER = String.raw`(\d+(?:\.\d+)?|\.\d+)`
 const RGB = new RegExp(
-  String.raw`^rgba?\(\s*${NUMBER}\s*,\s*${NUMBER}\s*,\s*${NUMBER}\s*(?:,\s*${NUMBER}\s*)?\)$`,
+  String.raw`^rgba?\(${SPACE}${NUMBER}${SPACE},${SPACE}${NUMBER}${SPACE},${SPACE}${NUMBER}${SPACE}(?:,${SPACE}${NUMBER}${SPACE})?\)$`,
   'i',
 )
 
 /** A colour written as #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(…) or rgba(…); null if it isn't one. */
 export function parseColor(value: unknown): Rgba | null {
   if (typeof value !== 'string') return null
+  // (Every real colour is far shorter; themes are kept on the device, which has little room.)
+  if (value.length > MAX_LENGTH) return null
   const text = value.trim()
   if (HEX.test(text)) {
     const digits = text.slice(1)

@@ -15,10 +15,12 @@
  *
  * Data © Wikidata contributors, CC0.
  */
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { OVERVIEW_TILE_DEG, overviewEvents, type EventRow } from './lib/eventsOverview.ts'
 import { fetchWithRetry } from './lib/fetchRetry.ts'
+import { changedNames, cleanText } from './lib/snapshot.ts'
 
 const ENDPOINT = 'https://qlever.dev/api/wikidata'
 const OUT = join(import.meta.dirname, '..', 'public', 'data', 'history')
@@ -116,8 +118,8 @@ const qid = (uri: string) => Number(uri.match(/\/Q(\d+)>$/)?.[1] ?? NaN)
 /** "Plato"@en → Plato (with TSV/SPARQL escapes undone). */
 function label(cell: string): string {
   const m = cell.match(/^"(.*)"(@[\w-]+)?$/)
-  return (m ? m[1] : cell).replace(/\\(["\\tn])/g, (_, c) =>
-    c === 't' ? '\t' : c === 'n' ? ' ' : c,
+  return cleanText(
+    (m ? m[1] : cell).replace(/\\(["\\tn])/g, (_, c) => (c === 't' || c === 'n' ? ' ' : c)),
   )
 }
 
@@ -252,6 +254,22 @@ async function writeTiles(
   console.log(`wrote ${records.size} records in ${tiles.size} tiles to ${dir}`)
 }
 
+/** Stops if much has gone since the last build, and says what has been renamed. */
+async function compareWithShipped(dir: string, records: Map<number, { row: Out }>) {
+  const before = new Map<number, string>()
+  if (existsSync(join(dir, 'index.json'))) {
+    const read = async (name: string) =>
+      JSON.parse(await readFile(join(dir, `${name}.json`), 'utf8'))
+    for (const key of (await read('index')) as string[])
+      for (const [id, name] of (await read(key)) as [number, string][]) before.set(id, name)
+  }
+  const notable = [...records].sort(
+    (a, b) => (b[1].row.at(-1) as number) - (a[1].row.at(-1) as number),
+  )
+  const after = new Map(notable.map(([id, { row }]) => [id, row[1] as string]))
+  console.log(changedNames(dir.split(/[\\/]/).at(-1)!, before, after))
+}
+
 /** No one is known to have lived longer (Jeanne Calment, 122): a longer life is a mistake or a legend. */
 const LONGEST_LIFE = 122
 
@@ -331,6 +349,7 @@ async function buildPeople() {
     })
   }
   console.log(`left out for impossible lives: ${impossible.join('; ') || 'none'}`)
+  await compareWithShipped(join(OUT, 'people'), people)
   await writeTiles(join(OUT, 'people'), people)
 }
 
@@ -393,6 +412,7 @@ async function buildEvents() {
       ],
     })
   }
+  await compareWithShipped(join(OUT, 'events'), events)
   await writeTiles(join(OUT, 'events'), events)
   await buildOverview()
 }

@@ -28,9 +28,11 @@ export default function App() {
 
   return (
     <div className="app" data-story={story ? '' : undefined}>
-      <GlobeMap />
+      <main>
+        <GlobeMap />
+      </main>
       {/* The bar and the stack stay while a story is told: the map measures itself by them. */}
-      <div className="top-bar">
+      <header className="top-bar">
         {!story && (
           <>
             <h1 className="brand">
@@ -45,7 +47,7 @@ export default function App() {
             <SettingsMenu />
           </>
         )}
-      </div>
+      </header>
       {ACCOUNTS_RELEASED && <AccountProblem />}
       <div className="bottom-stack">
         {story ? (

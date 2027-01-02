@@ -71,11 +71,11 @@ terminal to stop it.
 
 Options (add after the command, e.g. `./launch.sh --prod`; with npm use `npm start -- --prod`):
 
-| Option      | What it does                                                   |
-| ----------- | -------------------------------------------------------------- |
-| `--prod`    | Build the optimised version and serve that (what you'd deploy) |
-| `--lan`     | Also serve on your local network, e.g. to try it on your phone |
-| `--no-open` | Don't open a browser tab                                       |
+| Option      | What it does                                                                    |
+| ----------- | ------------------------------------------------------------------------------- |
+| `--prod`    | Build the optimised version and serve that (what you'd deploy)                  |
+| `--lan`     | The same, and also serve it on your local network, e.g. to try it on your phone |
+| `--no-open` | Don't open a browser tab                                                        |
 
 ## Themes
 
@@ -85,8 +85,8 @@ Settings** and save the result. PhiloTerra takes the theme's backgrounds, text, 
 fills in the rest to match, and adjusts any colour that would be too faint to read.
 
 To set every colour yourself, write a file with PhiloTerra's own tokens, listed in
-[`src/theme/themes.ts`](src/theme/themes.ts). It needs a `type` and a `background`; what it leaves
-out comes from the built-in theme of that type. Importing a theme of the same name replaces it.
+[`src/theme/themes.ts`](src/theme/themes.ts). It needs a `type` and a solid `background`; what it leaves
+out comes from the built-in theme of that type. A theme whose text can't be read is refused. Importing a theme of the same name replaces it.
 
 ```json
 {
@@ -125,9 +125,18 @@ To set them up:
 4. In **Project settings › General › Your apps**, add a **Web** app. Copy its `firebaseConfig` into
    `FIREBASE_CONFIG` in [`src/account/config.ts`](src/account/config.ts). Its values are public:
    they only name the project.
-5. Optional: in **Authentication › Templates**, set the sender's name and the wording of the
-   password-reset email. In the Google Cloud console, under **APIs & Services › Credentials**, you
-   can limit the project's browser key to your site's address and `localhost`.
+5. Before letting other people in, turn on what keeps one of them from using up everyone's free
+   quota or finding out who has an account:
+   - **App Check**, which turns away scripts that aren't this app: register the web app with
+     **reCAPTCHA v3**, put the site key in `APP_CHECK_SITE_KEY` in the same file, and once requests
+     show as verified, press **Enforce** for Cloud Firestore, and for Authentication if your project
+     offers it.
+   - **Authentication › Settings › User actions**: keep **Email enumeration protection** on.
+   - In the Google Cloud console, an alert on Firestore's daily reads and writes (**Monitoring ›
+     Alerting**), and under **APIs & Services › Credentials**, the project's browser key limited to
+     your site's address and `localhost`.
+6. Optional: in **Authentication › Templates**, set the sender's name and the wording of the emails
+   that confirm an address and reset a password.
 
 Until then, the Account tab says that accounts aren't set up.
 
@@ -135,6 +144,13 @@ Each person's saved articles and notes are kept under `users/<their id>/` in Fir
 an account deletes them first. The free plan allows 50,000 reads and 20,000 writes a day: a list is
 read once per sign-in, and a note is stored when typing pauses, not on every key. When `firestore.rules`
 changes, publish it again.
+
+Nothing is kept for an email address until the link sent to it has been opened. The rules allow each
+person 500 articles, 200 notes and 1,000 changes a day, counted in `users/<their id>`; those counts
+(numbers only) are all that stays when an account is deleted, as deleting them would be a way round
+the limits. Rules can't limit how often someone reads, nor stop Firebase itself from telling a script
+that an address is taken, so App Check matters. To test the rules, with the Firebase CLI and Java:
+`firebase emulators:exec --project demo-philoterra "npx vitest run src/account"`.
 
 ## How it's built
 

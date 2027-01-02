@@ -63,9 +63,10 @@ export const DARK_THEME: Theme = {
     background: '#1f1f1f',
     foreground: '#cccccc',
     descriptionForeground: '#9d9d9d',
-    'panel.background': 'rgba(24, 24, 24, 0.84)',
+    'panel.background': 'rgba(24, 24, 24, 0.88)',
     'panel.border': '#2b2b2b',
-    // VS Code's blue, light enough to be text (the date): 5.8:1 on the panel.
+    // VS Code's blue. As text (the date) it is mixed with the text colour (index.css),
+    // as the panel lets a bright map through: grey text on it is 4.6:1 at the least.
     accent: '#3794ff',
     'accent.background': 'rgba(55, 148, 255, 0.18)',
     'button.background': '#313131',
@@ -102,7 +103,7 @@ export const LIGHT_THEME: Theme = {
     background: '#ffffff',
     foreground: '#202122',
     descriptionForeground: '#54595d',
-    'panel.background': 'rgba(255, 255, 255, 0.86)',
+    'panel.background': 'rgba(255, 255, 255, 0.93)',
     // Codex's subtle border: the panels' shadows do the rest.
     'panel.border': '#c8ccd1',
     // Wikipedia's link and progressive blue, also text (the date): 5.4:1 on white.
@@ -179,7 +180,7 @@ export function parseTheme(json: unknown, id: string): Theme {
     if (value === undefined) continue
     if (typeof value !== 'string' || !parseColor(value)) {
       throw new ThemeError(
-        `“${token}” has to be a colour such as #1f1f1f or rgba(31, 31, 31, 0.9), not ${JSON.stringify(value)}.`,
+        `“${token}” has to be a colour such as #1f1f1f or rgba(31, 31, 31, 0.9), not ${JSON.stringify(value)?.slice(0, 60)}.`,
       )
     }
     merged[token] = value.trim()

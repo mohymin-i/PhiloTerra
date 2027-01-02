@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { afterStartup } from '../lib/idle'
 import { readJson, writeJson } from '../lib/storage'
-import { FIREBASE_CONFIG } from './config'
+import { APP_CHECK_SITE_KEY, FIREBASE_CONFIG } from './config'
 import type { AccountService, AccountUser } from './service'
 
 export type AccountStatus =
@@ -19,6 +19,10 @@ export type AccountStatus =
   | { kind: 'failed'; error: unknown }
   | { kind: 'signed-out'; service: AccountService }
   | { kind: 'signed-in'; user: AccountUser; service: AccountService }
+
+/** Someone signed in whose address is confirmed, so things can be kept for them. */
+export const canKeep = (s: AccountStore): boolean =>
+  s.status.kind === 'signed-in' && s.status.user.verified
 
 export interface AccountStore {
   status: AccountStatus
@@ -66,7 +70,9 @@ export function createAccountStore(load: (() => Promise<AccountService>) | null)
 
 const config = FIREBASE_CONFIG
 export const useAccountStore = createAccountStore(
-  config ? () => import('./firebase').then((m) => m.connectFirebase(config)) : null,
+  config
+    ? () => import('./firebase').then((m) => m.connectFirebase(config, APP_CHECK_SITE_KEY))
+    : null,
 )
 
 /**

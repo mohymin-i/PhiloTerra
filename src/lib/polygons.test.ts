@@ -33,6 +33,22 @@ describe('polygon helpers', () => {
     expect(hx < 3 || hx > 7).toBe(true)
   })
 
+  it('labels a sliver, however thin, without searching for ages', () => {
+    for (const thin of [1e-3, 1e-7, 1e-12]) {
+      const sliver = [
+        [0, 0],
+        [40, 0],
+        [40, thin],
+        [0, thin],
+        [0, 0],
+      ]
+      const [x, y] = labelPoint([sliver])
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(40)
+      expect(y).toBeCloseTo(0, 0)
+    }
+  })
+
   it('clips a part to a box, or gives null if it is outside', () => {
     const clipped = clipPart([square(0, 0, 10)], [5, 5, 20, 20])!
     expect(partArea(clipped)).toBeCloseTo(25, 0)

@@ -224,12 +224,31 @@ export function peopleAround<T extends Person>(list: T[], year: number): T[] {
   return list.filter((p) => personAround(p, year, window))
 }
 
+/** In date order, with those known only roughly (a century, say) after those known closely. */
+export function byDate(year: number): (a: HistoryEvent, b: HistoryEvent) => number {
+  const close = 2 * timeWindow(year)
+  const rough = (e: HistoryEvent) => Number(openYears(e) > close)
+  return (a, b) => rough(a) - rough(b) || a.date.from - b.date.from
+}
+
 /** Events around a year (computes the time window once for the whole list). */
 export function eventsAround<T extends HistoryEvent>(list: T[], year: number): T[] {
   const window = timeWindow(year)
   return list.filter((e) => eventAround(e, year, window))
 }
 
+/** How many years an event's date leaves open: 0 for a known year, 99 for a century. */
+const openYears = ({ date }: HistoryEvent) => date.to - date.from
+
+/** Dates known to the century count at any time; vaguer ones only where time is counted that coarsely. */
+const LEAST_CLOSE = 100
+
+/**
+ * Whether an event may have happened around a year. A date too vague to say
+ * so doesn't count: "2nd millennium" (the Altare della Patria, begun in 1885)
+ * tells nothing about 1492, though "3rd millennium BCE" does about 2500 BCE.
+ */
 export function eventAround(e: HistoryEvent, year: number, window = timeWindow(year)): boolean {
+  if (openYears(e) > Math.max(LEAST_CLOSE, 5 * window)) return false
   return year >= e.date.from - window && year <= e.date.to + window
 }

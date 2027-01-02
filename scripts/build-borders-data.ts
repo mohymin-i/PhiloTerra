@@ -39,7 +39,7 @@
  * tints of everything after a new period). It fails if the correction changes
  * a period outside them.
  *
- * mapshaper runs through npx at a pinned version, so the app doesn't depend on it.
+ * mapshaper runs from scripts/mapshaper/, locked apart from the app's packages.
  */
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

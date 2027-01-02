@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountErrorCode, accountErrorMessage, isWrongPassword } from './errors'
+import { accountErrorCode, accountErrorMessage, isWrongPassword, LimitError } from './errors'
 
 /** An error shaped like Firebase's: a code, and a message that ends with it. */
 const firebaseError = (code: string, message = `Firebase: Error (${code}).`) =>
@@ -31,6 +31,11 @@ describe('account error messages', () => {
     expect(accountErrorMessage(error)).toBe(
       'Choose another password. Password must contain at least 8 characters. Password must contain a numeric character.',
     )
+  })
+
+  it('says which limit was reached, and what to do', () => {
+    expect(accountErrorMessage(new LimitError('notes'))).toMatch(/up to 200 notes. Delete/)
+    expect(accountErrorMessage(new LimitError('writes'))).toMatch(/tomorrow/)
   })
 
   it('names the code of an error it has no words for, and says something for any other error', () => {

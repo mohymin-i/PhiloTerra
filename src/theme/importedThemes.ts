@@ -1,5 +1,6 @@
 /** Themes the user has imported, kept on this device only. */
 import { readJson, writeJson } from '../lib/storage'
+import { checkReadable } from './readableTheme'
 import { parseTheme, type Theme } from './themes'
 
 const KEY = 'philoterra.themes.v1'
@@ -10,7 +11,10 @@ export function loadThemes(): Theme[] {
   return saved.flatMap((theme: Theme) => {
     try {
       // Read again, so a theme saved before a token existed gets that colour too.
-      return [parseTheme(theme, String(theme.id))]
+      const read = parseTheme(theme, String(theme.id))
+      // And checked again: one saved before a check existed may not pass it.
+      checkReadable(read)
+      return [read]
     } catch (error) {
       console.warn('Skipped a saved theme that can’t be read:', error)
       return []

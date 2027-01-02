@@ -4,14 +4,22 @@ import { useBanner } from '../explore/banner'
 import { storyFromHash, storyHash } from '../stories/link'
 import { useStoryStore } from '../stories/store'
 import { useWorldStore } from '../worlds/store'
-import { encodeWorld, worldFromHash } from '../worlds/url'
+import { worldFromHash, worldLinkHash } from '../worlds/url'
 import { useAppStore } from './store'
 import { targetFromHash, writeUrlState } from './url'
 
-/** The open invented world's part of the hash (src/worlds/url.ts), if one is open. */
-function worldHash(): string {
+/**
+ * The hash for what is on screen: a story's step, if one is open. While an
+ * invented world is open it is the world's alone: the Earth place behind it
+ * can't be seen, so an address copied then shouldn't give it away.
+ */
+export function hashNow(): string {
+  const { story, step } = useStoryStore.getState()
+  if (story) return storyHash(story, step)
   const { world } = useWorldStore.getState()
-  return world.status === 'open' ? `&w=${encodeWorld(world.params)}` : ''
+  return world.status === 'open'
+    ? worldLinkHash(world.params)
+    : writeUrlState(useAppStore.getState())
 }
 
 /** Opens the world a hash names, refuses a broken one, or closes any world if it names none. */
@@ -36,12 +44,6 @@ function followStoryHash(hash: string): boolean {
   return true
 }
 
-/** The address of what is on screen. */
-function currentHash(): string {
-  const { story, step } = useStoryStore.getState()
-  return story ? storyHash(story, step) : writeUrlState(useAppStore.getState()) + worldHash()
-}
-
 /**
  * Keeps the URL hash in step with the store (debounced, no history spam), and
  * follows links opened in this tab: those change only the hash, which doesn't
@@ -52,7 +54,7 @@ export function startUrlSync(): () => void {
   const schedule = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      const hash = currentHash()
+      const hash = hashNow()
       if (hash !== window.location.hash) history.replaceState(null, '', hash)
     }, 300)
   }
@@ -66,15 +68,23 @@ export function startUrlSync(): () => void {
 
   const onHashChange = () => {
     followRandomLink()
-    if (followStoryHash(window.location.hash)) return
-    const s = useAppStore.getState()
-    const target = targetFromHash(window.location.hash, s.view)
-    const fromStory = useStoryStore.getState().story !== null
-    useStoryStore.getState().drop()
-    s.goTo(target)
-    // The story moved the map off the app's own view.
-    if (fromStory && target.view === s.view) s.flyTo(s.view)
-    followWorldHash(window.location.hash)
+    const { hash } = window.location
+    if (followStoryHash(hash)) return
+    const stories = useStoryStore.getState()
+    if (WORLDS_RELEASED && worldFromHash(hash) !== null) {
+      // A link to a world leaves the Earth view as it is, to come back to
+      // (from a story, as it was before the story).
+      stories.close()
+    } else {
+      const s = useAppStore.getState()
+      const target = targetFromHash(hash, s.view)
+      const fromStory = stories.story !== null
+      stories.drop()
+      s.goTo(target)
+      // The story moved the map off the app's own view.
+      if (fromStory && target.view === s.view) s.flyTo(s.view)
+    }
+    followWorldHash(hash)
   }
   window.addEventListener('hashchange', onHashChange)
 

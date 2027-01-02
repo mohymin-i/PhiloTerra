@@ -8,7 +8,8 @@
  *
  * Options:
  *   --prod   build the optimised version and serve that (what you'd deploy)
- *   --lan    also serve on your local network, e.g. to try it on your phone
+ *   --lan    also serve on your local network, e.g. to try it on your phone;
+ *            serves the production build, as the development server isn't safe to share
  *   --no-open  don't open a browser tab
  *   --help
  *
@@ -34,7 +35,8 @@ if (args.has('--help') || args.has('-h')) {
 
   (default)  development server with live reload
   --prod     build the production version and serve it
-  --lan      make it reachable from other devices on your network
+  --lan      make it reachable from other devices on your network (serves the
+             production version, as --prod does)
   --no-open  don't open a browser tab
   --help, -h show this message
 
@@ -87,7 +89,9 @@ const viteArgs = []
 if (!args.has('--no-open')) viteArgs.push('--open')
 if (args.has('--lan')) viteArgs.push('--host')
 
-if (args.has('--prod')) {
+// The development server can read the project's files and start programs, so
+// only the built app is ever offered to the network.
+if (args.has('--prod') || args.has('--lan')) {
   console.log('Building the production version…')
   if ((await run('npm', ['run', 'build'])) !== 0) {
     console.error('The build failed; see the messages above.')

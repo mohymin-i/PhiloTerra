@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useAccountDialog } from '../account/dialog'
 import { useLibrary, viewNow, type ArticleToSave } from '../account/library'
-import { useAccountStore } from '../account/store'
+import { canKeep, useAccountStore } from '../account/store'
 import { ACCOUNTS_RELEASED } from '../features'
 import { BookmarkIcon } from './icons'
 
@@ -17,17 +17,18 @@ export function SaveArticleButton({ article }: { article: ArticleToSave }) {
 function SaveButton({ article }: { article: ArticleToSave }) {
   /** The button, which gives a little pop as it saves (index.css): only then, not when it shows. */
   const popped = useRef<HTMLButtonElement>(null)
-  const signedIn = useAccountStore((s) => s.status.kind === 'signed-in')
+  const allowed = useAccountStore(canKeep)
   const listing = useLibrary((s) => s.articles.kind)
   const saved = useLibrary(
     (s) => s.articles.kind === 'ready' && s.articles.items.some((a) => a.id === article.id),
   )
   // Whether it is saved isn't known until the list has loaded.
-  const loading = signedIn && listing === 'loading'
+  const loading = allowed && listing === 'loading'
 
   function onClick() {
     const dialog = useAccountDialog.getState()
-    if (!signedIn) return dialog.open('account', 'Sign in or create an account to save articles.')
+    // Signed out, or yet to confirm their address: the Account tab says which.
+    if (!allowed) return dialog.open('account', 'Sign in or create an account to save articles.')
     const library = useLibrary.getState()
     // The list couldn't load: its tab says why, with Try again.
     if (library.articles.kind !== 'ready') return dialog.open('saved')

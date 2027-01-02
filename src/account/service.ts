@@ -9,6 +9,11 @@ export interface AccountUser {
   /** The provider's stable id: the key for anything kept with the account. */
   id: string
   email: string
+  /**
+   * Whether they have shown the address is theirs, by the link emailed to
+   * it. Nothing is kept for them before that: anyone can type any address.
+   */
+  verified: boolean
 }
 
 export interface AccountService {
@@ -18,10 +23,19 @@ export interface AccountService {
    * a function that stops watching.
    */
   watch(onChange: (user: AccountUser | null) => void, onError: (error: unknown) => void): () => void
-  /** Creates an account and signs in to it. */
+  /**
+   * Asks for an account, and emails a link to confirm the address, to sign in
+   * after. Where the address has an account, its owner is emailed a link to
+   * reset the password instead, and this succeeds all the same, so as not to
+   * tell whoever asks who has an account.
+   */
   signUp(email: string, password: string): Promise<void>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
+  /** Emails the signed-in person the link to confirm their address again. */
+  sendVerification(): Promise<void>
+  /** Whether the signed-in person has confirmed their address by now; `onChange` hears of it too. */
+  checkVerified(): Promise<boolean>
   /** Emails a link to choose a new password. Succeeds whether or not the address has an account. */
   sendPasswordReset(email: string): Promise<void>
   /** Deletes the signed-in account and everything kept with it, after checking its password again. */

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { article, fakeData, note, VIEW } from './fakeData'
-import { createLibraryStore } from './library'
+import { createLibraryStore, SessionEnded } from './library'
 import type { AccountData, AccountService, AccountUser } from './service'
 import { createAccountStore } from './store'
 
-const ADA: AccountUser = { id: 'u1', email: 'ada@example.org' }
-const GRACE: AccountUser = { id: 'u2', email: 'grace@example.org' }
+const ADA: AccountUser = { id: 'u1', email: 'ada@example.org', verified: true }
+const GRACE: AccountUser = { id: 'u2', email: 'grace@example.org', verified: true }
 const denied = () => Object.assign(new Error('Missing permissions'), { code: 'unavailable' })
 
 /** A service whose data is `data` (or, per user, `byUser`). */
@@ -15,6 +15,8 @@ function service(data: (user: AccountUser) => Promise<AccountData>): AccountServ
     signUp: vi.fn(),
     signIn: vi.fn(),
     signOut: vi.fn(),
+    sendVerification: vi.fn(),
+    checkVerified: vi.fn(),
     sendPasswordReset: vi.fn(),
     deleteAccount: vi.fn(),
     data: vi.fn(data),
@@ -236,4 +238,100 @@ it('forgets new notes that were never written in, without asking the database', 
   expect(data.putNote).toHaveBeenCalledTimes(1)
   expect(data.deleteNote).not.toHaveBeenCalled()
   expect(ids).not.toContain(empty.id)
+})
+
+/** Ada signed in, and `toGrace` to have Grace sign in after her on the same page. */
+async function adaThenGrace() {
+  const ada = fakeData([article('a')], [note('n', 'Private')])
+  const grace = fakeData([article('g')], [note('m', 'Hers')])
+  const { library, signIn } = setup(ada.data)
+  signIn()
+  await settle()
+  return {
+    ada,
+    grace,
+    library,
+    toGrace: () =>
+      signIn(
+        GRACE,
+        service(async () => grace.data),
+      ),
+  }
+}
+
+const shown = (library: ReturnType<typeof setup>['library']) => ({
+  articles: items(library.getState().articles).map((a) => a.id),
+  notes: items(library.getState().notes).map((n) => n.text),
+  problem: library.getState().problem,
+})
+const HERS = { articles: ['g'], notes: ['Hers'], problem: null }
+
+it('never shows a change that failed to whoever has signed in since', async () => {
+  const slow = deferred()
+  const ada = fakeData([article('a'), article('b')], [note('n', 'Private'), note('o', 'Other')])
+  const fail = () => slow.promise
+  ada.data.putArticle.mockImplementation(fail)
+  ada.data.deleteArticle.mockImplementation(fail)
+  ada.data.deleteNote.mockImplementation(fail)
+  ada.data.putNote.mockImplementation(fail)
+  const grace = fakeData([article('g')], [note('m', 'Hers')])
+  const { library, signIn, signOut } = setup(ada.data)
+  signIn()
+  await settle()
+  const did = library.getState()
+  did.deleteNote('n')
+  did.removeArticle('a')
+  did.saveArticle(article('b'), VIEW)
+  const written = did.writeNote('o', 'Other, longer')
+  written.catch(() => {})
+  did.deleteNote('o') // waits behind the change to it
+  await settle()
+
+  signOut()
+  signIn(
+    GRACE,
+    service(async () => grace.data),
+  )
+  await settle()
+  slow.reject(denied())
+  await settle()
+  expect(shown(library)).toEqual(HERS)
+  await expect(written).rejects.toBeInstanceOf(SessionEnded)
+  expect(ada.data.deleteNote).toHaveBeenCalledTimes(1) // the waiting one is dropped
+})
+
+it('clears a failure, and its Try again, when someone else signs in with no signing out between', async () => {
+  const { grace, library, toGrace } = await adaThenGrace()
+  library.getState().report({ message: 'x', retry: null })
+  toGrace()
+  await settle()
+  expect(shown(library)).toEqual(HERS)
+  expect(grace.data.putArticle).not.toHaveBeenCalled()
+})
+
+it('does nothing on a Try again kept from the person before', async () => {
+  const { ada, grace, library, toGrace } = await adaThenGrace()
+  ada.data.putArticle.mockRejectedValueOnce(denied())
+  library.getState().saveArticle(article('secret'), VIEW)
+  await settle()
+  const retry = library.getState().problem!.retry!
+  toGrace()
+  await settle()
+  retry()
+  await settle()
+  expect(shown(library)).toEqual(HERS)
+  expect(grace.data.putArticle).not.toHaveBeenCalled()
+})
+
+it('keeps nothing for an address until it is confirmed, then loads the lists', async () => {
+  const { data } = fakeData([article('a')])
+  const { library, signIn } = setup(data)
+  signIn({ ...ADA, verified: false })
+  await settle()
+  expect(library.getState().articles.kind).toBe('off')
+  expect(data.articles).not.toHaveBeenCalled()
+
+  signIn(ADA)
+  await settle()
+  expect(items(library.getState().articles)).toHaveLength(1)
 })

@@ -43,20 +43,25 @@ it("leaves out, with a warning, what doesn't read as an article or note", () => 
   expect(readArticle('a', { ...fields, title: 7 })).toBeNull()
   expect(readArticle('a', { ...fields, view: { ...VIEW, year: 'soon' } })).toBeNull()
   expect(readArticle('a', null)).toBeNull()
+  // Planted links and pictures from sites the app never saves from.
+  expect(readArticle('a', { ...fields, url: 'https://en.wikipedia.org.evil.example/' })).toBeNull()
+  expect(readArticle('a', { ...fields, thumbnail: 'https://evil.example/x.jpg' })).toBeNull()
   expect(
     readNote('n', { text: 'x'.repeat(LIMITS.note + 1), view: VIEW, createdAt: 1, updatedAt: 1 }),
   ).toBeNull()
-  expect(console.warn).toHaveBeenCalledTimes(4)
+  expect(console.warn).toHaveBeenCalledTimes(6)
 })
 
 it('cuts an over-long title short rather than have it turned away', () => {
   const long = fitArticle({
     ...article('a'),
     title: 'T'.repeat(LIMITS.title + 50),
-    thumbnail: `https://upload.example/${'x'.repeat(LIMITS.url)}`,
+    thumbnail: `https://upload.wikimedia.org/${'x'.repeat(LIMITS.url)}`,
   })
   expect(long.title).toHaveLength(LIMITS.title)
   expect(long.title.endsWith('…')).toBe(true)
   expect(long.thumbnail).toBeNull()
   expect(fitArticle(article('b'))).toEqual(article('b'))
+  const picture = 'https://upload.wikimedia.org/x.jpg'
+  expect(fitArticle({ ...article('c'), thumbnail: picture }).thumbnail).toBe(picture)
 })

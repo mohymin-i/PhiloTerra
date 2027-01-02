@@ -23,6 +23,8 @@ const service = (data: AccountData = fakeData().data) =>
     signUp: vi.fn(async () => {}),
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
+    sendVerification: vi.fn(async () => {}),
+    checkVerified: vi.fn(async () => false),
     sendPasswordReset: vi.fn(async () => {}),
     deleteAccount: vi.fn(async () => {}),
     data: vi.fn(async () => data),
@@ -70,7 +72,7 @@ function type(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
 /** Lets the fake database's answers arrive. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
-const ADA = { id: 'u1', email: 'ada@example.org' }
+const ADA = { id: 'u1', email: 'ada@example.org', verified: true }
 function signIn(data: AccountData) {
   const s = service(data)
   useAccountStore.setState({ status: { kind: 'signed-in', user: ADA, service: s } })
@@ -117,7 +119,7 @@ it('opens on Saved articles when signed in, and moves between tabs with the arro
   useAccountStore.setState({
     status: {
       kind: 'signed-in',
-      user: { id: 'u1', email: 'ada@example.org' },
+      user: { id: 'u1', email: 'ada@example.org', verified: true },
       service: service(),
     },
   })
@@ -141,7 +143,11 @@ it('opens on Saved articles when signed in, and moves between tabs with the arro
 it('asks for the password again before deleting the account', async () => {
   const s = service()
   useAccountStore.setState({
-    status: { kind: 'signed-in', user: { id: 'u1', email: 'ada@example.org' }, service: s },
+    status: {
+      kind: 'signed-in',
+      user: { id: 'u1', email: 'ada@example.org', verified: true },
+      service: s,
+    },
   })
   await open()
   await act(async () => button('Account').click()) // the tab, not the top-bar button
@@ -270,4 +276,40 @@ it('asks before deleting a note with something in it', async () => {
   await settle()
   expect(stored.notes.size).toBe(0)
   expect(container.textContent).toContain('No notes yet.')
+})
+
+it('answers a sign-up the same whoever has the address, and says to confirm it', async () => {
+  const s = service()
+  useAccountStore.setState({ status: { kind: 'signed-out', service: s } })
+  await open()
+  await act(async () => button('Create an account').click())
+  type(input('email'), 'ada@example.org')
+  type(input('password'), 'analytical')
+  await act(async () => button('Create account').click())
+  expect(s.signUp).toHaveBeenCalledWith('ada@example.org', 'analytical')
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    "We've emailed ada@example.org.",
+  )
+  button('Sign in') // ready to sign in once confirmed
+})
+
+it('asks for the address to be confirmed before anything can be kept', async () => {
+  const s = service()
+  const signedIn = (verified: boolean) =>
+    useAccountStore.setState({
+      status: { kind: 'signed-in', user: { ...ADA, verified }, service: s },
+    })
+  signedIn(false)
+  await open()
+  expect(container.textContent).toContain('Your email address has to be confirmed first.')
+  expect(s.data).not.toHaveBeenCalled()
+
+  await act(async () => button('Confirm your email address').click())
+  await act(async () => button("I've confirmed it").click())
+  expect(container.textContent).toContain("The address isn't confirmed yet.")
+  await act(async () => button('Email me the link again').click())
+  expect(s.sendVerification).toHaveBeenCalledOnce()
+
+  await act(async () => signedIn(true))
+  expect(container.textContent).not.toContain('Confirm your email address')
 })

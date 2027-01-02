@@ -35,6 +35,7 @@ import {
 } from '../src/coastlines/grids.ts'
 import { buildMappedCoasts } from './lib/mappedCoasts.ts'
 import { lakeShores } from './lib/aralSea.ts'
+import { checkSha256 } from './lib/checksum.ts'
 
 const OUT = 'public/data/coastlines'
 const folder = process.argv[2]
@@ -57,6 +58,20 @@ for (const [name, from] of Object.entries(SOURCES)) {
   if (!existsSync(join(folder, name))) throw new Error(`${name} is missing; it is from ${from}`)
 }
 const input = (name: string) => join(folder, name)
+
+/**
+ * The files the shipped data was built from. A new edition of one needs its
+ * hash here, once the data built from it has been checked. (The Dutch and
+ * ancient maps are plain shapes, exported anew at each download.)
+ */
+const SHA256 = {
+  'etopo.tif': '9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e',
+  'sealevel.tif': 'd2e7f780140a1d251664240a5231e8972adc1e8097465be3f5f277de38d2a566',
+  'ice.nc': 'b062ca18cf87dd86f1d266bc453c0e719eb42798cc3a87edeb4d98df82c68db1',
+  'spratt2016.txt': '02f56f02f709b70ac70fe5e403326272e19b42bf34ee9b1bba3b8322e1375dc1',
+  'miller2020.txt': '95edc5f53257dfb3e48f1aec24eb8483cba7b642029354af97689b091c5d8e15',
+}
+await Promise.all(Object.entries(SHA256).map(([name, hash]) => checkSha256(input(name), hash)))
 
 for (const part of ['heights', 'sea', 'ice']) {
   rmSync(join(OUT, part), { recursive: true, force: true })

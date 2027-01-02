@@ -1,3 +1,4 @@
+import { MoreList } from '../../components/MoreList'
 import { ExternalLink, QueryStatus } from '../../components/ui'
 import {
   datedWindow,
@@ -43,9 +44,14 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
             )
           }
           return (
-            <ul className="item-list">
-              {near.slice(0, SHOWN).map((s) => (
-                <li key={`${s.name},${s.lat}`}>
+            <MoreList
+              key={`${place.lat},${place.lon},${year}`}
+              items={near}
+              first={SHOWN}
+              itemKey={(s) => `${s.name},${s.lat}`}
+            >
+              {(s) => (
+                <>
                   {s.doi ? (
                     <ExternalLink href={`https://doi.org/${s.doi}`}>{s.name}</ExternalLink>
                   ) : (
@@ -58,12 +64,9 @@ export function PrehistoryPanel({ place, year }: PanelProps) {
                       {s.debated && ' (debated)'}
                     </div>
                   ))}
-                </li>
-              ))}
-              {near.length > SHOWN && (
-                <li className="muted small">and {near.length - SHOWN} more</li>
+                </>
               )}
-            </ul>
+            </MoreList>
           )
         }}
       </QueryStatus>

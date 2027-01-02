@@ -72,7 +72,12 @@ function useLockedCamera(map: MlMap) {
       map.touchPitch,
     ].filter((way) => way.isEnabled())
     for (const way of ways) way.disable()
+    // Its keys do nothing now, so Tab passes it by.
+    const canvas = map.getCanvas()
+    const { tabIndex } = canvas
+    canvas.tabIndex = -1
     return () => {
+      canvas.tabIndex = tabIndex
       for (const way of ways) way.enable()
     }
   }, [map])
