@@ -11,15 +11,18 @@ export interface PopupContent {
  * Opens a small popup when a feature of `layerId` is clicked. The layer id
  * should start with INTERACTIVE_PREFIX so the click doesn't also move the
  * selected place. Content is built with DOM text nodes (never innerHTML),
- * because feature properties come from third-party data.
+ * because feature properties come from third-party data. `onOpen` gets each
+ * popup, to close it or to hear when it closes.
  */
 export function usePopupOnClick(
   map: MlMap,
   layerId: string,
   content: (properties: Record<string, unknown>) => PopupContent,
+  onOpen?: (popup: Popup) => void,
 ) {
   // The latest `content`, so a popup opened after a units change uses the new units.
   const contentOf = useEffectEvent((properties: Record<string, unknown>) => content(properties))
+  const opened = useEffectEvent((popup: Popup) => onOpen?.(popup))
   useEffect(() => {
     const onClick = (e: MapLayerMouseEvent) => {
       const f = e.features?.[0]
@@ -40,13 +43,14 @@ export function usePopupOnClick(
         d.textContent = c.detail
         root.append(d)
       }
-      new Popup({ offset: 8 })
+      const popup = new Popup({ offset: 8 })
         // At a point feature, or where a line's label was clicked.
         .setLngLat(
           f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : e.lngLat,
         )
         .setDOMContent(root)
         .addTo(map)
+      opened(popup)
     }
     map.on('click', layerId, onClick)
     return () => {

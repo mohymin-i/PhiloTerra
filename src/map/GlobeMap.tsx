@@ -1,8 +1,8 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Map as MlMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
-import { useAppStore, type Place } from '../state/store'
+import { useAppStore, type MapView, type Place } from '../state/store'
 import { DEFAULT_VIEW } from '../state/url'
 import { getLayer } from '../layers/registry'
 import { ErrorBoundary } from '../components/ErrorBoundary'
@@ -17,6 +17,8 @@ import { retryFailedTiles, type TileRetry } from './tileRetry'
 import { timeModeOf } from '../time/time'
 import { flightMs } from './flight'
 import { PastCoastlines } from './PastCoastlines'
+import { StoryMap } from '../stories/StoryMap'
+import { useStoryStore } from '../stories/store'
 import { STYLE_URL } from './styleUrl'
 
 export function GlobeMap() {
@@ -46,6 +48,8 @@ export function GlobeMap() {
     const stopMovingControls = addControls(m)
     const stopMeasuringCredits = measureCredits(m)
     m.on('moveend', (e) => {
+      // A story moves the map for itself; the app's own view waits for it to close.
+      if (useStoryStore.getState().story) return
       // The default view, only fitted to the screen (from the first fit on,
       // through resizes), stays the default: kept out of the link, it fits
       // the screen the link is opened on.
@@ -86,6 +90,8 @@ export function GlobeMap() {
       if (interactive.length && m.queryRenderedFeatures(e.point, { layers: interactive }).length) {
         return
       }
+      // In a story only its places can be tapped.
+      if (useStoryStore.getState().story) return
       const { lat, lng } = e.lngLat.wrap()
       const select = (place: Place) => {
         setClickNote(null)
@@ -149,6 +155,7 @@ export function GlobeMap() {
           retryTiles={() => tileRetry.current?.retryNow()}
           clickNote={clickNote}
           closeClickNote={() => setClickNote(null)}
+          showWholeEarth={() => centring.current?.showWhole()}
         />
       )}
       {failed && (
@@ -168,6 +175,10 @@ export function GlobeMap() {
   )
 }
 
+/** Whether a flight is to the view the app opens on, which is fitted to the screen. */
+const isDefaultView = (v: MapView) =>
+  v.lat === DEFAULT_VIEW.lat && v.lon === DEFAULT_VIEW.lon && v.zoom === DEFAULT_VIEW.zoom
+
 /** Things that need a loaded map: place marker, fly requests and feature layers. */
 function MapChildren({
   map,
@@ -175,13 +186,18 @@ function MapChildren({
   retryTiles,
   clickNote,
   closeClickNote,
+  showWholeEarth,
 }: {
   map: MlMap
   missingTiles: number
   retryTiles: () => void
   clickNote: { text: string; year: number } | null
   closeClickNote: () => void
+  /** Back to the view the app opens on. */
+  showWholeEarth: () => void
 }) {
+  const story = useStoryStore((s) => s.story)
+  const step = useStoryStore((s) => s.step)
   const place = useAppStore((s) => s.place)
   const flyRequest = useAppStore((s) => s.flyRequest)
   const activeLayers = useAppStore((s) => s.activeLayers)
@@ -200,8 +216,10 @@ function MapChildren({
     }
   }, [map, place, hideMarker])
 
+  const showLatestWhole = useEffectEvent(showWholeEarth)
   useEffect(() => {
     if (!flyRequest) return
+    if (isDefaultView(flyRequest)) return showLatestWhole()
     const fly = (to: { lat: number; lon: number }) => {
       const c = map.getCenter()
       const { clientWidth, clientHeight } = map.getContainer()
@@ -293,6 +311,21 @@ function MapChildren({
           </ErrorBoundary>
         )
       })}
+      {/* Last, so its places and the army's way go over the borders. */}
+      {story && (
+        <ErrorBoundary
+          fallback={(reset) => (
+            <div className="map-status panel" role="alert">
+              The story's map couldn't be shown.{' '}
+              <button className="link-button" onClick={reset}>
+                Try again
+              </button>
+            </div>
+          )}
+        >
+          <StoryMap map={map} story={story} step={step} />
+        </ErrorBoundary>
+      )}
     </div>
   )
 }

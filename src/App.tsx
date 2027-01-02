@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { GlobeMap } from './map/GlobeMap'
 import { SearchBox } from './components/SearchBox'
 import { ExploreMenu } from './components/ExploreMenu'
+import { StoriesMenu } from './components/StoriesMenu'
 import { LayerMenu } from './components/LayerMenu'
 import { SettingsMenu } from './components/SettingsMenu'
 import { AccountMenu, AccountProblem } from './components/AccountMenu'
@@ -12,9 +13,13 @@ import { TimeSlider } from './components/TimeSlider'
 import { startUrlSync } from './state/syncUrl'
 import { preloadLayers } from './layers/preload'
 import { useAppStore } from './state/store'
+import { StoryCard } from './stories/StoryCard'
+import { useStoryStore } from './stories/store'
 import { WorldsHost } from './worlds/ui/WorldsHost'
 
 export default function App() {
+  const story = useStoryStore((s) => s.story)
+  const step = useStoryStore((s) => s.step)
   useEffect(() => startUrlSync(), [])
   // Shared data and code for the layers that are on, so the first place opens quickly.
   useEffect(() => preloadLayers(useAppStore.getState().activeLayers), [])
@@ -22,24 +27,36 @@ export default function App() {
   useEffect(() => (ACCOUNTS_RELEASED ? resumeAccount() : undefined), [])
 
   return (
-    <div className="app">
+    <div className="app" data-story={story ? '' : undefined}>
       <GlobeMap />
+      {/* The bar and the stack stay while a story is told: the map measures itself by them. */}
       <div className="top-bar">
-        <h1 className="brand">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
-          PhiloTerra
-        </h1>
-        <SearchBox />
-        <ExploreMenu />
-        <LayerMenu />
-        {ACCOUNTS_RELEASED && <AccountMenu />}
-        <SettingsMenu />
+        {!story && (
+          <>
+            <h1 className="brand">
+              <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
+              PhiloTerra
+            </h1>
+            <SearchBox />
+            <ExploreMenu />
+            <StoriesMenu />
+            <LayerMenu />
+            {ACCOUNTS_RELEASED && <AccountMenu />}
+            <SettingsMenu />
+          </>
+        )}
       </div>
       {ACCOUNTS_RELEASED && <AccountProblem />}
       <div className="bottom-stack">
-        <PlaceHint />
-        <PlacePanel />
-        <TimeSlider />
+        {story ? (
+          <StoryCard story={story} step={step} />
+        ) : (
+          <>
+            <PlaceHint />
+            <PlacePanel />
+            <TimeSlider />
+          </>
+        )}
       </div>
       <WorldsHost />
     </div>

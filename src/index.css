@@ -530,6 +530,7 @@ h3 {
   margin-left: auto;
   position: relative;
 }
+.stories-menu,
 .layer-menu,
 .account-menu,
 .settings-menu {
@@ -1035,6 +1036,7 @@ button.primary.surprise {
   }
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
+  .stories-menu,
   .layer-menu {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1157,6 +1159,7 @@ button.primary.surprise {
     clip: rect(0 0 0 0);
   }
   .explore-menu > button,
+  .stories-menu > button,
   .layer-menu > button {
     padding: 0 12px;
   }
@@ -2108,6 +2111,7 @@ button.primary:disabled {
   text-decoration: underline;
 }
 .explore-menu > button,
+.stories-menu > button,
 .layer-menu > button,
 .account-menu > button,
 .settings-menu > button {
@@ -2139,6 +2143,7 @@ button.primary:disabled {
 }
 @media (hover: hover) {
   .explore-menu > button:hover,
+  .stories-menu > button:hover,
   .layer-menu > button:hover,
   .account-menu > button:hover,
   .settings-menu > button:hover {
@@ -2147,6 +2152,7 @@ button.primary:disabled {
 }
 /* An open menu's button stays lit. */
 .explore-menu > button[aria-expanded='true'],
+.stories-menu > button[aria-expanded='true'],
 .layer-menu > button[aria-expanded='true'],
 .account-menu > button[aria-expanded='true'],
 .settings-menu > button[aria-expanded='true'] {
@@ -2867,6 +2873,190 @@ button.danger {
 }
 .search-skeleton .skeleton-line:nth-child(even) {
   width: 70%;
+}
+
+/* The narrowest phones: every button of the top bar still fits beside the others. */
+@media (max-width: 380px) {
+  .top-bar {
+    gap: 4px;
+  }
+  .explore-menu > button,
+  .stories-menu > button,
+  .layer-menu > button {
+    min-width: var(--control-h);
+    padding-inline: 8px;
+  }
+  .layer-menu > button {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
+
+/*
+ * A story: its card takes the place panel's side on big screens, and the time
+ * slider's place along the bottom on phones. Only its text scrolls.
+ */
+.story-card {
+  position: fixed;
+  top: calc(var(--gutter) + var(--safe-top));
+  right: calc(var(--gutter) + var(--safe-right));
+  bottom: calc(var(--gutter) + var(--attribution-h) + 2px + var(--safe-bottom));
+  width: min(420px, 42vw);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  animation: panel-reveal var(--dur-slow) var(--ease-out);
+}
+.story-card:focus {
+  outline: none;
+}
+.story-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.story-card header p {
+  flex: 1;
+  margin: 0;
+}
+.story-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+}
+.story-step {
+  animation: rise-in var(--dur-slow) var(--ease-out);
+}
+.story-step p {
+  margin: 0 0 12px;
+}
+.story-step .story-date {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+.story-step h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: normal;
+  line-height: 1.2;
+}
+.story-step figure {
+  margin: 0 0 12px;
+}
+.story-step figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.story-step figcaption {
+  margin-top: 4px;
+}
+.story-credit {
+  opacity: 0.8;
+}
+.story-step .story-uncertain {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+}
+.story-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.story-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-pill);
+}
+.story-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.story-end button {
+  min-height: var(--control-h);
+  margin: 0;
+}
+.story-card footer {
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--divider);
+}
+.story-card footer input {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+}
+.story-controls {
+  display: flex;
+  gap: 8px;
+}
+.story-controls button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding-inline: 8px;
+}
+.story-controls button:disabled {
+  opacity: 0.4;
+}
+.story-controls .story-next {
+  background: var(--accent-soft);
+}
+/* The story moves the map, so its buttons would do nothing. */
+.app[data-story] .maplibregl-ctrl-group {
+  display: none;
+}
+/* Phones held upright. */
+@media (max-width: 700px) and (min-height: 501px), (max-width: 700px) and (orientation: portrait) {
+  .story-card {
+    position: static;
+    width: auto;
+    height: 48vh;
+    max-height: 48vh;
+  }
+}
+/* Phones held sideways. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .story-card {
+    width: var(--panel-w);
+  }
+}
+/* On any phone, the text runs beside the picture. */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  .story-step figure {
+    float: right;
+    width: 38%;
+    margin: 4px 0 8px 12px;
+  }
+  .story-step figcaption {
+    font-size: 0.7rem;
+  }
+  .story-key,
+  .story-uncertain,
+  .story-end {
+    clear: both;
+  }
 }
 
 /* Motion shared across the app. */
