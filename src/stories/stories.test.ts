@@ -40,7 +40,9 @@ describe.each(STORIES.map((s) => [s.id, s] as const))('the story %s', (_, story)
         return [story.places[id].lat, story.places[id].lon]
       })
       for (const [lat, lon] of [...points, ...march, ...routes.flat()]) {
-        const inside = lon > west && lon < east && lat > south && lat < north
+        // (A view across the Pacific ends past 180° east.)
+        const across = lon > west ? lon : lon + 360
+        const inside = across > west && across < east && lat > south && lat < north
         expect(inside, `${title}: ${lat}, ${lon}`).toBe(true)
       }
     }
@@ -52,6 +54,7 @@ describe.each(STORIES.map((s) => [s.id, s] as const))('the story %s', (_, story)
       expect(story.key[kind], name).toBeTruthy()
       if (people) expect(story.peopleNote).toBeTruthy()
     }
+    if (story.steps.some((s) => s.march || s.routes)) expect(story.routeNote).toBeTruthy()
   })
 
   it('leaves each step time to be read', () => {
@@ -102,7 +105,9 @@ it('lists the stories by when they start', () => {
     'caesar',
     'black-death',
     'slave-trade',
+    'silver',
     'industry',
+    'votes-for-women',
     'civil-rights',
   ])
 })
@@ -113,6 +118,19 @@ it('marks US states that are on the map', () => {
   for (const story of STORIES)
     for (const step of story.steps)
       for (const name of step.states?.names ?? []) expect(states, step.title).toContain(name)
+})
+
+it('marks countries that the borders of the moment have', () => {
+  for (const story of STORIES)
+    for (const { title, when, countries } of story.steps) {
+      if (!countries) continue
+      const period = periodFor(when)!
+      const { areas } = readBorderFile(read<BorderTopology>(`borders/${borderFile(period)}.json`))(
+        period,
+      )
+      const names = areas.features.map((f) => f.properties.NAME)
+      for (const name of countries.names) expect(names, title).toContain(name)
+    }
 })
 
 it('counts the people of the slave trade as SlaveVoyages does', () => {
@@ -147,6 +165,12 @@ describe('Alexander’s story', () => {
 })
 
 describe('the camera', () => {
+  it('keeps each view to what one side of the globe shows', () => {
+    for (const story of STORIES)
+      for (const { bounds, title } of story.steps)
+        expect(bounds[2] - bounds[0], title).toBeLessThanOrEqual(165)
+  })
+
   it('shows all of a step’s bounds on any screen', () => {
     for (const story of STORIES)
       for (const { bounds, title } of story.steps)

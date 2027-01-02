@@ -153,11 +153,12 @@ function Picture({ picture }: { picture: StoryPicture }) {
 
 /** What the dots, lines and stripes on the step's map mean. */
 function Key({ story, step }: { story: Story; step: number }) {
-  const { places, march, routes, states, wins = true } = story.steps[step]
+  const { places, march, routes, states, countries, wins = true } = story.steps[step]
   const shown = places.map((id) => story.places[id])
   const dots = new Map(shown.map((p) => [story.key[p.kind], PLACE_COLORS[dotOf(p.kind)]]))
-  const stripes = states
-    ? `Gold stripes mark ${states.label}.`
+  const marked = states ?? countries
+  const stripes = marked
+    ? `Gold stripes mark ${marked.label}.`
     : story.follows && wins && step > 0 && 'Gold stripes mark land conquered in this step.'
   return (
     <p className="story-key muted small">

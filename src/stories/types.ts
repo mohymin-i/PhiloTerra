@@ -33,10 +33,10 @@ export interface StoryPicture {
   alt: string
 }
 
-/** A stop on the way, [latitude, longitude]. */
+/** A stop on the way, [latitude, longitude]; past 180° east the longitude goes on, so a way can cross the Pacific. */
 export type Stop = readonly [lat: number, lon: number]
 
-/** West, south, east, north, in degrees. */
+/** West, south, east, north, in degrees; east is past 180 where the view crosses the Pacific. */
 export type Bounds = readonly [number, number, number, number]
 
 export interface StoryStep {
@@ -66,6 +66,8 @@ export interface StoryStep {
   routes?: readonly (readonly Stop[])[]
   /** US states to mark, by name, and what marks them out ("states that …"). */
   states?: { names: readonly string[]; label: string }
+  /** Countries to mark, by their names in the border maps, and what marks them out ("countries where …"). */
+  countries?: { names: readonly string[]; label: string }
   /** False where no land is won, though the borders are redrawn. */
   wins?: false
 }
@@ -84,8 +86,8 @@ export interface Story {
   peopleNote?: string
   /** Draws the outlines and names of the US states. */
   usStates?: true
-  /** Whose way the line on the map shows, and how sure it is. */
-  routeNote: string
+  /** Whose way the line on the map shows, and how sure it is; for stories with ways. */
+  routeNote?: string
   /** Where the last step sends those who want to look round for themselves. */
   explore: { name: string; lat: number; lon: number; zoom: number; when: number; label: string }
   places: Readonly<Record<string, StoryPlace>>

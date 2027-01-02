@@ -3,6 +3,7 @@ import type { GeoJSONSource, LayerSpecification, Map as MlMap, Popup } from 'map
 import type { Feature, FeatureCollection } from 'geojson'
 import { MapLayerStatus } from '../components/ui'
 import { loadStoryLand, loadUsStates } from '../data/stories'
+import { useBorders } from '../layers/borders/useBorders'
 import { clamp } from '../lib/math'
 import { labelPoint, partArea, polygonParts } from '../lib/polygons'
 import { useQuery } from '../lib/useQuery'
@@ -60,6 +61,7 @@ export function StoryMap({ map, story, step }: { map: MlMap; story: Story; step:
     <>
       {story.follows && <LandWon map={map} story={story} step={step} />}
       {story.usStates && <States map={map} story={story} step={step} />}
+      {story.steps.some((s) => s.countries) && <Countries map={map} story={story} step={step} />}
     </>
   )
 }
@@ -119,6 +121,22 @@ function States({ map, story, step }: { map: MlMap; story: Story; step: number }
     },
   ])
   return <MapLayerStatus query={query} what="the states" />
+}
+
+/** The countries the step marks, as the borders of its moment have them. */
+function Countries({ map, story, step }: { map: MlMap; story: Story; step: number }) {
+  const { when, countries } = story.steps[step]
+  const areas = useBorders(when).data?.areas
+  const names = countries?.names
+  // (The borders' own layer says when they can't be loaded.)
+  useLit(
+    map,
+    useMemo(
+      () => areas?.features.filter((f) => names?.includes(f.properties.NAME)) ?? [],
+      [areas, names],
+    ),
+  )
+  return null
 }
 
 /** Only the story moves the map: none of the gestures or keys do, until it closes. */
