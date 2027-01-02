@@ -1,6 +1,13 @@
 /** A story: a series of events told as steps on the globe, each with its moment, view and text. */
 
-export type PlaceKind = 'battle' | 'siege' | 'city' | 'event'
+/** `outbreak` is a place an epidemic reached, `killing` one where people were killed or attacked. */
+export type PlaceKind = 'battle' | 'siege' | 'outbreak' | 'killing' | 'city' | 'event'
+
+/** What a place's dot stands for: the kinds that did harm share a colour. */
+export type DotKind = 'harm' | 'city' | 'event'
+
+export const dotOf = (kind: PlaceKind): DotKind =>
+  kind === 'city' || kind === 'event' ? kind : 'harm'
 
 /** Somewhere a step names on the map; a tap shows its note. */
 export interface StoryPlace {
@@ -9,6 +16,8 @@ export interface StoryPlace {
   kind: PlaceKind
   lat: number
   lon: number
+  /** How many people a circle round it stands for, by its area. */
+  people?: number
   /** What happened there and when, and today's name where it differs. */
   note: string
   /** Its English Wikipedia article's title. */
@@ -51,6 +60,10 @@ export interface StoryStep {
   places: readonly string[]
   /** The stops the army made in this step, carrying on from the step before. */
   march?: readonly Stop[]
+  /** Ways followed in this step, each on its own, all at once: ships' crossings, say. */
+  routes?: readonly (readonly Stop[])[]
+  /** US states to mark, by name, and what marks them out ("states that …"). */
+  states?: { names: readonly string[]; label: string }
   /** False where no land is won, though the borders are redrawn. */
   wins?: false
 }
@@ -60,7 +73,15 @@ export interface Story {
   title: string
   blurb: string
   /** The polities whose growth the story follows: land they gain in a step is lit up. */
-  follows: readonly string[]
+  follows?: readonly string[]
+  /** What each kind of place is called in the card's key; kinds may share a name. */
+  key: Readonly<Partial<Record<PlaceKind, string>>>
+  /** Outbreaks and routes of earlier steps stay on the map, as smaller dots and lines: what those mean. */
+  lingers?: string
+  /** What a circle's size stands for, where places give `people`. */
+  peopleNote?: string
+  /** Draws the outlines and names of the US states. */
+  usStates?: true
   /** Whose way the line on the map shows, and how sure it is. */
   routeNote: string
   /** Where the last step sends those who want to look round for themselves. */

@@ -47,7 +47,8 @@ that. Switch it to Pre-history or Deep time to go further back.
   by the one on its state or province today; the articles and photos nearby, and the country's
   languages, capital, currency and living standards.
 - **Stories:** history told step by step on the globe, with changing borders, routes and battles.
-  The first is Alexander's conquests, from Philip's Macedon to the empire's division
+  There are four: Alexander's conquests, the Black Death, the Atlantic slave trade and the civil
+  rights movement in the United States
 - **Wandering:** search, curated highlights, a hundred random moments, Surprise me, saved views, a link for every view, and
   Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code
@@ -210,6 +211,9 @@ credited here stay under their providers' licenses and terms.
   tidies the coasts with [Natural Earth](https://www.naturalearthdata.com)'s land (public domain)
   and corrects dates and holders where history is well established
   (`scripts/lib/borderCorrections.ts`)
+- **Stories:** numbers of enslaved people from the
+  [SlaveVoyages](https://www.slavevoyages.org/assessment/estimates) estimates, and outlines of the
+  US states from [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - **Weather:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - **Climate normals:** [TerraClimate](https://www.climatologylab.org/terraclimate.html),
   University of Idaho
@@ -265,7 +269,7 @@ See [about.md](about.md) for the original idea. Coming later:
   progress)
 - **Accounts:** optional sign-in with an email address, to keep saved articles and notes on
   every device (in progress)
-- **More stories**: the first is Alexander's conquests
+- **More stories**, among them the American Revolution and the Napoleonic Wars
 - Native iOS and Android apps
 
 PhiloTerra is a personal, non-commercial project.

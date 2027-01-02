@@ -335,7 +335,7 @@ function MapChildren({
             </div>
           )}
         >
-          <StoryMap map={map} story={story} step={step} />
+          <StoryMap key={story.id} map={map} story={story} step={step} />
         </ErrorBoundary>
       )}
     </div>

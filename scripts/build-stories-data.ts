@@ -5,6 +5,9 @@
  * borders the app ships (public/data/borders), so run it again after they
  * change, or after a story's moments do (src/stories/stories.test.ts checks).
  *
+ * Also us-states.json, the outlines of the US states, from Natural Earth's
+ * 1:50m states and provinces (public domain).
+ *
  *   node scripts/build-stories-data.ts   # a few seconds
  */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -14,11 +17,14 @@ import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import { createServer } from 'vite'
 import { bbox, polygonParts } from '../src/lib/polygons.ts'
 import type { Bounds, Story } from '../src/stories/types.ts'
+import { fetchWithRetry } from './lib/fetchRetry.ts'
 import { mapshaper } from './lib/mapshaper.ts'
 import { ringWidth } from './lib/mosaic.ts'
 
 const ROOT = join(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'data', 'stories')
+const STATES =
+  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_1_states_provinces.geojson'
 /** Strips narrower than this, km, are one border traced twice, not land that changed hands. */
 const LEAST_WIDTH_KM = 12
 
@@ -45,7 +51,23 @@ function middleIn(ring: Position[], [west, south, east, north]: Bounds): boolean
   return lon > west && lon < east && lat > south && lat < north
 }
 
-async function gains(story: Story, borders: Borders, work: string) {
+async function usStates() {
+  const source = (await (await fetchWithRetry(STATES)).json()) as {
+    features: Feature<Polygon | MultiPolygon, { iso_a2: string; name: string }>[]
+  }
+  const round = (ring: Position[]) =>
+    ring.map(([lon, lat]) => [Number(lon.toFixed(3)), Number(lat.toFixed(3))])
+  const features = source.features
+    .filter((f) => f.properties.iso_a2 === 'US')
+    .map((f) => ({
+      ...feature(polygonParts(f.geometry).map((part) => part.map(round))),
+      properties: { name: f.properties.name },
+    }))
+  if (features.length !== 51) throw new Error(`${features.length} US states, not 50 and DC`)
+  return { type: 'FeatureCollection', features }
+}
+
+async function gains(story: Story, follows: readonly string[], borders: Borders, work: string) {
   const held = await Promise.all(
     story.steps.map(async ({ when }) => {
       const period = borders.periodFor(when)
@@ -53,7 +75,7 @@ async function gains(story: Story, borders: Borders, work: string) {
       const file = join(ROOT, 'public', 'data', 'borders', `${borders.borderFile(period)}.json`)
       const { areas } = borders.readBorderFile(await readJson(file))(period)
       const parts = areas.features
-        .filter((f) => story.follows.includes(f.properties.NAME))
+        .filter((f) => follows.includes(f.properties.NAME))
         .flatMap((f) => polygonParts(f.geometry))
       if (!parts.length) throw new Error(`${story.id}: nothing to follow in ${when}`)
       return parts
@@ -96,8 +118,10 @@ try {
     STORIES: readonly Story[]
   }
   await mkdir(OUT, { recursive: true })
+  await writeFile(join(OUT, 'us-states.json'), JSON.stringify(await usStates()))
   for (const story of STORIES) {
-    const gained = await gains(story, borders, work)
+    if (!story.follows) continue
+    const gained = await gains(story, story.follows, borders, work)
     await writeFile(join(OUT, `${story.id}.json`), JSON.stringify({ gained }))
     console.log(`${story.id}: land gained in ${gained.filter(Boolean).length} steps`)
   }
