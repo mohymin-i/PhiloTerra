@@ -463,10 +463,9 @@ export const BLACK_DEATH: Story = {
       short:
         'In 1347 ships carry the plague from the Black Sea to Constantinople, and in the autumn to Alexandria. In October twelve Genoese galleys put in at Messina, in Sicily. The authorities expel them within days, but people in the town are already dying, and refugees carry the disease across the island.',
       picture: {
-        file: 'Trionfo della morte, già a palazzo sclafani, galleria regionale di Palazzo Abbatellis, palermo (1446) , affresco staccato.jpg',
-        caption:
-          'The Triumph of Death, a wall painting made in Palermo, in Sicily, about a century later.',
-        alt: 'Death as a skeleton rides a bony horse over a heap of dead bishops and nobles, shooting arrows at the living.',
+        file: 'Theodosian Walls of Constantinople, Istanbul (37195885074).jpg',
+        caption: 'A gate in the land walls of Constantinople, built in the fifth century.',
+        alt: 'An arched gateway in a high stone wall banded with red brick, seen across a lawn.',
       },
       reading: ['Black Death in Italy', 'Black Death in the Middle East'],
       places: ['constantinople', 'messina', 'alexandria'],
@@ -520,10 +519,10 @@ export const BLACK_DEATH: Story = {
       uncertain:
         'Medieval cities did not count their people, so these figures are estimates from tax and food records.',
       picture: {
-        file: "Boccaccio's 'The plague of Florence in 1348' Wellcome L0072270.jpg",
+        file: 'Nave Siena 01.JPG',
         caption:
-          'The plague in Florence as Boccaccio described it, in an etching by Luigi Sabatelli from about 1800.',
-        alt: 'The dead and dying lie in a crowded square while priests carry a cross and others cover their faces.',
+          'The unfinished extension of Siena’s cathedral. The plague stopped the work in 1348, and it was never completed.',
+        alt: 'Tall striped arches and a bare end wall with empty windows, open to the sky.',
       },
       reading: ['Black Death in Italy', 'The Decameron'],
       places: ['genoa', 'pisa', 'venice', 'florence', 'siena'],
@@ -714,9 +713,10 @@ export const BLACK_DEATH: Story = {
       short:
         'Christians in many towns falsely accuse Jews of poisoning wells. In Strasbourg, on 14 February 1349, about two thousand Jews are burned to death, and the city takes their property. By 1351 about 210 Jewish communities have been destroyed. Pope Clement VI condemns the accusation, and few rulers follow him. Many survivors move to Poland.',
       picture: {
-        file: 'Doutielt1.jpg',
-        caption: 'Jews being burned to death, in a chronicle written in Tournai about 1353.',
-        alt: 'A crowd watches as men feed a fire in which a group of people are burning.',
+        file: 'Erfurt Alte Synagoge 688.jpg',
+        caption:
+          'The Old Synagogue in Erfurt, in Germany. Townspeople murdered the city’s Jews in March 1349, and the building became a storehouse.',
+        alt: 'A plain stone wall with narrow pointed windows and a round window in the shape of a flower.',
       },
       reading: ['Persecution of Jews during the Black Death', 'Strasbourg massacre'],
       places: ['toulon', 'basel', 'strasbourg', 'mainz', 'papalBull'],

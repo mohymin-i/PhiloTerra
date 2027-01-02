@@ -514,9 +514,10 @@ export const ALEXANDER: Story = {
       uncertain:
         'Ancient figures for his infantry run from about thirty thousand to more than forty thousand, and it is unclear whether they include the men already in Asia. Modern estimates of the number of mercenaries killed also vary widely.',
       picture: {
-        file: 'Charles Le Brun, Le Passage du Granique, 1665.png',
-        caption: 'The Crossing of the Granicus, by Charles Le Brun, 1665.',
-        alt: 'Painting of cavalry fighting their way out of a river, with a rider on a white horse at the centre.',
+        file: 'The Temple of Artemis, originally built in 300 BC, renovated by the Romans in the 2nd century AD, Sardis, Lydia (32015884502).jpg',
+        caption:
+          'The Temple of Artemis at Sardis, which surrendered to Alexander in 334 BCE. The temple was begun a generation later.',
+        alt: 'Two tall columns and the stumps of others among ruins, below a steep green hill.',
       },
       reading: ['Battle of the Granicus', 'Siege of Halicarnassus'],
       places: ['pella', 'granicus', 'sardis', 'halicarnassus'],
@@ -549,10 +550,10 @@ export const ALEXANDER: Story = {
       uncertain:
         'Ancient writers give Darius up to 600,000 men and 100,000 dead. Historians reject both figures, and most modern estimates of his army are below 100,000. Aristobulus says Alexander undid the knot by pulling out the pin that held it. Other writers say he cut it.',
       picture: {
-        file: 'Battle of Issus mosaic - Museo Archeologico Nazionale - Naples 2013-05-16 16-25-06 BW.jpg',
+        file: 'Alexander close up.JPG',
         caption:
-          'Alexander (left) and Darius in the Alexander Mosaic from Pompeii, about 100 BCE, probably after a painting made soon after the war.',
-        alt: 'Damaged mosaic of a battle: a bareheaded rider at the left charges towards a king in a chariot.',
+          'Alexander in the Alexander Mosaic from Pompeii, about 100 BCE, probably after a painting made soon after the war.',
+        alt: 'Part of a mosaic: a bareheaded man in armour rides a brown horse.',
       },
       reading: ['Battle of Issus', 'Alexander Mosaic', 'Gordian Knot'],
       places: ['sardis', 'gordion', 'issus'],
@@ -617,9 +618,10 @@ export const ALEXANDER: Story = {
       uncertain:
         'Arrian reports a million Persian infantry, a figure historians reject. Modern estimates of the whole army run from about 50,000 to 120,000. No reliable count of the dead survives.',
       picture: {
-        file: 'Pietro da Cortona - Battle of Alexander versus Darius - Google Art Project.jpg',
-        caption: 'Alexander against Darius, by Pietro da Cortona, about 1645.',
-        alt: 'Crowded painting of horsemen fighting, with an eagle above them in a blue sky.',
+        file: "Clay tablet. Rev. Alexander's defeat of the last Achaemenid King Darius III at the battle of Gaugamela on Oct. 1, 331 BCE and its triumphant entry into Babylon. From Babylon, Iraq. British Museum.jpg",
+        caption:
+          'A clay tablet from Babylon that records the defeat of Darius and Alexander’s entry into the city.',
+        alt: 'A broken brown tablet covered in rows of small wedge-shaped signs.',
       },
       reading: ['Battle of Gaugamela', 'Babylon'],
       places: ['tyre', 'memphis', 'gaugamela', 'babylon', 'susa'],
@@ -718,9 +720,10 @@ export const ALEXANDER: Story = {
       uncertain:
         'The surviving accounts of this campaign are all by Greek and Roman writers. No Indian source of the time mentions Alexander. Arrian says he killed the mercenaries at Massaga because they planned to desert.',
       picture: {
-        file: 'Le Brun, Alexander and Porus.jpg',
-        caption: 'Alexander and Porus, by Charles Le Brun, 1673.',
-        alt: 'Painting of a crowd of soldiers, with a wounded man carried before a rider in a plumed helmet.',
+        file: 'Porus awaits the attack of Alexander july 326 B.C..jpg',
+        caption:
+          'Porus awaits Alexander’s attack, by Horace van Ruith, in a history book of the early twentieth century.',
+        alt: 'Drawing of long ranks of soldiers with spears and shields, and a few riders in the open ground between them.',
       },
       reading: ['Battle of the Hydaspes', 'Porus', 'Taxila'],
       places: ['bactra', 'aornus', 'taxila', 'hydaspes'],

@@ -793,7 +793,7 @@ export const CIVIL_RIGHTS: Story = {
       short:
         'In February 1968 about 1,300 Black sanitation workers in Memphis strike for safety and fair pay after two are crushed by a faulty truck. Martin Luther King Jr. comes to support them, and James Earl Ray shoots him dead on 4 April. Unrest follows in more than a hundred cities. Congress passes the Fair Housing Act a week later.',
       uncertain:
-        'Ray pleaded guilty and later withdrew his confession. In 1979 a congressional committee concluded that Ray fired the shot and that he probably had help. King’s family came to believe that he was innocent. A Justice Department inquiry in 2000 found no reliable evidence for that.',
+        'Ray pleaded guilty and later withdrew his confession. In 1979 a congressional committee concluded that Ray fired the shot and that he probably had help. King’s family disputes that Ray was the killer. They believe that he was framed, and that the murder was a conspiracy involving the Mafia, agencies of the United States government and Loyd Jowers, who owned a restaurant near the motel. Jowers said in 1993 that he had hired the gunman. In 1999 a Memphis jury found for the family in a civil suit against him.',
       picture: {
         file: 'Lorraine Motel, Memphis, TN, US.jpg',
         caption:
