@@ -535,6 +535,9 @@ const taken = (when: number, ...satrapies: (keyof typeof SATRAPIES)[]): Hold[] =
     until: bc(326),
     only: SATRAPIES[name],
   }))
+/** Asia Minor, and Greece across the Aegean from it, which Mithridates of Pontus held for a while. */
+const ASIA_MINOR = box(25.9, 35.8, 41, 42.3)
+const AEGEAN_GREECE = box(20, 35.8, 25.9, 41.5)
 /** When Alexander died: 11 June 323 BCE in the Julian calendar. */
 const ALEXANDERS_DEATH = month(323, 6.4)
 
@@ -928,6 +931,10 @@ const RENAMES: Rename[] = [
   { name: 'Achaemenid Empire', to: 'Khwarazm', from: month(329, 8), until: bc(326) },
   { name: 'Greek Colonies', to: 'Greek City-States', from: bc(271), until: bc(225) },
   { name: 'Ptolemaic Kingdom', to: 'Roman Empire', from: bc(31), until: bc(27) },
+  // Palmyra's prince still governed for Rome until Zenobia broke away (see HOLDS)
+  { name: 'Palmyrene Empire', to: 'Roman Empire', from: 261, until: 270 },
+  // Aurelian won Gaul and Britain back in 274
+  { name: 'Gallic Empire', to: 'Roman Empire', from: 274.5, until: 283 },
   { name: 'Macedonian Empire', to: 'Kingdom of Macedon', from: bc(675), until: bc(336) },
   {
     name: 'Carthage',
@@ -1653,9 +1660,86 @@ const CANADA: Rename[] = [
   },
 ]
 
+/** The slave states that seceded only after Fort Sumter, in outlines generous to the north. */
+// prettier-ignore
+const VIRGINIA: Area = { outline: [
+  [-75, 36.55], [-81.68, 36.59], [-83.68, 36.6], [-82.5, 37.5], [-82.6, 38.5], [-81, 40.7], [-80, 40.7],
+  [-77, 39.8], [-76, 38.2], [-75, 38.2], [-75, 36.55],
+] }
+// prettier-ignore
+const NORTH_CAROLINA: Area = { outline: [
+  [-75, 36.55], [-81.68, 36.59], [-82.1, 36.1], [-82.6, 36], [-83.1, 35.77], [-83.5, 35.56], [-84, 35.47],
+  [-84.32, 35], [-83.11, 35], [-82.4, 35.2], [-81.04, 35.15], [-80.93, 35.1], [-80.8, 34.82],
+  [-79.67, 34.81], [-78.55, 33.85], [-77, 33.5], [-75, 35], [-75, 36.55],
+] }
+// prettier-ignore
+const TENNESSEE: Area = { outline: [
+  [-81.68, 36.59], [-83.68, 36.6], [-89.5, 36.6], [-89.7, 36], [-90.3, 35], [-84.32, 35], [-84, 35.47],
+  [-83.5, 35.56], [-83.1, 35.77], [-82.6, 36], [-82.1, 36.1], [-81.68, 36.59],
+] }
+// prettier-ignore
+const ARKANSAS: Area = { outline: [
+  [-89.5, 36.6], [-94.62, 36.6], [-94.45, 33.64], [-94.04, 33.55], [-94.04, 33.02], [-91.17, 33], [-90.3, 35],
+  [-89.7, 36], [-89.5, 36.6],
+] }
 const HOLDS: Hold[] = [
+  // The United States: Virginia, Arkansas, North Carolina and Tennessee seceded two to four months
+  // after the Confederacy was formed
+  ...(
+    [
+      [VIRGINIA, '1861-04-17'],
+      [ARKANSAS, '1861-05-06'],
+      [NORTH_CAROLINA, '1861-05-20'],
+      [TENNESSEE, '1861-06-08'],
+    ] as const
+  ).map(([only, until]): Hold => ({
+    shape: [['United States of America', 1860]],
+    from: 1861,
+    until,
+    only,
+  })),
   // The ancient world: Egypt until Actium's aftermath, and Italy after its last emperor
   { shape: [['Ptolemaic Kingdom', bc(36)]], from: bc(31), until: bc(30) },
+  // …Mithridates' war with Rome: Asia Minor overrun early in 88, central Greece that autumn, which
+  // Sulla won back in 86; the rest returned by the treaty of Dardanus. Cliopatria leaves it all
+  // with Pontus from 87 to 77.
+  {
+    shape: [['Kingdom of Pontus', bc(87)]],
+    from: month(88, 3),
+    until: bc(87),
+    only: ASIA_MINOR,
+  },
+  {
+    shape: [['Kingdom of Pontus', bc(87)]],
+    from: month(88, 10),
+    until: bc(87),
+    only: AEGEAN_GREECE,
+  },
+  {
+    shape: [
+      ['Roman Republic', bc(77)],
+      ['Greek City-States', bc(91)],
+    ],
+    as: 'Roman Republic',
+    from: month(86, 11),
+    until: bc(77),
+    only: AEGEAN_GREECE,
+  },
+  ...(['Roman Republic', 'Kingdom of Bithynia', 'Kingdom of Cappadocia', 'Galatia'] as const).map(
+    (name): Hold => ({
+      shape: [[name, bc(77)]],
+      from: month(85, 9),
+      until: bc(77),
+      only: ASIA_MINOR,
+    }),
+  ),
+  // …and Massalia, an ally until Caesar's army took it
+  {
+    shape: [['Roman Republic', bc(46)]],
+    from: month(49, 10),
+    until: bc(46),
+    only: box(4, 42.8, 7.6, 44.2),
+  },
   { shape: [['Twenty-sixth Dynasty of Egypt', bc(540)]], from: bc(530), until: bc(525) },
   { shape: [['Kingdom of Judah', bc(750)]], from: bc(700), until: bc(587) },
   { shape: ROME, as: 'Roman Kingdom', from: bc(753), until: bc(509) },
@@ -1819,6 +1903,42 @@ const HOLDS: Hold[] = [
     only: [['Seleucid Empire', bc(170)]],
   },
   { shape: [['Roman Empire', 51]], from: 43, until: 51, only: box(-3, 50.5, 1.6, 52.6) },
+  // …Palmyra, whose prince governed the east for Rome until his widow Zenobia took Egypt late in
+  // 270 and then broke away; Aurelian took the city in 272. Cliopatria has its empire from 261 to
+  // 270.
+  { shape: [['Palmyrene Empire', 262]], from: 270.8, until: 272.6 },
+  // …the Visigoths, who invaded Italy in 401 and were driven out the next year, held Rome for three
+  // days in 410, and were settled from Toulouse to the ocean in 418
+  {
+    shape: [['Western Roman Empire', 398]],
+    from: 402,
+    until: 407,
+    only: box(6.5, 43.5, 14, 47.5),
+  },
+  { shape: [['Western Roman Empire', 398]], from: 407, until: 417, only: box(11, 41, 14.5, 43.3) },
+  { shape: [['Visigothic Kingdom', 456]], from: 418.7, until: 455 },
+  // …the Alans of Spain, crushed in 418, and the Vandals there, who crossed to Africa in 429
+  {
+    shape: [['Western Roman Empire', 398]],
+    from: 418.7,
+    until: 439,
+    only: [['Alans', 418]],
+  },
+  {
+    shape: [['Western Roman Empire', 398]],
+    from: 429.4,
+    until: 439,
+    only: [['Vandals', 428]],
+  },
+  // …Sicily, raided from 440 but Roman by the treaty of 442, and Rome, which the Vandals sacked for
+  // two weeks in 455
+  {
+    shape: [['Western Roman Empire', 430]],
+    from: 441,
+    until: 468,
+    only: box(12.2, 36.4, 15.75, 38.4),
+  },
+  { shape: [['Western Roman Empire', 450]], from: 455, until: 459, only: box(11, 41, 14.5, 43.3) },
   {
     shape: [['Western Roman Empire', 470]],
     as: 'Kingdom of Odoacer',

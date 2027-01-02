@@ -15,11 +15,13 @@ Babylon 32.54 44.42: 1750 BCE Babylonia; 560 BCE Neo-Babylonian Empire; 400 BCE 
 Persepolis 29.93 52.89: 480 BCE Achaemenid Empire; 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire; 400 Sasanian Empire; 1600 Safavid Dynasty
 Tehran 35.69 51.39: 1850 Qajar Dynasty; 1944 Pahlavi Dynasty; 1970 Pahlavi Dynasty; 1980 Islamic Republic of Iran
 Kabul 34.53 69.17: 1930 Kingdom of Afghanistan; 1975 Republic of Afghanistan; 1985 Democratic Republic of Afghanistan; 1994 Islamic State of Afghanistan; 1999 Islamic Emirate of Afghanistan
-Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 323 BCE League of Corinth; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
+Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 323 BCE League of Corinth; 87 BCE Kingdom of Pontus; 85 BCE Roman Republic; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
 Pella 40.76 22.52: 350 BCE Kingdom of Macedon; 330 BCE Macedonian Empire
 Amphipolis 40.82 23.84: 356 BCE Kingdom of Macedon; 335 BCE Macedonian Empire
 Olynthus 40.3 23.35: 349 BCE Greek City-States; 347 BCE Kingdom of Macedon
 Sardis 38.49 28.04: 334 BCE Achaemenid Empire; 333 BCE Macedonian Empire
+Ephesus 37.94 27.34: 90 BCE Roman Republic; 87 BCE Kingdom of Pontus; 84 BCE Roman Republic; 70 BCE Roman Republic
+Nicomedia 40.77 29.9: 90 BCE Kingdom of Bithynia; 87 BCE Kingdom of Pontus; 84 BCE Kingdom of Bithynia
 Tarsus 36.92 34.9: 333 BCE Achaemenid Empire; 332 BCE Macedonian Empire
 Tyre 33.27 35.2: 332 BCE Achaemenid Empire; 331 BCE Macedonian Empire; 323 BCE Macedonian Empire
 Ecbatana 34.8 48.52: 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire
@@ -29,8 +31,8 @@ Taxila 33.75 72.8: 326 BCE Macedonian Empire
 Pattala 25.4 68.3: 330 BCE no one; 324 BCE Macedonian Empire
 Istanbul 41.01 28.96: 500 Eastern Roman Empire; 1000 Byzantine Empire; 1230 Latin Empire; 1300 Byzantine Empire; 1453-05-01 Byzantine Empire; 1500 Ottoman Empire; 1900 Ottoman Empire; 1938 Republic of Turkey; 1950 Republic of Turkey
 Ankara 39.93 32.86: 1600 Ottoman Empire; 1923 Government of the Grand National Assembly; 1930 Republic of Turkey
-Rome 41.9 12.48: 700 BCE Roman Kingdom; 450 BCE Roman Republic; 100 BCE Roman Republic; 100 Roman Empire; 450 Western Roman Empire; 480 Kingdom of Odoacer; 500 Ostrogothic Kingdom; 1000 Papal States; 1700 Papal States; 1810 First French Empire; 1860 Papal States; 1871 Kingdom of Italy; 1930 Kingdom of Italy; 1944-03-01 Nazi Germany; 1944-07-01 Kingdom of Italy; 1947 Republic of Italy
-Carthage 36.85 10.3: 300 BCE Carthage; 250 BCE Carthage; 100 BCE Roman Republic; 450 Vandal Kingdom
+Rome 41.9 12.48: 700 BCE Roman Kingdom; 450 BCE Roman Republic; 100 BCE Roman Republic; 100 Roman Empire; 411 Western Roman Empire; 450 Western Roman Empire; 456 Western Roman Empire; 480 Kingdom of Odoacer; 500 Ostrogothic Kingdom; 1000 Papal States; 1700 Papal States; 1810 First French Empire; 1860 Papal States; 1871 Kingdom of Italy; 1930 Kingdom of Italy; 1944-03-01 Nazi Germany; 1944-07-01 Kingdom of Italy; 1947 Republic of Italy
+Carthage 36.85 10.3: 300 BCE Carthage; 250 BCE Carthage; 100 BCE Roman Republic; 430 Western Roman Empire; 440 Vandal Kingdom; 450 Vandal Kingdom; 550 Eastern Roman Empire
 Venice 45.44 12.33: 1000 Republic of Venice; 1500 Republic of Venice; 1796 Republic of Venice; 1820 Austrian Empire; 1870 Kingdom of Italy
 Milan 45.46 9.19: 1480 Duchy of Milan; 1650 Kingdom of Spain; 1750 Habsburg Monarchy; 1808 Kingdom of Italy (Napoleonic); 1830 Austrian Empire; 1862 Kingdom of Italy; 1944 Nazi Germany; 1945-03-01 Nazi Germany; 1945-06-01 Kingdom of Italy
 Florence 43.77 11.25: 1500 Republic of Florence; 1700 Grand Duchy of Tuscany; 1850 Grand Duchy of Tuscany; 1862 Kingdom of Italy; 1944-07-25 Nazi Germany; 1944-08-20 Kingdom of Italy
@@ -168,7 +170,15 @@ New York 40.75 -73.95: 1650 New Netherland; 1700 English Colonial Empire; 1750 B
 Philadelphia 39.97 -75.2: 1750 British Colonial Empire; 1776-07-05 United States of America; 1778-01-01 British Colonial Empire; 1790 United States of America
 New Orleans 29.95 -90.1: 1730 New France; 1780 Spanish Empire; 1810 United States of America; 1861-06-01 Confederate States of America; 1870 United States of America
 Saint Louis 38.63 -90.23: 1780 Spanish Empire; 1810 United States of America; 1863 United States of America
-Richmond 37.54 -77.44: 1862 Confederate States of America; 1870 United States of America
+Palmyra 34.55 38.27: 265 Roman Empire; 272 Palmyrene Empire; 273 Roman Empire
+Trier 49.76 6.64: 250 Roman Empire; 270 Gallic Empire; 276 Roman Empire; 400 Western Roman Empire
+Toulouse 43.6 1.44: 410 Western Roman Empire; 425 Visigothic Kingdom; 480 Visigothic Kingdom
+Ravenna 44.42 12.2: 405 Western Roman Empire; 480 Kingdom of Odoacer; 500 Ostrogothic Kingdom; 600 Eastern Roman Empire
+Nashville 36.16 -86.78: 1861-05-01 United States of America; 1861-06-15 Confederate States of America
+Little Rock 34.75 -92.29: 1861-04-15 United States of America; 1861-06-01 Confederate States of America
+Raleigh 35.78 -78.64: 1861-05-01 United States of America; 1861-06-01 Confederate States of America
+Montgomery 32.37 -86.3: 1861-03-01 Confederate States of America
+Richmond 37.54 -77.44: 1861-03-01 United States of America; 1861-05-01 Confederate States of America; 1862 Confederate States of America; 1870 United States of America
 Louisville 38.2 -85.7: 1863 United States of America
 Houston 29.76 -95.4: 1830 First Mexican Republic; 1840 Republic of Texas; 1850 United States of America
 Los Angeles 34.07 -118.2: 1860 United States of America
