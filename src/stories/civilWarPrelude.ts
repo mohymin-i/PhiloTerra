@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const CIVIL_WAR_PRELUDE: Story = {
   id: 'civil-war-prelude',
   title: 'The road to the American Civil War',
+  dates: '1820 to 1861',
   blurb:
-    'How slavery divided the United States as the country grew, how enslaved people and abolitionists fought it, and why eleven states left. 1820 to 1861.',
+    'How slavery divided the United States as the country grew, how enslaved people and abolitionists fought it, and why eleven states left.',
   regions: 'us-states',
   key: {
     battle: 'Battle',

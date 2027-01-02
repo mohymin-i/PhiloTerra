@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const BRONZE_AGE_COLLAPSE: Story = {
   id: 'bronze-age-collapse',
   title: 'The Bronze Age collapse',
+  dates: 'About 1250 to 750 BCE',
   blurb:
-    'How the palaces and empires of the eastern Mediterranean fell within a few decades, what the people who lived through it wrote, and what grew up afterwards. About 1250 to 750 BCE.',
+    'How the palaces and empires of the eastern Mediterranean fell within a few decades, what the people who lived through it wrote, and what grew up afterwards.',
   key: {
     city: 'City or palace',
     event: 'Find or event',

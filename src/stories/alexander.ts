@@ -12,8 +12,9 @@ const bc = (year: number, through = 0) => 1 - year + through
 export const ALEXANDER: Story = {
   id: 'alexander',
   title: 'Alexander’s conquests',
+  dates: '359 to 301 BCE',
   blurb:
-    'How Macedon grew from a kingdom on the edge of Greece into an empire reaching India, and how it came apart. 359 to 301 BCE.',
+    'How Macedon grew from a kingdom on the edge of Greece into an empire reaching India, and how it came apart.',
   follows: ['Kingdom of Macedon', 'Macedonian Empire', 'League of Corinth'],
   key: { battle: 'Battle or siege', siege: 'Battle or siege', city: 'City', event: 'Event' },
   routeNote:

@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const GREAT_MIGRATION: Story = {
   id: 'great-migration',
   title: 'The Great Migration',
+  dates: '1910 to the present',
   blurb:
-    'How six million Black Americans left the South for the cities of the North and West, why they went, what they met there, and how the country changed. 1910 to the present.',
+    'How six million Black Americans left the South for the cities of the North and West, why they went, what they met there, and how the country changed.',
   regions: 'us-states',
   key: {
     city: 'City or town',

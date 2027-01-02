@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const ROME: Story = {
   id: 'rome',
   title: 'The fall of the Roman Empire',
+  dates: '165 to 1453',
   blurb:
-    'How plague, civil war, invasion and lost taxes broke up the Roman Empire in the west, why its eastern half lasted a thousand years longer, and what changed for those who lived through it. 165 to 1453.',
+    'How plague, civil war, invasion and lost taxes broke up the Roman Empire in the west, why its eastern half lasted a thousand years longer, and what changed for those who lived through it.',
   key: {
     battle: 'Battle',
     siege: 'City attacked or besieged',

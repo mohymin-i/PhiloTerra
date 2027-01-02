@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const LATIN_AMERICA: Story = {
   id: 'latin-america',
   title: 'The Latin American wars of independence',
+  dates: '1780 to 1830',
   blurb:
-    'How Spain and Portugal lost their empires on the American mainland, who did the fighting, and what changed for those who had been conquered or enslaved. 1780 to 1830.',
+    'How Spain and Portugal lost their empires on the American mainland, who did the fighting, and what changed for those who had been conquered or enslaved.',
   key: {
     city: 'City or town',
     battle: 'Battle',

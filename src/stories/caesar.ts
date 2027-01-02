@@ -13,8 +13,9 @@ const bc = (year: number, through = 0) => 1 - year + through
 export const CAESAR: Story = {
   id: 'caesar',
   title: 'Caesar’s civil war',
+  dates: '60 to 27 BCE',
   blurb:
-    'How the rivalry of Caesar and Pompey became a war across the Mediterranean, and how the Roman Republic came under one man’s rule. 60 to 27 BCE.',
+    'How the rivalry of Caesar and Pompey became a war across the Mediterranean, and how the Roman Republic came under one man’s rule.',
   key: {
     battle: 'Battle or siege',
     siege: 'Battle or siege',

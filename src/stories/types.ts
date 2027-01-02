@@ -85,6 +85,9 @@ export type RegionSet = 'us-states' | 'japan'
 export interface Story {
   id: string
   title: string
+  /** The years it covers, as its card in the Stories menu gives them. */
+  dates: string
+  /** What it tells, in a sentence. */
   blurb: string
   /** The polities whose growth the story follows: land they gain in a step is lit up. */
   follows?: readonly string[]

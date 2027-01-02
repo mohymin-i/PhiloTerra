@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const HAITI: Story = {
   id: 'haiti',
   title: 'The Haitian Revolution',
+  dates: '1789 to 1838',
   blurb:
-    'How enslaved people in the richest colony of France freed themselves, defeated three European armies and founded a state, and how they were made to pay for it. 1789 to 1838.',
+    'How enslaved people in the richest colony of France freed themselves, defeated three European armies and founded a state, and how they were made to pay for it.',
   key: {
     city: 'Town',
     battle: 'Battle',

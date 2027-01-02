@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const QIN: Story = {
   id: 'qin',
   title: 'The rise of the Qin dynasty',
+  dates: '361 to 206 BCE',
   blurb:
-    'How one of seven warring states conquered the rest and made the first Chinese empire, what its people paid for it, and why it fell within 15 years. 361 to 206 BCE.',
+    'How one of seven warring states conquered the rest and made the first Chinese empire, what its people paid for it, and why it fell within 15 years.',
   follows: ['Qin', 'Qin Dynasty'],
   key: {
     city: 'City',

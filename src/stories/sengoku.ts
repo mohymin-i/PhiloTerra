@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const SENGOKU: Story = {
   id: 'sengoku',
   title: 'The end of the Sengoku period',
+  dates: '1467 to 1638',
   blurb:
-    'How three warlords ended a century of civil war in Japan, what it cost at home and in Korea, and how the peace that followed was kept. 1467 to 1638.',
+    'How three warlords ended a century of civil war in Japan, what it cost at home and in Korea, and how the peace that followed was kept.',
   regions: 'japan',
   key: {
     city: 'City or castle',

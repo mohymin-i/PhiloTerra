@@ -9,8 +9,9 @@ import type { Story } from './types'
 export const INDUSTRY: Story = {
   id: 'industry',
   title: 'The Industrial Revolution',
+  dates: '1709 to the present',
   blurb:
-    'How coal, steam and machines changed the way people work and live, and who bore the cost, from the English Midlands to India, Egypt, Japan and the United States. 1709 to the present.',
+    'How coal, steam and machines changed the way people work and live, and who bore the cost, from the English Midlands to India, Egypt, Japan and the United States.',
   key: {
     battle: 'Killing, disaster or unrest',
     killing: 'Killing, disaster or unrest',
