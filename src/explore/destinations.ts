@@ -115,7 +115,7 @@ export const DESTINATIONS: Destination[] = [
     id: 'constantinople',
     title: 'The fall of Constantinople',
     blurb:
-      'On 7 June 1453 (29 May in the Julian calendar) the Ottomans take the city, and the Byzantine Empire ends.',
+      'On 7 June 1453 (29 May in the Julian calendar) the Ottomans capture the city, and the Byzantine Empire ends. About 4,000 people are killed, and many of the survivors are enslaved.',
     lat: 41.0086,
     lon: 28.9802,
     zoom: 12,
@@ -125,7 +125,8 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'krakatoa',
     title: 'Krakatoa explodes',
-    blurb: 'On 27 August 1883 the volcano makes one of the loudest sounds in recorded history.',
+    blurb:
+      'On 27 August 1883 the eruption and the tsunamis it causes kill more than 36,000 people.',
     lat: -6.102,
     lon: 105.423,
     zoom: 9,
@@ -135,7 +136,8 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'sf-1906',
     title: 'The 1906 San Francisco earthquake',
-    blurb: 'A magnitude 7.9 rupture of the San Andreas Fault.',
+    blurb:
+      'On 18 April 1906 a magnitude 7.9 earthquake and the fires that follow kill about 3,000 people.',
     lat: 37.77,
     lon: -122.42,
     zoom: 9,

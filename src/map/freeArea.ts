@@ -59,7 +59,7 @@ export function panelPadding(container: HTMLElement): Padding {
   if (!bar || !stack) return NONE
   const map = { width: container.clientWidth, height: container.clientHeight }
   const topBar = { bottom: topBarBottom(bar) }
-  const panel = document.querySelector('.place-panel:not([data-closing])')
+  const panel = document.querySelector('.place-panel:not([data-closing]), .story-card')
   if (!panel) return coveredBy(map, topBar, stack.getBoundingClientRect(), null, null)
   const { position, maxHeight } = getComputedStyle(panel)
   const stackBox = stack.getBoundingClientRect()
@@ -79,10 +79,15 @@ export function freeSide(map: Size, padding: Padding): number {
 }
 
 /** How far the camera is from the view's centre, in px: MapLibre's own rule. */
-const cameraDistance = (height: number, fov: number) => height / 2 / Math.tan((fov * RAD) / 2)
+export const cameraDistance = (height: number, fov: number) =>
+  height / 2 / Math.tan((fov * RAD) / 2)
 
 /** How much bigger than at the equator MapLibre draws the globe, to match web Mercator's scale. */
 const growth = (lat: number) => 1 / Math.cos(Math.min(Math.abs(lat), MAX_LATITUDE) * RAD)
+
+/** The radius of the ball MapLibre draws the Earth as, in px, when the view's centre is at `lat`. */
+export const ballRadius = (zoom: number, lat: number) =>
+  ((TILE * 2 ** zoom) / (2 * Math.PI)) * growth(lat)
 
 /**
  * How far from its middle the whole Earth reaches on screen, in px, seen
@@ -91,7 +96,7 @@ const growth = (lat: number) => 1 / Math.cos(Math.min(Math.abs(lat), MAX_LATITUD
  * above that centre; its outline is where the lines of sight graze the ball.
  */
 export function globeRadius(zoom: number, lat: number, height: number, fov: number): number {
-  const ball = ((TILE * 2 ** zoom) / (2 * Math.PI)) * growth(lat)
+  const ball = ballRadius(zoom, lat)
   const camera = cameraDistance(height, fov)
   return (camera * ball) / Math.sqrt(camera * camera + 2 * camera * ball)
 }
@@ -123,6 +128,9 @@ export function refitZoom(
   return zoomForRadius((radius * now) / was, view.lat, after.map.height, fov)
 }
 
+/** A story frames its own steps (src/stories/StoryMap.tsx). */
+const storyOpen = () => document.querySelector('.story-card') !== null
+
 const samePadding = (a: Padding, b: Padding) =>
   SIDES.every((side) => Math.abs(a[side] - b[side]) < 0.5)
 
@@ -151,7 +159,12 @@ export function centreInFreeArea(
   map: MlMap,
   view: { lat: number; lon: number; zoom: number },
   fitEarth: boolean,
-): { recentre: () => void; untouched: () => boolean; stop: () => void } {
+): {
+  recentre: () => void
+  showWhole: () => void
+  untouched: () => boolean
+  stop: () => void
+} {
   const container = map.getContainer()
   const fov = map.getVerticalFieldOfView()
   const measure = () => ({
@@ -176,6 +189,7 @@ export function centreInFreeArea(
   }
 
   const onResize = () => {
+    if (storyOpen()) return
     const before = { map: last.map, padding: paddingOf(map) }
     last = measure()
     const center = map.getCenter()
@@ -183,7 +197,20 @@ export function centreInFreeArea(
     if (zoom !== null) map.jumpTo({ padding: last.padding, zoom }, CENTRING)
     else if (!samePadding(last.padding, before.padding)) map.setPadding(last.padding, CENTRING)
   }
+  let waiting = false
   const recentre = () => {
+    if (storyOpen()) return
+    // Easing now would cut a flight short, as when a story closes: the slider
+    // comes back while the map flies to where it was.
+    if (map.isMoving()) {
+      if (waiting) return
+      waiting = true
+      map.once('moveend', () => {
+        waiting = false
+        recentre()
+      })
+      return
+    }
     // A side panel fading out no longer counts; one in the stack does until it has
     // gone, when the stack's change of size calls this again.
     const panel = document.querySelector('.place-panel')
@@ -204,6 +231,16 @@ export function centreInFreeArea(
   if (stack) observer.observe(stack)
   return {
     recentre,
+    /** Back to the view it started from with the whole Earth fitted, as when the app opens. */
+    showWhole: () => {
+      fitting = true
+      last = measure()
+      const zoom = fit(last, view.lat) ?? view.zoom
+      map.easeTo(
+        { center: [view.lon, view.lat], zoom, padding: last.padding, duration: 1200 },
+        CENTRING,
+      )
+    },
     /** Whether the map still shows `view`, only fitted to the screen. */
     untouched: () => {
       const { lat, lng } = map.getCenter()

@@ -134,3 +134,40 @@ export function BookmarkIcon({ filled = false }: { filled?: boolean }) {
     </Icon>
   )
 }
+
+/** An open book, for Stories. */
+export function BookIcon() {
+  return (
+    <Icon size={18}>
+      <path
+        d="M12 6.5C9.5 4.8 6.5 4.3 3 4.5v13.5c3.5-.2 6.5.3 9 2 2.5-1.7 5.5-2.2 9-2V4.5c-3.5-.2-6.5.3-9 2zM12 6.5V20"
+        strokeLinejoin="round"
+      />
+    </Icon>
+  )
+}
+
+export function PlayIcon() {
+  return (
+    <Icon size={18}>
+      <path d="M7 4.5v15l12-7.5z" strokeLinejoin="round" />
+    </Icon>
+  )
+}
+
+export function PauseIcon() {
+  return (
+    <Icon size={18}>
+      <path d="M8 5v14M16 5v14" />
+    </Icon>
+  )
+}
+
+/** An arrowhead pointing on, or back. */
+export function NextIcon({ back = false }: { back?: boolean }) {
+  return (
+    <Icon size={18}>
+      <path d={back ? 'm14 6-6 6 6 6' : 'm10 6 6 6-6 6'} strokeLinejoin="round" />
+    </Icon>
+  )
+}

@@ -312,7 +312,23 @@ export function plainText(html: string | undefined): string | undefined {
     .replace(/&gt;/g, '>')
     .replace(/\s+/g, ' ')
     .trim()
+    // Commons says "Unknown author" twice, once hidden.
+    .replace(/^(.+)\1$/, '$1')
   return text || undefined
+}
+
+function photoOf({ title, imageinfo }: CommonsPage): Photo | null {
+  const info = imageinfo?.[0]
+  if (!info?.thumburl) return null
+  return {
+    title: title.replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''),
+    thumbUrl: info.thumburl,
+    pageUrl: info.descriptionurl,
+    width: info.thumbwidth,
+    height: info.thumbheight,
+    artist: plainText(info.extmetadata?.Artist?.value),
+    license: plainText(info.extmetadata?.LicenseShortName?.value),
+  }
 }
 
 /** Geotagged photos from Wikimedia Commons near a point. */
@@ -329,21 +345,22 @@ export async function nearbyPhotos(lat: number, lon: number, radiusM = 2000): Pr
     iiextmetadatafilter: 'Artist|LicenseShortName',
   })
   const res = await fetchWiki<{ query?: { pages: CommonsPage[] } }>(url, { ttlMs: 7 * DAY })
-  return (res.query?.pages ?? []).flatMap((p) => {
-    const info = p.imageinfo?.[0]
-    if (!info?.thumburl) return []
-    return [
-      {
-        title: p.title.replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''),
-        thumbUrl: info.thumburl,
-        pageUrl: info.descriptionurl,
-        width: info.thumbwidth,
-        height: info.thumbheight,
-        artist: plainText(info.extmetadata?.Artist?.value),
-        license: plainText(info.extmetadata?.LicenseShortName?.value),
-      },
-    ]
+  return (res.query?.pages ?? []).flatMap((p) => photoOf(p) ?? [])
+}
+
+/** A file on Wikimedia Commons by name, at least `width` px wide if it is that big, with its credit. */
+export async function commonsFile(name: string, width = 640): Promise<Photo> {
+  const url = queryUrl('https://commons.wikimedia.org/w/api.php', {
+    titles: `File:${name}`,
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata',
+    iiurlwidth: String(width),
+    iiextmetadatafilter: 'Artist|LicenseShortName',
   })
+  const res = await fetchWiki<{ query?: { pages: CommonsPage[] } }>(url, { ttlMs: 7 * DAY })
+  const photo = res.query?.pages[0] && photoOf(res.query.pages[0])
+  if (!photo) throw new Error(`Wikimedia Commons has no file "${name}"`)
+  return photo
 }
 
 export type NatureTopic = 'geology' | 'flora' | 'fauna'

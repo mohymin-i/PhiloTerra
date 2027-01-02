@@ -25,6 +25,7 @@ import {
   type Shape,
   type Stray,
   type Succession,
+  type Trim,
   type When,
 } from './corrections.ts'
 import type { Box } from '../../src/lib/polygons.ts'
@@ -32,6 +33,8 @@ import { BESSARABIA, EASTERN_FRONT } from './easternFront.ts'
 
 /** A year BCE as an astronomical year. */
 const bc = (year: number) => 1 - year
+/** A point in a year BCE, by the month it falls in (its start). */
+const month = (year: number, m: number) => bc(year) + Math.round(((m - 1) / 12) * 100) / 100
 
 /** Several states whose shapes in one year hold for a while, each under its own name. */
 const held = (names: string[], year: number, from: When, until: When): Hold[] =>
@@ -205,6 +208,7 @@ const EARLY_SUCCESSIONS: Succession[] = [
 ]
 
 const BEGINNINGS: [string, When][] = [
+  ['Kingdom of Armenia', month(331, 11)],
   // The Frankish partition of 843, the Mongol khanates, China's Three and Ten Kingdoms
   ['Latin Empire', 1204],
   ['Nicaean Empire', 1204],
@@ -452,6 +456,87 @@ const GREECE: Area = {
     [24.8, 38.3], [23.3, 39.2], [20.9, 39.2],
   ],
 }
+
+/**
+ * The satrapies Alexander took one after another, roughly outlined: each only
+ * says which part of Cliopatria's shape changes hands, so its outer edges lie
+ * beyond the empire's, and neighbours share their corners.
+ */
+const SATRAPIES = {
+  // prettier-ignore
+  westernAnatolia: { outline: [[25, 35.9], [31.8, 35.9], [31.5, 38], [30.5, 39], [30.5, 41.5], [25, 41.5], [25, 35.9]] },
+  // Cilicia and Cappadocia, east of Gordion, and the coast of Syria
+  // prettier-ignore
+  easternAnatolia: { outline: [[32.3, 35.9], [32.9, 37.2], [33.6, 38.3], [33.4, 39.2], [34.2, 40.2], [33.6, 41], [34, 42.5], [38, 42.5], [38, 33], [34.9, 33], [34.9, 35.9], [32.3, 35.9]] },
+  cyprus: {
+    outline: [
+      [32, 34.4],
+      [34.8, 34.4],
+      [34.8, 35.8],
+      [32, 35.8],
+      [32, 34.4],
+    ],
+  },
+  // prettier-ignore
+  levant: { outline: [[34.2, 31.25], [34.9, 29], [40, 29], [40, 37.2], [35.5, 37.2], [35.5, 36.3], [34, 33.5], [34.2, 31.25]] },
+  // prettier-ignore
+  egypt: { outline: [[24, 22], [37, 22], [34.9, 29], [34.2, 31.25], [34, 33.5], [24, 33.5], [24, 22]] },
+  // Mesopotamia, Babylonia and Susiana
+  // prettier-ignore
+  mesopotamia: { outline: [[37, 38.5], [42, 38], [44.5, 36.8], [46, 35], [47.5, 33.5], [49.5, 32.5], [50, 30.2], [48.5, 29], [42, 29], [37, 33], [37, 38.5]] },
+  // prettier-ignore
+  persis: { outline: [[50, 30.2], [49.5, 32.5], [51.5, 32.2], [54, 31], [56, 29], [55.5, 25], [50, 25], [48.5, 29], [50, 30.2]] },
+  // Media, Hyrcania and Parthia
+  // prettier-ignore
+  media: { outline: [[44.5, 36.8], [44, 39.5], [49, 38.9], [54, 39.5], [58.5, 38.5], [58.5, 34], [54, 31], [51.5, 32.2], [49.5, 32.5], [47.5, 33.5], [46, 35], [44.5, 36.8]] },
+  // Areia, Drangiana and Carmania
+  // prettier-ignore
+  areia: { outline: [[58.5, 38.5], [62, 36.5], [64, 35.3], [64.6, 34], [63.6, 32.6], [64.2, 31.2], [63.2, 29.5], [62.4, 27.5], [62, 25], [55.5, 25], [56, 29], [54, 31], [58.5, 34], [58.5, 38.5]] },
+  // Arachosia, Gedrosia and the Paropamisadae
+  // prettier-ignore
+  arachosia: { outline: [[62, 25], [62.4, 27.5], [63.2, 29.5], [64.2, 31.2], [63.6, 32.6], [64.6, 34], [64, 35.3], [67, 35.2], [70, 35.7], [70, 34.4], [69.5, 33], [68, 30], [67, 24], [62, 24], [62, 25]] },
+  // …with Margiana
+  // prettier-ignore
+  bactria: { outline: [[58.5, 38.5], [62, 39], [65, 37.6], [67.5, 37.2], [70, 37.5], [71.5, 37.8], [71.5, 36.3], [70, 35.7], [67, 35.2], [64, 35.3], [62, 36.5], [58.5, 38.5]] },
+  // prettier-ignore
+  sogdiana: { outline: [[62, 39], [63, 42], [63, 45], [75, 45], [75, 38], [71.5, 37.8], [70, 37.5], [67.5, 37.2], [65, 37.6], [62, 39]] },
+  khwarazm: {
+    outline: [
+      [50, 38],
+      [58.5, 38.5],
+      [62, 39],
+      [63, 42],
+      [63, 46],
+      [50, 46],
+      [50, 38],
+    ],
+  },
+  // What Darius still held after Gaugamela, without Armenia and the Black Sea coast
+  // prettier-ignore
+  east: { outline: [[44, 24], [44.5, 36.8], [49, 38.9], [49, 46], [76, 46], [76, 24], [44, 24]] },
+  // prettier-ignore
+  gandhara: { outline: [[70, 34.4], [70, 35.7], [71.5, 36.3], [71.5, 37.8], [75, 38], [75, 24], [67, 24], [68, 30], [69.5, 33], [70, 34.4]] },
+  // The lower Indus
+  // prettier-ignore
+  sindh: { outline: [[66, 23], [71, 23], [71, 29.5], [68, 30], [66, 30], [66, 23]] },
+} satisfies Record<string, Area>
+
+/** Alexander's empire at its widest in Asia (filed under Ptolemy), and the Persian one it replaced. */
+const ALEXANDERS: Area = [
+  ['Ptolemaic Kingdom', bc(326)],
+  ['Achaemenid Empire', bc(333)],
+]
+/** Land Alexander holds from a date until the year Cliopatria draws his whole empire. */
+const taken = (when: number, ...satrapies: (keyof typeof SATRAPIES)[]): Hold[] =>
+  satrapies.map((name) => ({
+    shape: ALEXANDERS,
+    as: 'Macedonian Empire',
+    from: when,
+    until: bc(326),
+    only: SATRAPIES[name],
+  }))
+/** When Alexander died: 11 June 323 BCE in the Julian calendar. */
+const ALEXANDERS_DEATH = month(323, 6.4)
 
 /** The city of Rome and its fields, which Cliopatria's first shapes leave just outside them. */
 // prettier-ignore
@@ -806,10 +891,41 @@ const spanish = inTurn(SPANISH_REGIMES)
 const portuguese = inTurn(PORTUGUESE_REGIMES)
 const swiss = inTurn(SWISS_REGIMES)
 
+const TRIMS: Trim[] = [
+  {
+    name: 'Achaemenid Empire',
+    from: month(331, 11),
+    until: month(329, 8),
+    only: SATRAPIES.east,
+  },
+  {
+    name: 'Achaemenid Empire',
+    from: month(329, 8),
+    until: bc(326),
+    only: SATRAPIES.khwarazm,
+  },
+  // Nothing says the Nandas held the lower Indus, whose own rulers Alexander met there
+  {
+    name: 'Nanda Empire',
+    from: bc(333),
+    until: bc(323),
+    only: [['Nanda Empire', bc(323)]],
+  },
+  // The Successors, before Alexander died
+  ...['Kingdom of Lysimachus', 'Laomedon', 'Perdiccas'].map((name) => ({
+    name,
+    from: bc(323),
+    until: ALEXANDERS_DEATH,
+    only: null,
+  })),
+]
+
 const RENAMES: Rename[] = [
   // The ancient world
   { name: 'Assyrian Egypt', to: 'Neo-Assyrian Empire', from: bc(650), until: bc(615) },
   { name: 'Ptolemaic Kingdom', to: 'Macedonian Empire', from: bc(331), until: bc(323) },
+  // What the Persians last held that Alexander never took
+  { name: 'Achaemenid Empire', to: 'Khwarazm', from: month(329, 8), until: bc(326) },
   { name: 'Greek Colonies', to: 'Greek City-States', from: bc(271), until: bc(225) },
   { name: 'Ptolemaic Kingdom', to: 'Roman Empire', from: bc(31), until: bc(27) },
   { name: 'Macedonian Empire', to: 'Kingdom of Macedon', from: bc(675), until: bc(336) },
@@ -1574,7 +1690,7 @@ const HOLDS: Hold[] = [
     ],
     as: 'League of Corinth',
     from: bc(337),
-    until: bc(323),
+    until: ALEXANDERS_DEATH,
     only: GREECE,
   },
   // …Egypt's last native dynasties, and Alexander's conquest of Persia
@@ -1596,13 +1712,103 @@ const HOLDS: Hold[] = [
     until: bc(337),
     only: [['Thirtieth Dynasty of Egypt', bc(350)]],
   },
+  // Philip's: Amphipolis, Olynthus and its league, then Thrace
   {
-    // (Cliopatria files Alexander's whole empire under Ptolemy for these years)
-    shape: [['Ptolemaic Kingdom', bc(326)]],
+    shape: [['Macedonian Empire', bc(350)]],
+    as: 'Kingdom of Macedon',
+    from: bc(357),
+    until: bc(350),
+    only: box(23.4, 40.6, 25, 41.7),
+  },
+  {
+    shape: [['Macedonian Empire', bc(337)]],
+    as: 'Kingdom of Macedon',
+    from: month(348, 9),
+    until: bc(337),
+    only: box(23, 39.8, 24.6, 40.8),
+  },
+  {
+    shape: [['Macedonian Empire', bc(337)]],
+    as: 'Kingdom of Macedon',
+    from: bc(341),
+    until: bc(337),
+    only: [['Odrysian Kingdom', bc(350)]],
+  },
+  // Alexander's, campaign by campaign: after the Granicus…
+  {
+    shape: [['Macedonian Empire', bc(333)]],
+    from: month(334, 9),
+    until: bc(333),
+    only: SATRAPIES.westernAnatolia,
+  },
+  // …after Issus
+  {
+    shape: [['Achaemenid Empire', bc(337)]],
+    from: bc(333),
+    until: month(333, 11),
+    only: SATRAPIES.easternAnatolia,
+  },
+  // …the siege of Tyre, and Egypt
+  {
+    shape: [['Achaemenid Empire', bc(337)]],
+    from: bc(333),
+    until: month(332, 5),
+    only: SATRAPIES.cyprus,
+  },
+  {
+    shape: [['Ptolemaic Kingdom', bc(331)]],
     as: 'Macedonian Empire',
-    from: bc(330),
+    from: month(332, 8),
+    until: bc(331),
+    only: SATRAPIES.levant,
+  },
+  {
+    shape: [['Ptolemaic Kingdom', bc(331)]],
+    as: 'Macedonian Empire',
+    from: month(332, 12),
+    until: bc(331),
+    only: SATRAPIES.egypt,
+  },
+  // …after Gaugamela, and into Iran
+  ...taken(month(331, 11), 'mesopotamia'),
+  ...taken(month(330, 2), 'persis'),
+  ...taken(month(330, 8), 'media'),
+  ...taken(month(330, 11), 'areia'),
+  ...taken(month(329, 2), 'arachosia'),
+  ...taken(month(329, 5), 'bactria'),
+  // …Sogdiana, in revolt until 327, and the lands beyond, on their own once Bessus was caught
+  {
+    shape: [['Achaemenid Empire', bc(333)]],
+    as: 'Sogdia',
+    from: month(329, 8),
+    until: month(327, 5),
+    only: SATRAPIES.sogdiana,
+  },
+  ...taken(month(327, 5), 'sogdiana'),
+  {
+    shape: [['Achaemenid Empire', bc(333)]],
+    as: 'Gandhara',
+    from: month(329, 8),
     until: bc(326),
-    only: [['Achaemenid Empire', bc(333)]],
+    only: SATRAPIES.gandhara,
+  },
+  // …and the lower Indus
+  {
+    shape: [['Macedonian Empire', bc(323)]],
+    from: month(325, 8),
+    until: bc(323),
+    only: SATRAPIES.sindh,
+  },
+  // His empire whole until he died, when Cliopatria has it divided all year
+  {
+    shape: [
+      ['Ptolemaic Kingdom', bc(326)],
+      ['Macedonian Empire', bc(326)],
+      ['Macedonian Empire', bc(323)],
+    ],
+    as: 'Macedonian Empire',
+    from: bc(323),
+    until: ALEXANDERS_DEATH,
   },
   // …Regulus' army, beaten the year after it landed, and Antiochus', ordered out of Egypt
   { shape: [['Carthage', bc(264)]], from: bc(255), until: bc(247), within: [5, 30, 12, 38] },
@@ -3392,6 +3598,7 @@ export const CORRECTIONS: Corrections = {
     })),
   ],
   successions: [...EARLY_SUCCESSIONS, ...MODERN_SUCCESSIONS],
+  trims: TRIMS,
   beginnings: BEGINNINGS,
   holds: HOLDS,
   leagues: [
@@ -3436,6 +3643,9 @@ export const CORRECTIONS: Corrections = {
     'Kingdom of Macedon': { wiki: 'Macedonia (ancient kingdom)' },
     'Delian League': { wiki: 'Delian League' },
     'League of Corinth': { wiki: 'League of Corinth' },
+    Sogdia: { wiki: 'Sogdia' },
+    Gandhara: { wiki: 'Gandhara' },
+    Khwarazm: { wiki: 'Khwarazm' },
     'Twenty-eighth Dynasty of Egypt': { wiki: 'Twenty-eighth Dynasty of Egypt' },
     'Twenty-ninth Dynasty of Egypt': { wiki: 'Twenty-ninth Dynasty of Egypt' },
     'Duchy of Lucca': { wiki: 'Duchy of Lucca' },
