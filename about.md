@@ -60,6 +60,6 @@ A map you can read through time. At any spot on the globe you should be able to:
    follow you to every device (in progress: built, to be released once tried on a real Firebase
    project).
 3. **Stories**, guided tours through a series of events on the globe. Alexander's
-   conquests, the Black Death, the Atlantic slave trade and the civil rights movement are there; more
-   will follow.
+   conquests, Sulla's and Caesar's civil wars, the Black Death, the Atlantic slave trade, the
+   Industrial Revolution and the civil rights movement are there; more will follow.
 4. **Native apps** for iOS and Android.

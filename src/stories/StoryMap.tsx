@@ -329,7 +329,8 @@ const arrowLayer = (id: string, size: number, spacing: number, opacity: number) 
 function waysOf(story: Story, step: number): { behind: Way[]; ahead: Way[] } {
   const before = story.steps.slice(0, step)
   const { march = [], routes = [] } = story.steps[step]
-  const marched = before.flatMap((s) => s.march ?? [])
+  const over = story.steps.slice(0, step + 1).some((s) => s.marchOver)
+  const marched = over ? [] : before.flatMap((s) => s.march ?? [])
   return {
     behind: [marched, ...(story.lingers ? before.flatMap((s) => s.routes ?? []) : [])],
     ahead: [...(march.length ? [[...marched.slice(-1), ...march]] : []), ...routes],

@@ -98,8 +98,11 @@ it('lists the stories by when they start', () => {
   expect(starts).toEqual(starts.toSorted((a, b) => a - b))
   expect(STORIES.map((s) => s.id)).toEqual([
     'alexander',
+    'sulla',
+    'caesar',
     'black-death',
     'slave-trade',
+    'industry',
     'civil-rights',
   ])
 })
@@ -175,7 +178,7 @@ describe('links to a story', () => {
   })
   it('are told apart from other links, and from stories there aren’t', () => {
     expect(storyFromHash('#v=1,2,3&t=-300')).toBeNull()
-    for (const bad of ['alexander.0', 'alexander.99', 'caesar.1', 'alexander.x', ''])
+    for (const bad of ['alexander.0', 'alexander.99', 'atlantis.1', 'alexander.x', ''])
       expect(storyFromHash(`#story=${bad}`), bad).toBe('unknown')
   })
 })

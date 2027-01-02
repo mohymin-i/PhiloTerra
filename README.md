@@ -47,8 +47,9 @@ that. Switch it to Pre-history or Deep time to go further back.
   by the one on its state or province today; the articles and photos nearby, and the country's
   languages, capital, currency and living standards.
 - **Stories:** history told step by step on the globe, with changing borders, routes and battles.
-  There are four: Alexander's conquests, the Black Death, the Atlantic slave trade and the civil
-  rights movement in the United States
+  There are seven: Alexander's conquests, Sulla's civil wars, Caesar's civil war, the Black Death,
+  the Atlantic slave trade, the Industrial Revolution and the civil rights movement in the United
+  States
 - **Wandering:** search, curated highlights, a hundred random moments, Surprise me, saved views, a link for every view, and
   Undo and Redo (⌘Z, ⇧⌘Z) through the moments you have visited.
 - **Settings** (the gear): a light or dark theme (or the device's) in a look borrowed from VS Code

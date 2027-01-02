@@ -60,6 +60,8 @@ export interface StoryStep {
   places: readonly string[]
   /** The stops the army made in this step, carrying on from the step before. */
   march?: readonly Stop[]
+  /** The army's way is no longer drawn from this step on, as its war is over. */
+  marchOver?: true
   /** Ways followed in this step, each on its own, all at once: ships' crossings, say. */
   routes?: readonly (readonly Stop[])[]
   /** US states to mark, by name, and what marks them out ("states that …"). */
