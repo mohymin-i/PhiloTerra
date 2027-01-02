@@ -5,18 +5,28 @@
  * or a Gregorian day, as typed into the app) with the polity there.
  */
 export const BORDER_FACTS = `
-Memphis 29.85 31.25: 2500 BCE Old Kingdom of Egypt; 1300 BCE New Kingdom of Egypt; 500 BCE Achaemenid Empire; 390 BCE Twenty-ninth Dynasty of Egypt; 200 BCE Ptolemaic Kingdom; 100 Roman Empire
+Memphis 29.85 31.25: 2500 BCE Old Kingdom of Egypt; 1300 BCE New Kingdom of Egypt; 500 BCE Achaemenid Empire; 390 BCE Twenty-ninth Dynasty of Egypt; 332 BCE Achaemenid Empire; 331 BCE Macedonian Empire; 200 BCE Ptolemaic Kingdom; 100 Roman Empire
 Cairo 30.04 31.24: 650 Rashidun Caliphate; 1000 Fatimid Caliphate; 1180 Ayyubid Sultanate; 1300 Mamluk Sultanate; 1600 Ottoman Empire; 1900 Khedivate of Egypt; 1920 Sultanate of Egypt; 1930 Kingdom of Egypt; 1954 Republic of Egypt; 1960 United Arab Republic; 1980 Arab Republic of Egypt
 Jerusalem 31.78 35.2: 750 BCE Kingdom of Judah; 650 BCE Kingdom of Judah; 500 BCE Achaemenid Empire; 100 Roman Empire; 700 Umayyad Caliphate; 1150 Kingdom of Jerusalem; 1200 Ayyubid Sultanate; 1600 Ottoman Empire; 1918-01-15 Occupied Enemy Territory Administration; 1930 Mandatory Palestine; 1948-05-01 Mandatory Palestine
 Tel Aviv 32.08 34.8: 1947 Mandatory Palestine; 1948-06-01 State of Israel; 1970 State of Israel
 Damascus 33.51 36.29: 700 Umayyad Caliphate; 1200 Ayyubid Sultanate; 1917 Ottoman Empire; 1920-04-01 Arab Kingdom of Syria; 1930 French Mandate for Syria and Lebanon; 1950 Second Syrian Republic; 1959 United Arab Republic; 1970 Syrian Arab Republic
 Baghdad 33.31 44.37: 800 Abbasid Caliphate; 1250 Abbasid Caliphate; 1259 Ilkhanate; 1700 Ottoman Empire; 1925 Mandatory Iraq; 1940 Kingdom of Iraq; 1965 Iraqi Republic
-Babylon 32.54 44.42: 1750 BCE Babylonia; 560 BCE Neo-Babylonian Empire; 400 BCE Achaemenid Empire; 250 BCE Seleucid Empire; 300 Sasanian Empire
-Persepolis 29.93 52.89: 480 BCE Achaemenid Empire; 400 Sasanian Empire; 1600 Safavid Dynasty
+Babylon 32.54 44.42: 1750 BCE Babylonia; 560 BCE Neo-Babylonian Empire; 400 BCE Achaemenid Empire; 331 BCE Achaemenid Empire; 330 BCE Macedonian Empire; 323 BCE Macedonian Empire; 250 BCE Seleucid Empire; 300 Sasanian Empire
+Persepolis 29.93 52.89: 480 BCE Achaemenid Empire; 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire; 400 Sasanian Empire; 1600 Safavid Dynasty
 Tehran 35.69 51.39: 1850 Qajar Dynasty; 1944 Pahlavi Dynasty; 1970 Pahlavi Dynasty; 1980 Islamic Republic of Iran
 Kabul 34.53 69.17: 1930 Kingdom of Afghanistan; 1975 Republic of Afghanistan; 1985 Democratic Republic of Afghanistan; 1994 Islamic State of Afghanistan; 1999 Islamic Emirate of Afghanistan
-Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
+Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 323 BCE League of Corinth; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
 Pella 40.76 22.52: 350 BCE Kingdom of Macedon; 330 BCE Macedonian Empire
+Amphipolis 40.82 23.84: 356 BCE Kingdom of Macedon; 335 BCE Macedonian Empire
+Olynthus 40.3 23.35: 349 BCE Greek City-States; 347 BCE Kingdom of Macedon
+Sardis 38.49 28.04: 334 BCE Achaemenid Empire; 333 BCE Macedonian Empire
+Tarsus 36.92 34.9: 333 BCE Achaemenid Empire; 332 BCE Macedonian Empire
+Tyre 33.27 35.2: 332 BCE Achaemenid Empire; 331 BCE Macedonian Empire; 323 BCE Macedonian Empire
+Ecbatana 34.8 48.52: 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire
+Bactra 36.76 66.9: 329 BCE Achaemenid Empire; 328 BCE Macedonian Empire
+Samarkand 39.65 66.96: 329 BCE Achaemenid Empire; 328 BCE Sogdia; 326 BCE Macedonian Empire
+Taxila 33.75 72.8: 326 BCE Macedonian Empire
+Pattala 25.4 68.3: 330 BCE no one; 324 BCE Macedonian Empire
 Istanbul 41.01 28.96: 500 Eastern Roman Empire; 1000 Byzantine Empire; 1230 Latin Empire; 1300 Byzantine Empire; 1453-05-01 Byzantine Empire; 1500 Ottoman Empire; 1900 Ottoman Empire; 1938 Republic of Turkey; 1950 Republic of Turkey
 Ankara 39.93 32.86: 1600 Ottoman Empire; 1923 Government of the Grand National Assembly; 1930 Republic of Turkey
 Rome 41.9 12.48: 700 BCE Roman Kingdom; 450 BCE Roman Republic; 100 BCE Roman Republic; 100 Roman Empire; 450 Western Roman Empire; 480 Kingdom of Odoacer; 500 Ostrogothic Kingdom; 1000 Papal States; 1700 Papal States; 1810 First French Empire; 1860 Papal States; 1871 Kingdom of Italy; 1930 Kingdom of Italy; 1944-03-01 Nazi Germany; 1944-07-01 Kingdom of Italy; 1947 Republic of Italy

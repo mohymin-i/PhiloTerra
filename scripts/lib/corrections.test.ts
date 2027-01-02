@@ -20,6 +20,7 @@ const row = (name: string, from: number, until: number, x = 0, groups: string[] 
 
 const none: Corrections = {
   strays: [],
+  trims: [],
   renames: [],
   successions: [],
   beginnings: [],
@@ -58,6 +59,15 @@ describe('corrections of Cliopatria', () => {
       renames: [{ name: 'A', to: 'B', from: 2, until: 4, within: [5, 0, 9, 1] }],
     }
     expect(() => fix([row('A', 0, 10), row('B', 0, 10)], outside)).toThrow('no record to call B')
+  })
+
+  it('keeps only part of a record drawn too wide, for a while', () => {
+    const trims = [{ name: 'A', from: 2, until: 4, only: [['B', 1]] as const }]
+    const { rows } = fix([row('A', 0, 10), row('B', 0, 10, 5)], { trims })
+    expect(spans(rows)).toEqual(['A 0–2', 'A 2–4', 'A 4–10', 'B 0–10'])
+    expect(rows.filter((r) => r.only).map((r) => r.from)).toEqual([2])
+    const missing = [{ ...trims[0], name: 'C' }]
+    expect(() => fix([row('B', 0, 10)], { trims: missing })).toThrow('no record to trim')
   })
 
   it('gives stray pieces of a record back to the polity round them', () => {

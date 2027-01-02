@@ -31,6 +31,13 @@
  * src/data/borderPeriods.ts lists the periods and files for the app.
  *
  *   node scripts/build-borders-data.ts   # about 2½ hours on 8 cores
+ *   node scripts/build-borders-data.ts --files bc530,bc331
+ *
+ * With --files, only the periods from the first of these files to the last are
+ * built again, after a correction that concerns no others: every other file
+ * stays as it is, byte for byte (a full build moves the files' limits and the
+ * tints of everything after a new period). It fails if the correction changes
+ * a period outside them.
  *
  * mapshaper runs through npx at a pinned version, so the app doesn't depend on it.
  */
@@ -39,6 +46,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Feature, MultiLineString, MultiPolygon, Polygon, Position } from 'geojson'
+import { BORDER_FILES, BORDER_PERIODS } from '../src/data/borderPeriods.ts'
 import { borderFileName } from '../src/data/bordersShared.ts'
 import { inRing, partArea, polygonParts } from '../src/lib/polygons.ts'
 import { CORRECTIONS } from './lib/borderCorrections.ts'
@@ -343,7 +351,40 @@ const vertexCount = (coords: unknown): number =>
     ? 1
     : (coords as unknown[]).reduce<number>((s, c) => s + vertexCount(c), 0)
 
+/** The part of the time line to build: all of it, or the files named after --files. */
+function partToBuild(): { from: number; until: number } | null {
+  const at = process.argv.indexOf('--files')
+  if (at < 0) return null
+  const named = (process.argv[at + 1] ?? '').split(',').map((name) => {
+    const i = BORDER_FILES.findIndex((start) => borderFileName(start) === name)
+    if (i < 0) throw new Error(`No borders file called "${name}"`)
+    return i
+  })
+  return {
+    from: BORDER_FILES[Math.min(...named)],
+    until: BORDER_FILES[Math.max(...named) + 1] ?? END,
+  }
+}
+
+/** The tints polities have in the shipped file at `side` of a year: just before it, or from it on. */
+async function shippedTints(year: number, side: 'before' | 'from'): Promise<Map<string, number>> {
+  const file = BORDER_FILES.findLast((start) => (side === 'from' ? start <= year : start < year))
+  if (file === undefined) return new Map()
+  const topology = await readJson<{
+    objects: {
+      polities: { geometries: { properties: PolityInfo & { FROM: number; UNTIL: number } }[] }
+    }
+  }>(join(OUT, `${borderFileName(file)}.json`))
+  return new Map(
+    topology.objects.polities.geometries
+      .map((g) => g.properties)
+      .filter((p) => (side === 'from' ? p.FROM === year : p.UNTIL === year))
+      .map((p) => [p.NAME, p.COLOR]),
+  )
+}
+
 async function main() {
+  const part = partToBuild()
   const work = await mkdtemp(join(tmpdir(), 'philoterra-borders-'))
   try {
     console.log(`Fetching Cliopatria ${CLIOPATRIA_VERSION} and Natural Earth's land…`)
@@ -353,15 +394,24 @@ async function main() {
     if (!geojson) throw new Error('No GeoJSON file in the Cliopatria archive')
     const source = readCliopatria(geojson.read().toString('utf8'))
     const { rows: corrected, groups } = correct(source, CORRECTIONS)
-    const rows = await clipped(work, corrected)
+    const rows = await clipped(
+      work,
+      part ? corrected.filter((r) => r.from < part.until && part.from < r.until) : corrected,
+    )
     await writeFile(join(work, 'land.json'), await (await fetchWithRetry(LAND)).text())
 
-    const boundaries = [...new Set(rows.flatMap((r) => [r.from, r.until]))]
+    const boundaries = [...new Set(corrected.flatMap((r) => [r.from, r.until]))]
       .filter((y) => y < END)
       .sort((a, b) => a - b)
-    const starts = boundaries.filter((y) => rows.some((r) => r.from <= y && y < r.until))
+    const allStarts = boundaries.filter((y) => corrected.some((r) => r.from <= y && y < r.until))
+    const inPart = (y: number) => !part || (part.from <= y && y < part.until)
+    const starts = allStarts.filter(inPart)
+    const others = allStarts.filter((y) => !inPart(y))
+    const shipped = part ? BORDER_PERIODS.filter((y) => !inPart(y)) : []
+    if (`${others}` !== `${shipped}`)
+      throw new Error('The corrections change periods outside the files named: build them too')
     // The app takes each period to run until the next one starts.
-    const gap = boundaries.find((y) => y > starts[0] && !starts.includes(y))
+    const gap = boundaries.find((y) => y > allStarts[0] && !allStarts.includes(y))
     if (gap !== undefined)
       throw new Error(`No polity is mapped from ${gap}: the time line has a gap`)
     console.log(`${rows.length} polity records, ${starts.length} periods to ${END}`)
@@ -380,8 +430,14 @@ async function main() {
 
     // In order: tints carried over, Cliopatria's details attached, then files of
     // consecutive periods up to MAX_VERTICES each (a shape repeated within a file counts once).
-    await rm(OUT, { recursive: true, force: true })
-    await mkdir(OUT, { recursive: true })
+    let tints = part ? await shippedTints(part.from, 'before') : new Map<string, number>()
+    if (part) {
+      for (const start of BORDER_FILES.filter(inPart))
+        await rm(join(OUT, `${borderFileName(start)}.json`), { force: true })
+    } else {
+      await rm(OUT, { recursive: true, force: true })
+      await mkdir(OUT, { recursive: true })
+    }
     const files: number[] = []
     let chunk: PeriodResult[] = []
     let vertices = 0
@@ -397,7 +453,6 @@ async function main() {
       }
       return { added, shapes }
     }
-    let tints = new Map<string, number>()
     for (let i = 0; i < starts.length; i++) {
       const { polities, lines } = await readJson<Awaited<ReturnType<typeof buildPeriod>>>(
         join(work, `period${i}.json`),
@@ -443,7 +498,21 @@ async function main() {
     files.push(chunk[0].start)
     await writeChunk(work, chunk)
 
-    await writeFile(PERIODS_MODULE, periodsModule(starts, files))
+    if (part && part.until < END) {
+      for (const [name, tint] of await shippedTints(part.until, 'from')) {
+        const was = tints.get(name)
+        if (was !== undefined && was !== tint) console.log(`${name} changes tint in ${part.until}`)
+      }
+    }
+
+    const allFiles = [...files, ...BORDER_FILES.filter((y) => part && !inPart(y))]
+    await writeFile(
+      PERIODS_MODULE,
+      periodsModule(
+        allStarts,
+        allFiles.sort((a, b) => a - b),
+      ),
+    )
     await writeFile(join(OUT, 'SOURCES.txt'), SOURCES)
     console.log(`${starts.length} periods in ${files.length} files`)
   } finally {

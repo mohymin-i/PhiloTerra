@@ -74,6 +74,14 @@ export interface League {
   members: readonly string[]
 }
 
+/** A state's records drawn too wide for a while: kept only where these shapes are. */
+export interface Trim {
+  name: string
+  from: When
+  until: When
+  only: Area
+}
+
 /** What to say about a polity Cliopatria has no record of. */
 export interface Details {
   /** Its English Wikipedia article. */
@@ -84,6 +92,7 @@ export interface Details {
 
 export interface Corrections {
   strays: readonly Stray[]
+  trims: readonly Trim[]
   renames: readonly Rename[]
   successions: readonly Succession[]
   /** New states: the first shape Cliopatria draws holds from this date, not from its next sampled year. */
@@ -238,7 +247,8 @@ export function correct(
   source: { rows: Row[]; groups: Group[] },
   corrections: Corrections,
 ): { rows: Row[]; groups: Group[] } {
-  const { strays, renames, successions, beginnings, holds, leagues, added, respelled } = corrections
+  const { strays, trims, renames, successions, beginnings, holds, leagues, added, respelled } =
+    corrections
 
   // Stray pieces back to their neighbours first, so no correction takes them up with a record's shape.
   let rows = source.rows
@@ -271,6 +281,15 @@ export function correct(
     'outline' in area ? [[area.outline.map(([x, y]) => [x, y])]] : area.flatMap(shapeAt)
 
   let groups = source.groups
+
+  for (const { name, from, until, only } of trims) {
+    const [a, b] = [startOf(from), startOf(until)]
+    const inIt = (r: Row) => r.name === name && a <= r.from && r.until <= b
+    rows = splitAt(rows, [a, b], (r) => r.name === name)
+    if (!rows.some(inIt)) throw new Error(`${name} (${from} to ${until}): no record to trim`)
+    const shape = multi(areaOf(only))
+    rows = rows.map((r) => (inIt(r) ? { ...r, only: shape } : r))
+  }
 
   // Records under the wrong name.
   for (const { name, to, from, until, within } of renames) {
