@@ -118,7 +118,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'adwa',
       'Ethiopia wins at Adwa',
-      'On 1 March 1896 the army of Menelik II and Taytu Betul defeats Italy, and Ethiopia stays independent.',
+      'On 1 March 1896 the army of Menelik II and Taytu Betul defeats an invading Italian army, and Ethiopia stays independent. Some 10,000 soldiers are killed in the battle.',
       14.167,
       38.9,
       gregorianYear(1896, 3, 1, 6),
@@ -254,7 +254,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'ashoka',
       'Ashoka turns from war',
-      'Around 261 BCE the conquest of Kalinga appals the emperor who ordered it. His edicts of remorse are carved near here.',
+      'Around 261 BCE Ashoka conquers Kalinga. In an edict he counts 100,000 people killed and 150,000 deported, and he writes of his remorse.',
       20.1923,
       85.8394,
       bce(261),
@@ -319,7 +319,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'india-1947',
       'India and Pakistan',
-      'At midnight on 15 August 1947 British rule ends. The partition drives millions from their homes.',
+      'At midnight on 15 August 1947 British rule ends. Partition displaces more than 12 million people, and between 200,000 and two million are killed.',
       28.6562,
       77.241,
       gregorianYear(1947, 8, 14, 18, 30),
@@ -327,7 +327,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'bangladesh',
       'Bangladesh is free',
-      'On 16 December 1971 Pakistan’s army surrenders at this racecourse in Dhaka, and the war of liberation ends.',
+      'On 16 December 1971 Pakistan’s army surrenders at this racecourse in Dhaka. In nine months its soldiers and allied militias have killed between 300,000 and three million people, by most estimates.',
       23.7331,
       90.3984,
       gregorianYear(1971, 12, 16, 10, 31),
@@ -409,7 +409,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'tambora',
       'Tambora erupts',
-      'On 10 April 1815 the largest eruption in recorded history begins its worst phase. The next year has no summer.',
+      'On 10 April 1815 the largest eruption in recorded history reaches its peak. At least 60,000 people die on Sumbawa and nearby islands, most of hunger and disease.',
       -8.25,
       118,
       gregorianYear(1815, 4, 10, 11),
@@ -485,7 +485,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'genghis-khan',
       'Genghis Khan',
-      'In 1206 the peoples of the steppe gather by the Onon and proclaim Temüjin their ruler.',
+      'In 1206 the peoples of the steppe gather by the Onon and proclaim Temüjin their ruler. His conquests and those of his heirs kill millions of people.',
       48.8,
       110.2,
       ce(1206),
@@ -578,7 +578,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'pueblo-revolt',
       'The Pueblo Revolt',
-      'In August 1680 the Pueblo peoples, led by Po’pay, rise together and drive the Spanish out of New Mexico.',
+      'In August 1680 the Pueblo peoples, led by Po’pay, revolt against forced labour and religious persecution. They kill about 400 colonists and drive out the rest.',
       35.6878,
       -105.9378,
       gregorianYear(1680, 8, 10, 14),
@@ -586,7 +586,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'juneteenth',
       'Juneteenth',
-      'On 19 June 1865 a Union general reads out in Galveston that the enslaved people of Texas are free.',
+      'On 19 June 1865 a Union general announces in Galveston that the 250,000 people enslaved in Texas are free.',
       29.3056,
       -94.7936,
       gregorianYear(1865, 6, 19, 17),
@@ -678,7 +678,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'palmares',
       'Palmares, a free republic',
-      'Around 1680 thousands who escaped slavery in Brazil defend a country of their own in the hills.',
+      'Around 1680 thousands of people who escaped slavery live in these hills. Portuguese forces destroy their state in 1694.',
       -9.17,
       -36.084,
       ce(1680),
@@ -686,7 +686,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'haiti',
       'Haiti is free',
-      'On 1 January 1804, after the only slave revolt to found a country, Dessalines declares Haiti independent.',
+      'On 1 January 1804, after twelve years of revolution led by people who had been enslaved, Dessalines declares Haiti independent of France.',
       19.4456,
       -72.6883,
       gregorianYear(1804, 1, 1, 15),
@@ -702,7 +702,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'golden-law',
       'Brazil ends slavery',
-      'On 13 May 1888 Princess Isabel signs the Golden Law, and the last country in the Americas abolishes slavery.',
+      'On 13 May 1888 Princess Isabel signs the Golden Law. Brazil, where about five million enslaved Africans were taken, is the last country in the Americas to abolish slavery.',
       -22.9036,
       -43.1742,
       gregorianYear(1888, 5, 13, 18),
@@ -772,7 +772,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'waitangi',
       'The Treaty of Waitangi',
-      'On 6 February 1840 Māori chiefs and the British Crown sign a treaty whose two versions don’t say the same.',
+      'On 6 February 1840 Māori chiefs and the British Crown sign a treaty. Its Māori and English texts differ on whether Māori gave up sovereignty.',
       -35.2667,
       174.0833,
       gregorianYear(1840, 2, 6, 0),
@@ -788,7 +788,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'mabo',
       'The Mabo decision',
-      'On 3 June 1992 Australia’s high court finds that the Meriam people own Mer, and that the land was never empty.',
+      'On 3 June 1992 Australia’s high court recognises the Meriam people’s ownership of Mer and rejects the claim that Australia belonged to no one before the British came.',
       -9.9167,
       144.05,
       gregorianYear(1992, 6, 3, 1),
@@ -873,7 +873,7 @@ const ROWS: Record<Region, Row[]> = {
     [
       'berlin-wall',
       'The Berlin Wall opens',
-      'On the night of 9 November 1989 crowds push through the crossing at Bornholmer Straße.',
+      'On the night of 9 November 1989 crowds cross freely at Bornholmer Straße. At least 140 people were killed at the Wall in 28 years.',
       52.5547,
       13.3978,
       gregorianYear(1989, 11, 9, 22, 30),

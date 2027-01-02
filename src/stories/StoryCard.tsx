@@ -153,7 +153,7 @@ function Key({ route, note }: { route: boolean; note: string }) {
       <span>{dot(PLACE_COLORS.fight)} Battle or siege</span>
       <span>{dot(PLACE_COLORS.city)} City</span>
       <span>{dot(PLACE_COLORS.event)} Event</span>
-      <span>Tap one for a note. Land won in a step has gold stripes.</span>
+      <span>Tap a place for a note. Gold stripes mark land conquered in this step.</span>
       {route && <span>{note}</span>}
     </p>
   )

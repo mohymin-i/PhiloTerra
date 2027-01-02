@@ -16,7 +16,7 @@ export const ALEXANDER: Story = {
     'How Macedon grew from a kingdom on the edge of Greece into an empire reaching India, and how it came apart. 359 to 301 BCE.',
   follows: ['Kingdom of Macedon', 'Macedonian Empire', 'League of Corinth'],
   routeNote:
-    'The line joins the places the army is known to have passed; the way between them is approximate.',
+    'The line joins places the army is known to have passed, and its arrows show the direction of travel. The path between those places is approximate.',
   explore: {
     name: 'Babylon',
     lat: 32.54,
@@ -79,7 +79,7 @@ export const ALEXANDER: Story = {
       kind: 'siege',
       lat: 40.3,
       lon: 23.35,
-      note: 'Taken and razed in 348 BCE, and its people sold into slavery.',
+      note: 'Destroyed by Philip’s army in 348 BCE, and its people sold into slavery.',
       wiki: 'Olynthus',
     },
     chaeronea: {
@@ -111,7 +111,7 @@ export const ALEXANDER: Story = {
       kind: 'siege',
       lat: 38.32,
       lon: 23.32,
-      note: 'Stormed and destroyed in 335 BCE.',
+      note: 'Taken by storm in 335 BCE. About six thousand people were killed and thirty thousand sold into slavery.',
       wiki: 'Battle of Thebes',
     },
     granicus: {
@@ -151,7 +151,7 @@ export const ALEXANDER: Story = {
       kind: 'battle',
       lat: 36.75,
       lon: 36.2,
-      note: 'Darius’ first defeat in person, November 333 BCE.',
+      note: 'Alexander’s first victory over an army led by Darius himself, November 333 BCE.',
       wiki: 'Battle of Issus',
     },
     tyre: {
@@ -167,7 +167,7 @@ export const ALEXANDER: Story = {
       kind: 'siege',
       lat: 31.5,
       lon: 34.46,
-      note: 'Taken after a siege of about two months in the autumn of 332 BCE.',
+      note: 'Taken after a siege of about two months in the autumn of 332 BCE. The defenders were killed and their families enslaved.',
       wiki: 'Siege of Gaza (332 BC)',
     },
     memphis: {
@@ -381,17 +381,17 @@ export const ALEXANDER: Story = {
   },
   steps: [
     {
-      title: 'A kingdom in trouble',
+      title: 'Philip takes power in Macedon',
       when: bc(359, 0.6),
       date: '359 BCE',
       bounds: [19.5, 36.3, 28.5, 42.2],
       long: [
-        'Macedon lies on the northern edge of the Greek world. Its king, Perdiccas, has just been killed fighting the Illyrians, along with some four thousand of his men. Neighbours are closing in from every side, and the heir is a small child.',
-        'The king’s brother Philip, about twenty-three, takes charge. He buys off some enemies and fights others, and he rebuilds the army around foot soldiers who carry the sarissa, a pike several metres long, in close ranks beside heavy cavalry.',
-        'To the south, Athens, Thebes and Sparta have worn each other down in decades of war.',
+        'Macedon is a kingdom on the northern edge of the Greek world. In 359 BCE its king, Perdiccas III, is killed in battle against the Illyrians, and about four thousand of his soldiers die with him. His heir is a small child, and several neighbours prepare to invade.',
+        'Philip, the king’s brother, takes control of the kingdom at about twenty-three. He pays some of its enemies to withdraw and defeats others. He also reorganises the army around infantry armed with the sarissa, a pike several metres long, supported by heavy cavalry.',
+        'Athens, Thebes and Sparta, the strongest cities to the south, have been weakened by decades of war with one another.',
       ],
       short:
-        'Macedon’s king has died in battle and its neighbours are closing in. His brother Philip, about twenty-three, takes charge and rebuilds the army around long pikes and heavy cavalry. To the south, the Greek cities have worn each other down.',
+        'In 359 BCE Macedon’s king dies in battle against the Illyrians, with about four thousand of his men. His brother Philip takes control at about twenty-three and reorganises the army around infantry with long pikes and heavy cavalry. The Greek cities to the south have been weakened by decades of war.',
       picture: {
         file: 'Phillip II, king of Macedonia, Roman copy of Greek original, Ny Carlsberg Glyptotek, Copenhagen (36420294055).jpg',
         caption: 'Philip II, in a Roman copy of a Greek portrait.',
@@ -401,17 +401,17 @@ export const ALEXANDER: Story = {
       places: ['pella', 'athens', 'thebes', 'sparta'],
     },
     {
-      title: 'Gold and the coast',
+      title: 'Philip takes the northern coast',
       when: bc(348, 0.8),
       date: '357 to 348 BCE',
       bounds: [20.5, 38.6, 26.5, 42],
       long: [
-        'Philip takes Amphipolis in 357 BCE, and with it the river crossing to the gold mines further east. The gold pays for a standing army, and for friends in other cities.',
-        'Year by year he takes the towns of the coast, by siege, by treaty or by bribery. At Methone an arrow costs him an eye.',
-        'In 348 BCE he captures Olynthus, which had been his ally, razes it and sells its people into slavery. Athens sends help too late.',
+        'Philip captures Amphipolis in 357 BCE. The city controls the river crossing on the way to gold mines further east, and the gold pays for a permanent army and for payments to supporters in other cities.',
+        'Over the next nine years he takes the other towns of the coast, some by siege and some by treaty or bribery. He loses an eye to an arrow at the siege of Methone.',
+        'In 348 BCE he captures Olynthus, a former ally. His army destroys the city and sells its people into slavery. Help sent by Athens arrives too late.',
       ],
       short:
-        'Philip takes Amphipolis and the gold mines beyond it, which pay for a standing army. Town by town he wins the coast. In 348 BCE he razes Olynthus, once his ally, and sells its people into slavery.',
+        'Philip captures Amphipolis in 357 BCE and gains access to gold mines, which pay for a permanent army. He takes the other coastal towns over the next nine years. In 348 BCE his army destroys Olynthus, a former ally, and sells its people into slavery.',
       picture: {
         file: 'Bouleuterion in Olynthos 2.jpg',
         caption: 'The council house of Olynthus. The city was never rebuilt on its old scale.',
@@ -421,19 +421,19 @@ export const ALEXANDER: Story = {
       places: ['pella', 'amphipolis', 'philippi', 'olynthus'],
     },
     {
-      title: 'Master of Greece',
+      title: 'Chaeronea and the League of Corinth',
       when: bc(337, 0.5),
       date: '338 to 337 BCE',
       bounds: [19.5, 36.3, 29.3, 43.5],
       long: [
-        'After conquering Thrace, Philip marches south. In August 338 BCE he meets the armies of Thebes and Athens at Chaeronea, with about thirty-two thousand men. His son Alexander, eighteen, has a command on the left. The allies are routed, and the Sacred Band, the best of the Theban infantry, is destroyed.',
-        'Philip is hard on Thebes and mild towards Athens. The next year the cities meet at Corinth, and all the large ones but Sparta join a league with Philip at its head. They keep their own governments, but not their own wars.',
-        'The league’s first decision is to invade the Persian Empire.',
+        'After conquering Thrace, Philip marches south with about thirty-two thousand men. In August 338 BCE he defeats the armies of Thebes and Athens at Chaeronea. Diodorus reports more than a thousand Athenians killed and two thousand captured, with similar losses for Thebes. Most of the Sacred Band, an elite Theban unit of three hundred, are killed. Philip’s son Alexander, aged eighteen, commands part of the left wing.',
+        'Philip places a garrison in Thebes and offers Athens milder terms. In 337 BCE delegates from the Greek cities meet at Corinth and form a league under his leadership. Sparta is the only large city that refuses to join. Members keep their own governments and give up the right to make war on each other.',
+        'The league votes to invade the Persian Empire.',
       ],
       short:
-        'Philip conquers Thrace, then defeats Thebes and Athens at Chaeronea in August 338 BCE. His son Alexander, eighteen, commands on the left. All the large Greek cities but Sparta join a league under Philip, which votes for war on Persia.',
+        'Philip conquers Thrace, then defeats Thebes and Athens at Chaeronea in August 338 BCE. More than a thousand Athenians are killed, and Theban losses are similar. His son Alexander, aged eighteen, commands part of the army. Every large Greek city except Sparta joins a league under Philip, which votes to invade Persia.',
       uncertain:
-        'Plutarch says Alexander led the charge that broke the Sacred Band. Diodorus gives him a large part in the victory but does not mention the Band there, and historians disagree on what he commanded.',
+        'Plutarch says Alexander led the charge that broke the Sacred Band. Diodorus credits him with a large part in the victory without mentioning the Band, and historians disagree about what he commanded.',
       picture: {
         file: 'Chaironeia lion.JPG',
         caption:
@@ -444,19 +444,19 @@ export const ALEXANDER: Story = {
       places: ['pella', 'chaeronea', 'corinth', 'athens', 'sparta'],
     },
     {
-      title: 'Philip is murdered',
+      title: 'The murder of Philip',
       when: bc(336, 0.85),
       date: '336 BCE',
       bounds: [19.5, 36.3, 29.3, 43.5],
       long: [
-        'An advance force has already crossed into Asia. Before following it, Philip celebrates his daughter’s wedding at Aegae, the old royal seat, with guests from all over Greece.',
-        'As he walks into the theatre without his guards, one of his own bodyguards, Pausanias, stabs him to death. Pausanias is killed as he runs for the horses.',
-        'Alexander, twenty, is hailed as king, and soon has possible rivals put to death. He inherits the army, the league and the plan to invade Persia.',
+        'Philip sends an advance force into Asia in 336 BCE. Before joining it, he holds his daughter’s wedding at Aegae, the old royal seat, with guests from across Greece.',
+        'Pausanias, one of his bodyguards, stabs him to death as he enters the theatre. Guards kill Pausanias as he runs for his horse.',
+        'The army accepts Alexander, aged twenty, as king. He has several possible rivals put to death, and takes over his father’s army, the leadership of the league and the plan to invade Persia.',
       ],
       short:
-        'On the eve of the war, Philip is stabbed to death by one of his own bodyguards at his daughter’s wedding. Alexander, twenty, becomes king and has possible rivals killed. He inherits the army, the league and the plan.',
+        'In 336 BCE Philip is stabbed to death by a bodyguard at his daughter’s wedding, shortly before he was due to invade Persia. Alexander becomes king at twenty and has several possible rivals put to death. He takes over the army, the league and the plan for the invasion.',
       uncertain:
-        'Aristotle, who knew the court, says Pausanias acted over a personal wrong. Others suspected Philip’s wife Olympias, Alexander, or Persia. Nothing proves it either way.',
+        'Aristotle, who knew the Macedonian court, says Pausanias acted over a personal wrong. Others at the time suspected Philip’s wife Olympias, Alexander or the Persian king. The surviving evidence does not settle the question.',
       picture: {
         file: 'Facade of Philip II tomb Vergina Greece.jpg',
         caption: 'The royal tomb at Vergina, ancient Aegae, that is usually said to be Philip’s.',
@@ -466,19 +466,19 @@ export const ALEXANDER: Story = {
       places: ['pella', 'aegae'],
     },
     {
-      title: 'The end of Thebes',
+      title: 'The destruction of Thebes',
       when: bc(335, 0.85),
       date: '335 BCE',
       bounds: [19.5, 36.3, 29.3, 44.5],
       long: [
-        'Alexander secures the north first, marching to the Danube and then against the Illyrians. A rumour spreads through Greece that he is dead, and Thebes rises against its Macedonian garrison.',
-        'He is outside the walls within two weeks. The city is stormed, and some six thousand Thebans are killed in the fighting and the massacre that follows, in which other Greeks with old grudges take part.',
-        'Alexander leaves the sentence to his allies. They have Thebes levelled, except for its temples and the house of the poet Pindar, and about thirty thousand people are sold into slavery. No other city rebels.',
+        'Alexander campaigns as far as the Danube and then against the Illyrians. A rumour reaches Greece that he has been killed, and the Thebans rise against the Macedonian garrison in their city.',
+        'Alexander reaches Thebes within two weeks and takes it by storm. About six thousand Thebans are killed. Many of them die in a massacre after the fighting, carried out by the Macedonians and by soldiers from Greek cities that Thebes had once ruled or attacked.',
+        'Alexander leaves the city’s punishment to his Greek allies. They have Thebes demolished, apart from its temples and the house of the poet Pindar, and sell about thirty thousand men, women and children into slavery.',
       ],
       short:
-        'On a rumour that Alexander is dead, Thebes rebels. He arrives within two weeks and storms it. Some six thousand people are killed and about thirty thousand sold into slavery, and the city is levelled. No other city dares to rise.',
+        'Thebes rebels after a rumour that Alexander is dead. He arrives within two weeks and takes the city by storm. His soldiers and their Greek allies kill about six thousand people, many in a massacre after the fighting. About thirty thousand more are sold into slavery, and the city is demolished.',
       uncertain:
-        'The numbers of dead and enslaved come from Diodorus and Plutarch, and are round figures.',
+        'The numbers of people killed and enslaved come from Diodorus and Plutarch, who wrote centuries later and gave round figures.',
       picture: {
         file: 'Charles R. Stantonː Alexander at the Sack of Thebes in 335 BC (illustration from Hutchinsons History of the Nations, 1915).jpg',
         caption: 'The sack of Thebes, imagined in a history book of 1915.',
@@ -499,19 +499,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'Into Asia',
+      title: 'The invasion of Asia',
       when: bc(334, 0.85),
       date: '334 BCE',
       bounds: [21.5, 35.6, 33, 42],
       long: [
-        'In spring Alexander crosses the Hellespont with an army of roughly forty thousand. He leaves his general Antipater to watch over Greece.',
-        'The Persian governors of the region wait for him behind the river Granicus. He attacks across it at the head of his cavalry and is nearly killed: a blow splits his helmet, and his officer Cleitus cuts down the man about to strike again. The Persian line breaks. Thousands of Greeks who had fought for Persian pay are killed, and the survivors are sent to forced labour.',
-        'Sardis surrenders. Most Greek cities of the coast open their gates; Miletus and Halicarnassus have to be taken by siege.',
+        'Alexander crosses the Hellespont in the spring of 334 BCE with roughly forty thousand men. His general Antipater stays behind to govern Macedon and Greece.',
+        'Persian governors meet him at the river Granicus. During the cavalry fight a blow splits his helmet, and his officer Cleitus kills the man who is about to strike again. The Persian line breaks. Alexander’s army then surrounds the Greek mercenaries in Persian service and kills most of them. About two thousand survivors are sent to forced labour in Macedonia.',
+        'Sardis and most of the Greek cities on the coast surrender. Miletus and Halicarnassus resist and are taken by siege.',
       ],
       short:
-        'Alexander crosses into Asia with roughly forty thousand men. At the river Granicus he charges the Persians himself and is nearly killed, but wins. Sardis surrenders, and the cities of the coast open their gates or are taken by siege.',
+        'Alexander crosses into Asia in 334 BCE with roughly forty thousand men and defeats the Persian governors at the river Granicus. His army kills most of the Greek mercenaries in Persian service and sends about two thousand survivors to forced labour. Sardis and most coastal cities surrender, and others are taken by siege.',
       uncertain:
-        'The ancient figures for his army run from about thirty thousand foot soldiers to more than forty thousand, and it is unclear whether they count the men already in Asia.',
+        'Ancient figures for his infantry run from about thirty thousand to more than forty thousand, and it is unclear whether they include the men already in Asia. Modern estimates of the number of mercenaries killed also vary widely.',
       picture: {
         file: 'Charles Le Brun, Le Passage du Granique, 1665.png',
         caption: 'The Crossing of the Granicus, by Charles Le Brun, 1665.',
@@ -534,19 +534,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'The Great King runs',
+      title: 'The battle of Issus',
       when: bc(333, 0.95),
       date: '333 BCE',
       bounds: [25.5, 32.5, 40, 42],
       long: [
-        'At Gordion, in the spring, Alexander is shown a cart tied with a knot that no one can undo. Whoever loosens it, the story goes, will rule Asia. He does, one way or another.',
-        'Darius III, the Persian king, comes west with a large army of his own. In November the two meet at Issus, on a strip of land between the mountains and the sea, where Persian numbers count for little.',
-        'Alexander drives straight at Darius, who flees. His mother, wife and children are captured, and treated as royalty. Darius later offers land and a ransom for them, and Alexander refuses.',
+        'In the spring of 333 BCE Alexander visits Gordion, where a cart is tied with a knot that no one has been able to undo. According to a local prophecy, whoever loosens it will rule Asia. Alexander loosens it.',
+        'Darius III, the Persian king, brings a large army west. The two sides meet at Issus in November, on a narrow plain between the mountains and the sea where the Persians cannot use their greater numbers.',
+        'Alexander leads a cavalry charge towards Darius, who flees. Many Persian soldiers are killed in the pursuit. Alexander captures Darius’ mother, wife and children and has them treated as royalty. He later refuses the land and ransom that Darius offers for them.',
       ],
       short:
-        'Darius III, the Persian king, brings a large army west. In November the two sides meet at Issus, in a narrow plain where numbers count for little. Alexander drives straight at Darius, who flees, leaving his family to be captured.',
+        'Darius III, the Persian king, brings a large army west. In November 333 BCE the two sides meet at Issus, on a narrow plain where the Persians cannot use their greater numbers. Alexander charges towards Darius, who flees. Many Persian soldiers are killed in the pursuit, and Darius’ family is captured.',
       uncertain:
-        'Ancient writers give Darius up to 600,000 men. Modern estimates are mostly below 100,000. On the knot, Aristobulus says Alexander pulled out the pin that held it; the others say he cut it.',
+        'Ancient writers give Darius up to 600,000 men and 100,000 dead. Historians reject both figures, and most modern estimates of his army are below 100,000. Aristobulus says Alexander undid the knot by pulling out the pin that held it. Other writers say he cut it.',
       picture: {
         file: 'Battle of Issus mosaic - Museo Archeologico Nazionale - Naples 2013-05-16 16-25-06 BW.jpg',
         caption:
@@ -567,17 +567,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'Tyre and Egypt',
+      title: 'Tyre, Gaza and Egypt',
       when: bc(331, 0.25),
       date: '332 to 331 BCE',
       bounds: [24, 27.5, 41, 38],
       long: [
-        'Instead of chasing Darius, Alexander takes the coast, to shut the Persian fleet out of its harbours. Tyre, on an island, refuses him. He spends seven months building a causeway out to it. When the city falls, about eight thousand Tyrians are killed and, by Arrian’s count, thirty thousand people are sold into slavery.',
-        'Gaza resists too, and meets the same end. Egypt, which Persia had reconquered only a decade before, gives up without a fight.',
-        'On the coast Alexander marks out a new city, Alexandria. Then he crosses the desert to ask the oracle of Amun at Siwa a question. He tells no one what the answer was.',
+        'Alexander marches down the coast to deprive the Persian fleet of its harbours. The island city of Tyre refuses to admit him, and he spends seven months building a causeway to reach it. His army kills about eight thousand Tyrians when the city falls. Curtius and Diodorus say that Alexander also had two thousand men crucified along the shore. Arrian records about thirty thousand people sold into slavery.',
+        'Gaza holds out for two months. Arrian writes that all its defenders were killed and that Alexander sold their wives and children into slavery. The Persian governor of Egypt surrenders without a battle.',
+        'In Egypt Alexander founds the city of Alexandria. He then crosses the desert to consult the oracle of the god Amun at Siwa.',
       ],
       short:
-        'Alexander takes the coast to cut off the Persian fleet. The island city of Tyre holds out for seven months, until he builds a causeway to it. Thousands are killed and thirty thousand enslaved. Egypt yields without a fight, and he founds Alexandria.',
+        'Tyre resists for seven months, until Alexander builds a causeway to the island. His army kills about eight thousand Tyrians and sells about thirty thousand people into slavery. At Gaza the defenders are killed and their wives and children enslaved. Egypt surrenders without a battle, and Alexander founds Alexandria there.',
+      uncertain:
+        'Arrian does not mention the crucifixions at Tyre. The ancient writers also differ on how many people were enslaved there, from thirteen thousand to thirty thousand.',
       picture: {
         file: 'A naval action during the siege of Tyre by Andre Castaigne (1898-1899).jpg',
         caption: 'The siege of Tyre, drawn by André Castaigne in 1898–99.',
@@ -605,14 +607,14 @@ export const ALEXANDER: Story = {
       date: 'Autumn 331 BCE',
       bounds: [29, 27.5, 52, 40],
       long: [
-        'Darius has had nearly two years to gather a new army, and he chooses a wide plain in the north of Mesopotamia, levelled for his chariots. Alexander has perhaps forty-seven thousand men, and is heavily outnumbered.',
-        'He draws the Persian cavalry out to one side until a gap opens in front of Darius, then charges into it. Darius flees again. His empire is no longer able to stop the invasion.',
-        'Babylon opens its gates, and Susa hands over an enormous treasure. Alexander keeps on Persian officials who come over to him, beginning with the governor of Babylon.',
+        'Darius gathers a new army over nearly two years and waits on a wide plain at Gaugamela, in northern Mesopotamia, where the ground has been levelled for his chariots. Alexander has about forty-seven thousand men and is heavily outnumbered.',
+        'Alexander’s movement to the right draws the Persian cavalry after it and opens a gap in front of Darius. Alexander charges through the gap, and Darius flees. His army breaks up, and large numbers of his soldiers are killed in the retreat.',
+        'Babylon and Susa surrender, and Alexander takes possession of the royal treasure at Susa. He keeps some Persian officials in their posts, including Mazaeus, whom he makes governor of Babylon.',
       ],
       short:
-        'Darius gathers a new, larger army on a wide plain. Alexander draws the Persian cavalry aside until a gap opens, and charges through it at Darius, who flees again. Babylon and Susa open their gates and hand over their treasure.',
+        'Darius gathers a larger army and waits on a wide plain at Gaugamela, in northern Mesopotamia. Alexander draws the Persian cavalry to one side and charges through the gap. Darius flees, and large numbers of his soldiers are killed in the retreat. Babylon and Susa surrender.',
       uncertain:
-        'Arrian reports a million Persian foot soldiers, which is impossible. Modern estimates of the whole army vary widely, from about 50,000 to 120,000.',
+        'Arrian reports a million Persian infantry, a figure historians reject. Modern estimates of the whole army run from about 50,000 to 120,000. No reliable count of the dead survives.',
       picture: {
         file: 'Pietro da Cortona - Battle of Alexander versus Darius - Google Art Project.jpg',
         caption: 'Alexander against Darius, by Pietro da Cortona, about 1645.',
@@ -633,19 +635,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'Persepolis burns',
+      title: 'Persepolis and the death of Darius',
       when: bc(330, 0.97),
       date: '330 BCE',
       bounds: [42, 24.5, 66.5, 41],
       long: [
-        'Alexander forces the mountain passes into Persis and reaches Persepolis, the ceremonial heart of the empire. His soldiers loot the city and kill many of its people. Some months later the palaces burn.',
-        'In summer he races after Darius, who is fleeing east. He finds him dead or dying by the road, killed by his own officers. Their leader, Bessus, governor of Bactria, declares himself king.',
-        'Alexander has Darius buried among the Persian kings. He now claims to be their heir, and begins to wear some Persian dress. Many of his Macedonians dislike it.',
+        'Alexander fights his way through the mountain passes into Persis and reaches Persepolis, the ceremonial capital. He gives the city to his soldiers to plunder. Diodorus writes that they killed the men they met and looted the houses, and Plutarch that Alexander himself ordered the killing. The palaces burn down several months later.',
+        'In the summer Alexander pursues Darius east. Darius’ own officers stab him before Alexander arrives. Their leader, Bessus, the governor of Bactria, declares himself king.',
+        'Alexander has Darius buried in the royal tombs and presents himself as his successor. He begins to wear some Persian dress at court, to the displeasure of many Macedonians.',
       ],
       short:
-        'Alexander’s men loot Persepolis, the ceremonial capital, and months later its palaces burn. He races after Darius but finds him killed by his own officers. He buries him with honour and now claims to be the Persian kings’ heir.',
+        'Alexander gives Persepolis, the ceremonial capital, to his soldiers to plunder, and they kill many of its inhabitants. Its palaces burn down months later. Alexander pursues Darius east, but the king’s own officers kill him first. Alexander has him buried with royal honours and presents himself as his successor.',
       uncertain:
-        'Arrian says the fire was a policy, in return for the burning of Athens in 480 BCE. Diodorus, Curtius and Plutarch tell of a drunken party urged on by Thais, an Athenian courtesan.',
+        'Arrian says Alexander burned the palaces as a matter of policy, in return for the Persian burning of Athens in 480 BCE. Diodorus, Curtius and Plutarch describe a drunken party at which Thais, an Athenian courtesan, proposed the fire.',
       picture: {
         file: 'General view of the ruins of Persepolis.jpg',
         caption: 'The ruins of Persepolis, in Iran, in an old engraving.',
@@ -667,17 +669,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'The long war in the east',
+      title: 'War in Bactria and Sogdiana',
       when: bc(327, 0.5),
       date: '329 to 327 BCE',
       bounds: [58, 28.5, 75, 42.5],
       long: [
-        'Alexander crosses the Hindu Kush into Bactria. Bessus is handed over by his own side and later executed. But Sogdiana, beyond the river Oxus, rises behind him, and its leader Spitamenes fights a war of ambushes that costs the Macedonians more than any battle so far.',
-        'It takes two years of sieges, massacres and new garrison towns to end it. The strain shows: at Maracanda, drunk, Alexander runs a spear through Cleitus, who had saved his life at the Granicus.',
-        'In 327 BCE he marries Roxana, the daughter of a Sogdian or Bactrian lord, and peace with the local nobles follows.',
+        'Alexander crosses the Hindu Kush into Bactria. Bessus’ own allies hand him over, and he is later executed. Sogdiana, north of the river Oxus, then revolts. Its leader Spitamenes wages a mobile war and destroys a Macedonian detachment.',
+        'Alexander’s army storms seven rebel towns. At five of them, Arrian writes, the soldiers killed the men on his orders and carried off the women and children. About eight thousand people are killed in the first assault on Cyropolis, the largest. The war lasts two years, and Alexander founds garrison towns to hold the region.',
+        'At Maracanda, during a drunken quarrel, Alexander kills Cleitus, the officer who had saved his life at the Granicus. In 327 BCE he marries Roxana, the daughter of a local lord named Oxyartes, and the nobles of the region make peace with him.',
       ],
       short:
-        'Beyond the Hindu Kush, Sogdiana rises against Alexander. Two years of ambushes, sieges and massacres follow. Drunk, he kills Cleitus, who had once saved his life. In 327 BCE he marries Roxana, a local lord’s daughter, and makes peace.',
+        'Sogdiana, north of the river Oxus, revolts against Alexander. His army storms seven towns, kills the men of several and enslaves the women and children. The war lasts two years. In a drunken quarrel Alexander kills Cleitus, who once saved his life. In 327 BCE he marries Roxana, a local lord’s daughter.',
+      uncertain:
+        'The figures come from Arrian. His own sources disagreed about whether the people of the seventh town surrendered or were massacred.',
       picture: {
         file: 'Alexander The Greate and Roxane by Rotari 1756.jpg',
         caption: 'Alexander and Roxana, by Pietro Rotari, 1756.',
@@ -699,19 +703,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'Porus and the elephants',
+      title: 'The invasion of India',
       when: bc(326, 0.45),
       date: '327 to 326 BCE',
       bounds: [64, 28.5, 78, 38.5],
       long: [
-        'Alexander marches on towards India, storming the hill towns on the way. At Massaga he has Indian mercenaries killed after making terms with them, which even Plutarch calls a stain on his record.',
-        'The ruler of Taxila welcomes him. Porus, king of the land beyond the river Hydaspes, does not. In about May 326 BCE Alexander crosses the flooded river by night, upstream of the Indian army, and wins a hard battle against its war elephants.',
-        'Asked how he wishes to be treated, Porus answers: like a king. Alexander gives him back his kingdom, and more land besides.',
+        'Alexander’s army marches towards the Indus and attacks the hill towns on its route. At Massaga he agrees terms with the Indian mercenaries who had defended the town, then has them killed. Plutarch condemns this as a stain on his career.',
+        'The ruler of Taxila makes an alliance with Alexander. Porus, whose kingdom lies beyond the river Hydaspes, refuses to submit. In about May 326 BCE Alexander crosses the river at night and defeats him in a battle against infantry, cavalry and war elephants. Arrian counts about 23,000 dead in Porus’ army, including two of his sons, and Diodorus counts 12,000.',
+        'Porus is captured and asks to be treated as a king. Alexander returns his kingdom to him and adds more territory to it.',
       ],
       short:
-        'In India the ruler of Taxila welcomes Alexander, but King Porus bars his way. In about May 326 BCE Alexander crosses the river Hydaspes by night and wins a hard fight against war elephants. Impressed, he gives Porus back his kingdom.',
+        'At Massaga Alexander has Indian mercenaries killed after agreeing terms with them. The ruler of Taxila becomes his ally, and King Porus resists. In about May 326 BCE Alexander defeats Porus at the river Hydaspes. Ancient writers count between 12,000 and 23,000 Indian dead. Alexander returns Porus’ kingdom to him.',
       uncertain:
-        'Everything known of this battle comes from Greek and Roman writers. No Indian source of the time mentions it, or Alexander.',
+        'The surviving accounts of this campaign are all by Greek and Roman writers. No Indian source of the time mentions Alexander. Arrian says he killed the mercenaries at Massaga because they planned to desert.',
       picture: {
         file: 'Le Brun, Alexander and Porus.jpg',
         caption: 'Alexander and Porus, by Charles Le Brun, 1673.',
@@ -728,17 +732,19 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'The army says no',
+      title: 'Mutiny at the Hyphasis',
       when: bc(326, 0.7),
       date: 'Summer 326 BCE',
       bounds: [66, 26, 84, 37],
       long: [
-        'Alexander pushes on across the Punjab to the river Hyphasis. Beyond it, he hears, lie the plains of the Ganges and the Nanda Empire, with thousands of elephants.',
-        'His soldiers have been marching for eight years. It has rained on them for weeks. They refuse to go further, and an old officer, Coenus, speaks up for them.',
-        'Alexander shuts himself in his tent for three days. Then he announces that the omens are against crossing. The army cheers. He builds twelve great altars on the bank to mark the limit of his march, and turns back.',
+        'Alexander continues east across the Punjab. At Sangala, which resists him, Arrian records 17,000 people killed and more than 70,000 captured. Alexander has the city demolished.',
+        'At the river Hyphasis the army refuses to go further. The soldiers have been campaigning for eight years and have marched through weeks of monsoon rain. They have heard that the Nanda Empire, beyond the river, has a large army with thousands of elephants. Coenus, a senior officer, speaks on their behalf.',
+        'Alexander stays in his tent for three days, then announces that the omens are against a crossing. He has twelve altars built to mark the eastern limit of the campaign and orders the army to turn back.',
       ],
       short:
-        'At the river Hyphasis, after eight years of marching and weeks of rain, the soldiers refuse to go further. Alexander sulks in his tent for three days, then gives in. He builds twelve altars to mark the spot and turns back.',
+        'At Sangala, in the Punjab, Arrian records 17,000 people killed and more than 70,000 captured. At the river Hyphasis the soldiers, after eight years of campaigning and weeks of monsoon rain, refuse to go further. Alexander waits three days, then agrees. He has twelve altars built there and turns back.',
+      uncertain:
+        'The figures for Sangala come from Arrian, who wrote more than four centuries later, and no other record confirms them. The site of the city has not been identified with certainty.',
       picture: {
         file: 'Beas River at Kullu, Himachal Pradesh.jpg',
         caption:
@@ -754,18 +760,18 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'The desert road home',
+      title: 'The Indus and the Gedrosian desert',
       when: bc(325, 0.95),
       date: '326 to 325 BCE',
       bounds: [51, 22.5, 78, 35],
       long: [
-        'The army travels down the Hydaspes and the Indus to the sea, fighting most of the way. In a city of the Malli, Alexander jumps down inside the wall almost alone and takes an arrow in the chest. His men, thinking him dead, kill everyone they find.',
-        'From the delta he sends Nearchus home with the fleet, to explore the coast. He leads part of the army through the Gedrosian desert himself. The march takes sixty days, and thirst, heat and a flash flood kill a great many, most of all the women and children who follow the army.',
+        'The army travels down the Hydaspes and the Indus to the sea and attacks the peoples along the rivers who do not submit. The campaign against the Malli is especially destructive. An arrow pierces Alexander’s chest when he leads the assault on one of their cities, and his soldiers kill everyone they find there, including women and children.',
+        'At the Indus delta Alexander sends a fleet under Nearchus to explore the coast. He leads part of the army back through the Gedrosian desert, a march of sixty days. Many people die of thirst, hunger and heat, and a flash flood drowns many of the women and children who are travelling with the army.',
       ],
       short:
-        'The army fights its way down the Indus, and an arrow nearly kills Alexander. He sends his fleet home along the coast and marches through the Gedrosian desert. Sixty days of thirst and heat kill a great many, above all the women and children with the army.',
+        'The army moves down the Indus, attacking peoples who do not submit. When an arrow wounds Alexander in a city of the Malli, his soldiers kill everyone they find, including women and children. He then leads part of the army through the Gedrosian desert for sixty days, where many people die.',
       uncertain:
-        'How many died in the desert is not known: Plutarch’s claim of three quarters of the army is not believed. Nor is it clear why Alexander went that way, to supply the fleet or to outdo earlier kings.',
+        'The number of deaths in the desert is unknown. Plutarch implies a loss of three quarters of the army, which historians do not accept. They also disagree about why Alexander chose this route, whether to supply the fleet or to surpass earlier rulers said to have tried it.',
       picture: {
         file: 'Pakistan, Central Makran Range 01 (2294354578).jpg',
         caption: 'The Makran in Pakistan, ancient Gedrosia.',
@@ -793,14 +799,14 @@ export const ALEXANDER: Story = {
       wins: false,
       bounds: [19, 20, 78, 46],
       long: [
-        'Back in the heart of his empire, Alexander removes governors who had misruled in his absence. At Susa he and some eighty officers marry Persian and Median noblewomen. His Macedonians, angry at the place he gives to Persians, mutiny at Opis, then make peace with him.',
-        'In Babylon, in the early summer of 323 BCE, he is planning a campaign to Arabia when he falls ill with a fever. Within two weeks, in June, he is dead, at thirty-two.',
-        'The empire is at its widest, from the Adriatic to the Indus. It has no agreed heir: only a half-brother unfit to rule, and a child not yet born.',
+        'Alexander returns to Persia and dismisses or executes governors accused of misrule. At Susa he and about eighty of his officers marry Persian and Median noblewomen, in marriages that he arranges. At Opis his Macedonian soldiers protest against the growing role of Persians in the army. He has the leaders of the protest executed, and is then reconciled with the rest.',
+        'He goes on to Babylon and plans a campaign to Arabia. In the early summer of 323 BCE he develops a fever, and he dies in June, within two weeks, at the age of thirty-two.',
+        'His empire extends from the Adriatic to the Indus, and he has named no successor. His closest relatives are a half-brother, whom the sources describe as mentally unfit to rule, and a child whom Roxana has not yet given birth to.',
       ],
       short:
-        'Alexander returns to Babylon and plans a new campaign, in Arabia. In June 323 BCE, within two weeks of falling ill with a fever, he is dead, at thirty-two. His empire is at its widest, and it has no agreed heir.',
+        'Alexander returns to Babylon and plans a campaign to Arabia. He develops a fever and dies in June 323 BCE, within two weeks, at the age of thirty-two. His empire extends from the Adriatic to the Indus, and he has named no successor.',
       uncertain:
-        'The cause is unknown. Typhoid, malaria and the effects of drinking and old wounds have been suggested. Rumours of poison began early, but Arrian and Plutarch did not believe them. Asked who should inherit, he is said to have answered “the strongest”, or “the best”; he may have been past speaking.',
+        'The cause of death is unknown. Historians have proposed typhoid, malaria, heavy drinking and the effects of old wounds. Rumours of poison spread soon afterwards, and Arrian and Plutarch did not believe them. Some ancient writers say he left the empire “to the strongest” or “to the best”. He may have been unable to speak by then.',
       picture: {
         file: '"The Funeral of Iskandar", Folio from a Shahnama (Book of Kings) MET DP108581.jpg',
         caption:
@@ -819,20 +825,20 @@ export const ALEXANDER: Story = {
       ],
     },
     {
-      title: 'The empire divided',
+      title: 'The division of the empire',
       when: bc(301, 0.9),
       date: '323 to 301 BCE',
       wins: false,
       bounds: [19, 20, 78, 46],
       long: [
-        'Alexander’s generals rule in the name of his half-brother and his baby son, and fight each other almost at once. Within fifteen years both heirs have been murdered, and so have Olympias and Roxana. The generals begin to call themselves kings.',
-        'In 301 BCE, at Ipsus, the last who might have held it all together, Antigonus, is killed. Ptolemy has Egypt, Seleucus most of Asia, Lysimachus Thrace and Anatolia, and Cassander Macedon. In the east, Seleucus has already given up the Indus lands to Chandragupta Maurya, in return for five hundred elephants.',
-        'No one puts the empire back together. But for centuries Greek is spoken and written from Egypt to Bactria, in cities where Greek, Egyptian, Persian and Indian ways meet.',
+        'Alexander’s generals govern in the names of his half-brother and his infant son, and are soon at war with each other. Olympias has the half-brother killed in 317 BCE and is herself put to death the next year. Cassander, who controls Macedon, later has Roxana and her son murdered. The son is about thirteen. The surviving generals take the title of king.',
+        'In 301 BCE Antigonus, the strongest of them in Asia, is killed at the battle of Ipsus. Ptolemy holds Egypt, Seleucus most of western Asia, Lysimachus Thrace and much of Anatolia, and Cassander Macedon. Seleucus has already ceded the Indus lands to Chandragupta Maurya in exchange for five hundred war elephants.',
+        'Greek becomes a language of government and trade from Egypt to Bactria and remains in use there for centuries, alongside Egyptian, Aramaic and other local languages.',
       ],
       short:
-        'Alexander’s generals fight over the empire, and his heirs are murdered. By 301 BCE Ptolemy has Egypt, Seleucus most of Asia, Lysimachus Thrace and Anatolia, and Cassander Macedon. But Greek is spoken from Egypt to Bactria for centuries.',
+        'Alexander’s generals go to war with each other, and his half-brother, widow and young son are all murdered. By 301 BCE Ptolemy holds Egypt, Seleucus most of western Asia, Lysimachus Thrace and much of Anatolia, and Cassander Macedon. Greek remains in use from Egypt to Bactria for centuries.',
       uncertain:
-        'The map calls Cassander’s kingdom the Macedonian Empire, as its source does, and the borders between the new kingdoms are approximate.',
+        'The map labels Cassander’s kingdom the Macedonian Empire, following its source, and the borders between the new kingdoms are approximate. The number of people killed in these wars is unknown.',
       picture: {
         file: 'Seleukos I Nikator Bronze Roman 100BCE-100CE Museo Archeologico Nazionale Naples AN 5590 1.jpg',
         caption: 'Seleucus I, in a Roman bronze found at Herculaneum.',
