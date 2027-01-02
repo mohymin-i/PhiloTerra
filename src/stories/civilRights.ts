@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const CIVIL_RIGHTS: Story = {
   id: 'civil-rights',
   title: 'The civil rights movement',
+  dates: '1896 to 1971',
   blurb:
-    'How Black Americans and their allies fought racial segregation and won equal rights in law, and the violence they faced. 1896 to 1971.',
+    'How Black Americans and their allies fought racial segregation and won equal rights in law, and the violence they faced.',
   regions: 'us-states',
   key: {
     city: 'City',

@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const BANTU: Story = {
   id: 'bantu',
   title: 'The spread of the Bantu-speaking peoples',
+  dates: 'About 3000 BCE to the present',
   blurb:
-    'How farming families and their languages spread from one corner of West Africa over a third of the continent, whom they met, and what they built. About 3000 BCE to the present.',
+    'How farming families and their languages spread from one corner of West Africa over a third of the continent, whom they met, and what they built.',
   key: {
     settlement: 'Early farming or iron-working site',
     city: 'City or town',

@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const HAN_FALL: Story = {
   id: 'han-fall',
   title: 'The fall of the Han dynasty',
+  dates: '157 to 280',
   blurb:
-    'How one of the largest empires in the world broke apart through court feuds, epidemics, rebellion and war, and how it was joined together again. 157 to 280.',
+    'How one of the largest empires in the world broke apart through court feuds, epidemics, rebellion and war, and how it was joined together again.',
   key: {
     city: 'City',
     battle: 'Battle',

@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const VOTES: Story = {
   id: 'votes-for-women',
   title: 'Votes for women',
+  dates: '1848 to the present',
   blurb:
-    'How women won the vote around the world, from a chapel in New York State to New Zealand, Finland, India and Switzerland, and who was still left out. 1848 to the present.',
+    'How women won the vote around the world, from a chapel in New York State to New Zealand, Finland, India and Switzerland, and who was still left out.',
   key: {
     battle: 'Violence',
     killing: 'Violence',

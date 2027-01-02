@@ -170,7 +170,7 @@
       .top nav a:hover {
         color: var(--text);
       }
-      @media (max-width: 760px) {
+      @media (max-width: 840px) {
         .top nav {
           display: none;
         }
@@ -339,7 +339,7 @@
         color: var(--muted);
       }
 
-      /* Moments */
+      /* Moments and stories */
       .random {
         display: flex;
         flex-wrap: wrap;
@@ -349,7 +349,7 @@
         color: var(--muted);
         font-size: 15px;
       }
-      .moments {
+      .cards {
         list-style: none;
         margin: 0;
         padding: 0;
@@ -357,7 +357,7 @@
         grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
         gap: 14px;
       }
-      .moments a {
+      .cards a {
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -374,29 +374,29 @@
           box-shadow var(--dur) var(--ease-out),
           transform var(--dur) var(--ease-spring);
       }
-      /* A moment lifts towards the pointer, ready to be opened. */
-      .moments a:hover {
+      /* A card lifts towards the pointer, ready to be opened. */
+      .cards a:hover {
         border-color: var(--accent-line);
         background: var(--surface-hover);
         box-shadow: var(--shadow);
         transform: translateY(-3px);
       }
-      .moments a:active {
+      .cards a:active {
         transform: translateY(-1px) scale(0.99);
       }
-      .moments .when {
+      .cards .when {
         color: var(--accent);
         font-family: var(--mono);
         font-weight: 600;
         font-size: 14px;
         font-variant-numeric: tabular-nums;
       }
-      .moments .title {
+      .cards .title {
         font-weight: 650;
         font-size: 17px;
         line-height: 1.3;
       }
-      .moments .blurb {
+      .cards .blurb {
         color: var(--muted);
         font-size: 15px;
         line-height: 1.45;
@@ -527,6 +527,7 @@
         </a>
         <nav aria-label="Sections">
           <a href="#moments">Moments</a>
+          <a href="#stories">Stories</a>
           <a href="#features">Features</a>
           <a href="#run">Run it yourself</a>
           <a href="#credits">Credits</a>
@@ -575,7 +576,7 @@
             <a class="button primary" href="app/#random">Random moment</a>
             <span>One of a hundred, from every part of the world.</span>
           </p>
-          <ul class="moments">
+          <ul class="cards">
             <li>
               <a href="app/#v=1.6650,22.6639,1.40&p=41.90000,12.50000&t=-249998050&l=deeptime">
                 <span class="when">250 million years ago</span>
@@ -685,6 +686,242 @@
                 <span class="title">Apollo 11 lifts off</span>
                 <span class="blurb"
                   >See the weather at Kennedy Space Center on launch morning.</span
+                >
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="stories">
+        <div class="wrap">
+          <h2>Stories</h2>
+          <p class="intro">
+            Each story tells a part of history step by step on the globe, with the borders of the
+            time, a text, pictures and articles to read further. They are listed by when they start.
+          </p>
+          <ul class="cards">
+            <li>
+              <a href="app/#story=bantu">
+                <span class="when">About 3000 BCE to the present</span>
+                <span class="title">The spread of the Bantu-speaking peoples</span>
+                <span class="blurb"
+                  >How farming families and their languages spread from one corner of West Africa
+                  over a third of the continent, whom they met, and what they built.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=polynesia">
+                <span class="when">About 3000 BCE to the present</span>
+                <span class="title">The Polynesian migrations</span>
+                <span class="blurb"
+                  >How people in sailing canoes found and settled nearly every island of the
+                  Pacific, how we know, and what came after.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=bronze-age-collapse">
+                <span class="when">About 1250 to 750 BCE</span>
+                <span class="title">The Bronze Age collapse</span>
+                <span class="blurb"
+                  >How the palaces and empires of the eastern Mediterranean fell within a few
+                  decades, what the people who lived through it wrote, and what grew up
+                  afterwards.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=qin">
+                <span class="when">361 to 206 BCE</span>
+                <span class="title">The rise of the Qin dynasty</span>
+                <span class="blurb"
+                  >How one of seven warring states conquered the rest and made the first Chinese
+                  empire, what its people paid for it, and why it fell within 15 years.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=alexander">
+                <span class="when">359 to 301 BCE</span>
+                <span class="title">Alexander’s conquests</span>
+                <span class="blurb"
+                  >How Macedon grew from a kingdom on the edge of Greece into an empire reaching
+                  India, and how it came apart.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=sulla">
+                <span class="when">105 to 70 BCE</span>
+                <span class="title">Sulla’s civil wars</span>
+                <span class="blurb"
+                  >How a Roman general turned his army on Rome, had his opponents killed by
+                  published list and rewrote the constitution.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=caesar">
+                <span class="when">60 to 27 BCE</span>
+                <span class="title">Caesar’s civil war</span>
+                <span class="blurb"
+                  >How the rivalry of Caesar and Pompey became a war across the Mediterranean, and
+                  how the Roman Republic came under one man’s rule.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=han-fall">
+                <span class="when">157 to 280</span>
+                <span class="title">The fall of the Han dynasty</span>
+                <span class="blurb"
+                  >How one of the largest empires in the world broke apart through court feuds,
+                  epidemics, rebellion and war, and how it was joined together again.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=rome">
+                <span class="when">165 to 1453</span>
+                <span class="title">The fall of the Roman Empire</span>
+                <span class="blurb"
+                  >How plague, civil war, invasion and lost taxes broke up the Roman Empire in the
+                  west, why its eastern half lasted a thousand years longer, and what changed for
+                  those who lived through it.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=black-death">
+                <span class="when">1338 to 1894</span>
+                <span class="title">The Black Death</span>
+                <span class="blurb"
+                  >How plague spread from Central Asia across western Asia, North Africa and Europe,
+                  how people responded, and how it changed the lives of those who survived.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=slave-trade">
+                <span class="when">1441 to 1888</span>
+                <span class="title">The Atlantic slave trade</span>
+                <span class="blurb"
+                  >How European merchants shipped 12.5 million enslaved Africans across the
+                  Atlantic, how enslaved people resisted, and how the trade ended.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=sengoku">
+                <span class="when">1467 to 1638</span>
+                <span class="title">The end of the Sengoku period</span>
+                <span class="blurb"
+                  >How three warlords ended a century of civil war in Japan, what it cost at home
+                  and in Korea, and how the peace that followed was kept.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=mughals">
+                <span class="when">1494 to 1707</span>
+                <span class="title">The Mughal conquest of India</span>
+                <span class="blurb"
+                  >How a prince who had lost his own kingdom founded an empire in India, how his son
+                  lost it, and how his grandson Akbar made it last.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=silver">
+                <span class="when">1526 to the present</span>
+                <span class="title">Silver and the first global economy</span>
+                <span class="blurb"
+                  >How silver from the Andes, Mexico and Japan paid for the goods of China and tied
+                  the continents into one trade, and what it cost those who mined it.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=industry">
+                <span class="when">1709 to the present</span>
+                <span class="title">The Industrial Revolution</span>
+                <span class="blurb"
+                  >How coal, steam and machines changed the way people work and live, and who bore
+                  the cost, from the English Midlands to India, Egypt, Japan and the United
+                  States.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=american-revolution">
+                <span class="when">1763 to 1791</span>
+                <span class="title">The American Revolution</span>
+                <span class="blurb"
+                  >How a quarrel over taxes became a war for independence, who fought on each side,
+                  and what it meant for enslaved people, Native nations and Loyalists.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=latin-america">
+                <span class="when">1780 to 1830</span>
+                <span class="title">The Latin American wars of independence</span>
+                <span class="blurb"
+                  >How Spain and Portugal lost their empires on the American mainland, who did the
+                  fighting, and what changed for those who had been conquered or enslaved.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=haiti">
+                <span class="when">1789 to 1838</span>
+                <span class="title">The Haitian Revolution</span>
+                <span class="blurb"
+                  >How enslaved people in the richest colony of France freed themselves, defeated
+                  three European armies and founded a state, and how they were made to pay for
+                  it.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=civil-war-prelude">
+                <span class="when">1820 to 1861</span>
+                <span class="title">The road to the American Civil War</span>
+                <span class="blurb"
+                  >How slavery divided the United States as the country grew, how enslaved people
+                  and abolitionists fought it, and why eleven states left.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=votes-for-women">
+                <span class="when">1848 to the present</span>
+                <span class="title">Votes for women</span>
+                <span class="blurb"
+                  >How women won the vote around the world, from a chapel in New York State to New
+                  Zealand, Finland, India and Switzerland, and who was still left out.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=civil-rights">
+                <span class="when">1896 to 1971</span>
+                <span class="title">The civil rights movement</span>
+                <span class="blurb"
+                  >How Black Americans and their allies fought racial segregation and won equal
+                  rights in law, and the violence they faced.</span
+                >
+              </a>
+            </li>
+            <li>
+              <a href="app/#story=great-migration">
+                <span class="when">1910 to the present</span>
+                <span class="title">The Great Migration</span>
+                <span class="blurb"
+                  >How six million Black Americans left the South for the cities of the North and
+                  West, why they went, what they met there, and how the country changed.</span
                 >
               </a>
             </li>

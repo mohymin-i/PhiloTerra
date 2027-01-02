@@ -9,8 +9,9 @@ import type { Story } from './types'
 export const POLYNESIA: Story = {
   id: 'polynesia',
   title: 'The Polynesian migrations',
+  dates: 'About 3000 BCE to the present',
   blurb:
-    'How people in sailing canoes found and settled nearly every island of the Pacific, how we know, and what came after. About 3000 BCE to the present.',
+    'How people in sailing canoes found and settled nearly every island of the Pacific, how we know, and what came after.',
   key: {
     settlement: 'Island or place settled',
     event: 'Find or event',

@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const BLACK_DEATH: Story = {
   id: 'black-death',
   title: 'The Black Death',
+  dates: '1338 to 1894',
   blurb:
-    'How plague spread from Central Asia across western Asia, North Africa and Europe, how people responded, and how it changed the lives of those who survived. 1338 to 1894.',
+    'How plague spread from Central Asia across western Asia, North Africa and Europe, how people responded, and how it changed the lives of those who survived.',
   key: {
     outbreak: 'Place the plague reached in this step',
     killing: 'Massacre of Jews',

@@ -8,8 +8,9 @@ import type { Story } from './types'
 export const AMERICAN_REVOLUTION: Story = {
   id: 'american-revolution',
   title: 'The American Revolution',
+  dates: '1763 to 1791',
   blurb:
-    'How a quarrel over taxes became a war for independence, who fought on each side, and what it meant for enslaved people, Native nations and Loyalists. 1763 to 1791.',
+    'How a quarrel over taxes became a war for independence, who fought on each side, and what it meant for enslaved people, Native nations and Loyalists.',
   key: {
     battle: 'Battle',
     siege: 'Siege or captured city',

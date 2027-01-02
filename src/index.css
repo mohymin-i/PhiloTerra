@@ -1047,7 +1047,6 @@ button.primary.surprise {
   }
   /* backdrop-filter would make these the containing block for the fixed lists. */
   .explore-menu,
-  .stories-menu,
   .layer-menu {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -2449,6 +2448,38 @@ select option {
     transform: translateY(40px);
     opacity: 0;
   }
+}
+
+/* The Stories dialog: a card for each story, as many across as fit. */
+.stories-dialog {
+  width: min(1000px, calc(100vw - 2 * var(--gutter)));
+}
+.stories-intro {
+  margin: 12px 0;
+}
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.story-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.story-grid .story-date {
+  color: var(--muted);
+}
+.story-grid .story-title {
+  font-weight: 600;
 }
 
 /* Dialog sections (DialogSection), and Settings' rows: a name and what it does beside its control. */

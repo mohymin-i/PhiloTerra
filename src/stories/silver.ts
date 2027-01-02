@@ -9,8 +9,9 @@ import type { Story } from './types'
 export const SILVER: Story = {
   id: 'silver',
   title: 'Silver and the first global economy',
+  dates: '1526 to the present',
   blurb:
-    'How silver from the Andes, Mexico and Japan paid for the goods of China and tied the continents into one trade, and what it cost those who mined it. 1526 to the present.',
+    'How silver from the Andes, Mexico and Japan paid for the goods of China and tied the continents into one trade, and what it cost those who mined it.',
   key: {
     battle: 'Killing, battle or revolt',
     killing: 'Killing, battle or revolt',

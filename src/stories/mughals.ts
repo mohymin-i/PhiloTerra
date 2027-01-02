@@ -7,8 +7,9 @@ import type { Story } from './types'
 export const MUGHALS: Story = {
   id: 'mughals',
   title: 'The Mughal conquest of India',
+  dates: '1494 to 1707',
   blurb:
-    'How a prince who had lost his own kingdom founded an empire in India, how his son lost it, and how his grandson Akbar made it last. 1494 to 1707.',
+    'How a prince who had lost his own kingdom founded an empire in India, how his son lost it, and how his grandson Akbar made it last.',
   follows: ['Mughal Empire'],
   key: {
     city: 'City',

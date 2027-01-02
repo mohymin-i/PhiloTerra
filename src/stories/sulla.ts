@@ -13,8 +13,9 @@ const bc = (year: number, through = 0) => 1 - year + through
 export const SULLA: Story = {
   id: 'sulla',
   title: 'Sulla’s civil wars',
+  dates: '105 to 70 BCE',
   blurb:
-    'How a Roman general turned his army on Rome, had his opponents killed by published list and rewrote the constitution. 105 to 70 BCE.',
+    'How a Roman general turned his army on Rome, had his opponents killed by published list and rewrote the constitution.',
   key: {
     battle: 'Battle or siege',
     siege: 'Battle or siege',

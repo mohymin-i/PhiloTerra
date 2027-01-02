@@ -9,8 +9,9 @@ import type { Story } from './types'
 export const SLAVE_TRADE: Story = {
   id: 'slave-trade',
   title: 'The Atlantic slave trade',
+  dates: '1441 to 1888',
   blurb:
-    'How European merchants shipped 12.5 million enslaved Africans across the Atlantic, how enslaved people resisted, and how the trade ended. 1441 to 1888.',
+    'How European merchants shipped 12.5 million enslaved Africans across the Atlantic, how enslaved people resisted, and how the trade ended.',
   key: { city: 'Port or other place', event: 'Event', killing: 'Mass killing' },
   routeNote: 'The lines show typical sailing routes, and are approximate.',
   peopleNote:
