@@ -911,6 +911,13 @@ const TRIMS: Trim[] = [
     until: bc(323),
     only: [['Nanda Empire', bc(323)]],
   },
+  // The Successors, before Alexander died
+  ...['Kingdom of Lysimachus', 'Laomedon', 'Perdiccas'].map((name) => ({
+    name,
+    from: bc(323),
+    until: ALEXANDERS_DEATH,
+    only: null,
+  })),
 ]
 
 const RENAMES: Rename[] = [

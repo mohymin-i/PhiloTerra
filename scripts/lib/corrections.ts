@@ -79,7 +79,8 @@ export interface Trim {
   name: string
   from: When
   until: When
-  only: Area
+  /** Null when the state wasn't there yet, or any more: its records are left out. */
+  only: Area | null
 }
 
 /** What to say about a polity Cliopatria has no record of. */
@@ -287,6 +288,10 @@ export function correct(
     const inIt = (r: Row) => r.name === name && a <= r.from && r.until <= b
     rows = splitAt(rows, [a, b], (r) => r.name === name)
     if (!rows.some(inIt)) throw new Error(`${name} (${from} to ${until}): no record to trim`)
+    if (!only) {
+      rows = rows.filter((r) => !inIt(r))
+      continue
+    }
     const shape = multi(areaOf(only))
     rows = rows.map((r) => (inIt(r) ? { ...r, only: shape } : r))
   }

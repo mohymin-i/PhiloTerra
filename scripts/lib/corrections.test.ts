@@ -66,6 +66,8 @@ describe('corrections of Cliopatria', () => {
     const { rows } = fix([row('A', 0, 10), row('B', 0, 10, 5)], { trims })
     expect(spans(rows)).toEqual(['A 0–2', 'A 2–4', 'A 4–10', 'B 0–10'])
     expect(rows.filter((r) => r.only).map((r) => r.from)).toEqual([2])
+    const gone = fix([row('A', 0, 10)], { trims: [{ ...trims[0], only: null }] })
+    expect(spans(gone.rows)).toEqual(['A 0–2', 'A 4–10'])
     const missing = [{ ...trims[0], name: 'C' }]
     expect(() => fix([row('B', 0, 10)], { trims: missing })).toThrow('no record to trim')
   })
