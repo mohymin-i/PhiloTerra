@@ -1,13 +1,20 @@
 /** A story: a series of events told as steps on the globe, each with its moment, view and text. */
 
-/** `outbreak` is a place an epidemic reached, `killing` one where people were killed or attacked. */
-export type PlaceKind = 'battle' | 'siege' | 'outbreak' | 'killing' | 'city' | 'event'
+/**
+ * `outbreak` is a place an epidemic reached, `killing` one where people were killed or attacked,
+ * `settlement` one that people on the move settled.
+ */
+export type PlaceKind =
+  'battle' | 'siege' | 'outbreak' | 'killing' | 'city' | 'settlement' | 'event'
+
+/** The kinds of place that stay on the map after their step, where a story `lingers`. */
+export const staysOn = (kind: PlaceKind) => kind === 'outbreak' || kind === 'settlement'
 
 /** What a place's dot stands for: the kinds that did harm share a colour. */
 export type DotKind = 'harm' | 'city' | 'event'
 
 export const dotOf = (kind: PlaceKind): DotKind =>
-  kind === 'city' || kind === 'event' ? kind : 'harm'
+  kind === 'settlement' ? 'city' : kind === 'city' || kind === 'event' ? kind : 'harm'
 
 /** Somewhere a step names on the map; a tap shows its note. */
 export interface StoryPlace {
@@ -64,13 +71,16 @@ export interface StoryStep {
   marchOver?: true
   /** Ways followed in this step, each on its own, all at once: ships' crossings, say. */
   routes?: readonly (readonly Stop[])[]
-  /** US states to mark, by name, and what marks them out ("states that …"). */
-  states?: { names: readonly string[]; label: string }
+  /** Of the story's `regions`, those to mark, by name, and what marks them out ("states that …"). */
+  marks?: { names: readonly string[]; label: string }
   /** Countries to mark, by their names in the border maps, and what marks them out ("countries where …"). */
   countries?: { names: readonly string[]; label: string }
   /** False where no land is won, though the borders are redrawn. */
   wins?: false
 }
+
+/** Outlines of today's regions, where the borders show a country as one (public/data/stories/). */
+export type RegionSet = 'us-states' | 'japan'
 
 export interface Story {
   id: string
@@ -80,12 +90,12 @@ export interface Story {
   follows?: readonly string[]
   /** What each kind of place is called in the card's key; kinds may share a name. */
   key: Readonly<Partial<Record<PlaceKind, string>>>
-  /** Outbreaks and routes of earlier steps stay on the map, as smaller dots and lines: what those mean. */
+  /** Outbreaks, settlements and routes of earlier steps stay on the map, as smaller dots and lines: what those mean. */
   lingers?: string
   /** What a circle's size stands for, where places give `people`. */
   peopleNote?: string
-  /** Draws the outlines and names of the US states. */
-  usStates?: true
+  /** Draws the outlines of the US states, with their names, or of Japan's prefectures. */
+  regions?: RegionSet
   /** Whose way the line on the map shows, and how sure it is; for stories with ways. */
   routeNote?: string
   /** Where the last step sends those who want to look round for themselves. */

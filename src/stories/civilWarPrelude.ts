@@ -10,7 +10,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
   title: 'The road to the American Civil War',
   blurb:
     'How slavery divided the United States as the country grew, how enslaved people and abolitionists fought it, and why eleven states left. 1820 to 1861.',
-  usStates: true,
+  regions: 'us-states',
   key: {
     battle: 'Battle',
     killing: 'Killing or violent attack',
@@ -410,7 +410,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
       },
       reading: ['Missouri Compromise', 'Slavery in the United States', 'Tallmadge Amendment'],
       places: ['washington', 'stLouis'],
-      states: {
+      marks: {
         names: [
           'Delaware',
           'Maryland',
@@ -611,7 +611,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
       },
       reading: ['Texas Revolution', 'Battle of the Alamo', 'Texas annexation'],
       places: ['alamo', 'sanJacinto', 'washington'],
-      states: {
+      marks: {
         names: [
           'Delaware',
           'Maryland',
@@ -888,7 +888,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
         'John C. Breckinridge',
       ],
       places: ['springfield', 'washington'],
-      states: {
+      marks: {
         names: [
           'Maine',
           'New Hampshire',
@@ -936,7 +936,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
         'Cornerstone Speech',
       ],
       places: ['charlestonSec', 'montgomery', 'savannah', 'washington'],
-      states: {
+      marks: {
         names: [
           'South Carolina',
           'Mississippi',
@@ -970,7 +970,7 @@ export const CIVIL_WAR_PRELUDE: Story = {
       },
       reading: ['Battle of Fort Sumter', 'Origins of the American Civil War', 'American Civil War'],
       places: ['sumter', 'baltimore', 'richmond', 'washington'],
-      states: {
+      marks: {
         names: [
           'South Carolina',
           'Mississippi',

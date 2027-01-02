@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeoJSONSource, LayerSpecification, Map as MlMap, Popup } from 'maplibre-gl'
 import type { Feature, FeatureCollection } from 'geojson'
 import { MapLayerStatus } from '../components/ui'
-import { loadStoryLand, loadUsStates } from '../data/stories'
+import { loadRegions, loadStoryLand } from '../data/stories'
 import { useBorders } from '../layers/borders/useBorders'
 import { clamp } from '../lib/math'
 import { labelPoint, partArea, polygonParts } from '../lib/polygons'
@@ -24,7 +24,7 @@ import { usePopupOnClick } from '../map/usePopupOnClick'
 import { viewForBounds } from './camera'
 import { PLACE_COLORS } from './placeColors'
 import { useStoryStore } from './store'
-import { dotOf, type Stop, type Story } from './types'
+import { dotOf, staysOn, type RegionSet, type Stop, type Story } from './types'
 
 const AREA_LAYERS = ['story-lit', 'story-lit-hatch', 'story-lit-edge']
 const HATCH = 'story-hatch'
@@ -60,7 +60,7 @@ export function StoryMap({ map, story, step }: { map: MlMap; story: Story; step:
   return (
     <>
       {story.follows && <LandWon map={map} story={story} step={step} />}
-      {story.usStates && <States map={map} story={story} step={step} />}
+      {story.regions && <Regions map={map} story={story} step={step} set={story.regions} />}
       {story.steps.some((s) => s.countries) && <Countries map={map} story={story} step={step} />}
     </>
   )
@@ -76,40 +76,47 @@ function LandWon({ map, story, step }: { map: MlMap; story: Story; step: number 
   return <MapLayerStatus query={land} what="the land won" />
 }
 
-/** The US states' outlines and names, and those the step marks. */
-function States({ map, story, step }: { map: MlMap; story: Story; step: number }) {
-  const query = useQuery('story-us-states', loadUsStates)
-  const states = query.data
-  const names = story.steps[step].states?.names
+interface RegionsProps {
+  map: MlMap
+  story: Story
+  step: number
+  set: RegionSet
+}
+
+/** The regions' outlines, the names of the US states, and the regions the step marks. */
+function Regions({ map, story, step, set }: RegionsProps) {
+  const query = useQuery(`story-regions:${set}`, () => loadRegions(set))
+  const regions = query.data
+  const names = story.steps[step].marks?.names
   useLit(
     map,
     useMemo(
-      () => states?.features.filter((f) => names?.includes(f.properties.name)) ?? [],
-      [states, names],
+      () => regions?.features.filter((f) => names?.includes(f.properties.name)) ?? [],
+      [regions, names],
     ),
   )
   const labels = useMemo(
     () =>
       pointFeatures(
-        (states?.features ?? []).map((f) => {
+        ((set === 'us-states' && regions?.features) || []).map((f) => {
           const parts = polygonParts(f.geometry)
           const [lon, lat] = labelPoint(parts.reduce((a, b) => (partArea(b) > partArea(a) ? b : a)))
           return { lat, lon, name: f.properties.name }
         }),
         ({ name }) => ({ name }),
       ),
-    [states],
+    [set, regions],
   )
-  useGeoJsonLayer(map, 'story-states', states ?? EMPTY, [
+  useGeoJsonLayer(map, 'story-regions', regions ?? EMPTY, [
     {
-      id: 'story-states',
+      id: 'story-regions',
       type: 'line',
       paint: { 'line-color': '#6b5a48', 'line-width': 1, 'line-opacity': 0.6 },
     },
   ])
-  useGeoJsonLayer(map, 'story-state-names', labels, [
+  useGeoJsonLayer(map, 'story-region-names', labels, [
     {
-      id: 'story-state-names',
+      id: 'story-region-names',
       type: 'symbol',
       layout: {
         'text-field': ['get', 'name'],
@@ -120,7 +127,7 @@ function States({ map, story, step }: { map: MlMap; story: Story; step: number }
       paint: { 'text-color': '#4f4336', 'text-halo-color': '#fff8e6', 'text-halo-width': 1.5 },
     },
   ])
-  return <MapLayerStatus query={query} what="the states" />
+  return <MapLayerStatus query={query} what="the regions" />
 }
 
 /** The countries the step marks, as the borders of its moment have them. */
@@ -438,8 +445,8 @@ function usePlaces(map: MlMap, story: Story, step: number) {
     const ids = new Set(story.steps.slice(0, step).flatMap((s) => s.places))
     const places = [...ids].filter((id) => !now.includes(id)).map((id) => story.places[id])
     return pointFeatures(
-      places.filter((p) => p.kind === 'outbreak'),
-      () => ({}),
+      places.filter((p) => staysOn(p.kind)),
+      ({ kind }) => ({ dot: dotOf(kind) }),
     )
   }, [story, step, now])
   useGeoJsonLayer(map, 'story-earlier', earlier, [
@@ -448,7 +455,12 @@ function usePlaces(map: MlMap, story: Story, step: number) {
       type: 'circle',
       paint: {
         'circle-radius': 4,
-        'circle-color': PLACE_COLORS.harm,
+        'circle-color': [
+          'case',
+          ['==', ['get', 'dot'], 'harm'],
+          PLACE_COLORS.harm,
+          PLACE_COLORS.city,
+        ] as never,
         'circle-opacity': 0.75,
         'circle-stroke-color': '#2e2110',
         'circle-stroke-width': 1,
