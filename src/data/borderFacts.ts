@@ -190,14 +190,31 @@ Port-au-Prince 18.55 -72.3: 1780 First French colonial empire; 1830 Republic of 
 Panama City 9.05 -79.5: 1825 Gran Colombia; 1890 Republic of Colombia; 1920 Republic of Panama
 Gamboa 9.12 -79.7: 1950 United States of America; 1990 Republic of Panama
 Stanley -51.69 -57.86: 1900 British Colonial Empire; 1982-05-01 Argentine Republic; 1990 British Colonial Empire
-Bogota 4.65 -74.1: 1700 Spanish Empire; 1825 Gran Colombia; 1840 Republic of New Granada; 1950 Republic of Colombia
-Caracas 10.48 -66.9: 1825 Gran Colombia; 1900 Venezuela
-Cusco -13.53 -71.97: 1500 Inca Empire; 1700 Spanish Empire; 1900 Republic of Peru
+Bogota 4.65 -74.1: 1700 Spanish Empire; 1817 Spanish Empire; 1819-10-01 New Granada; 1825 Gran Colombia; 1840 Republic of New Granada; 1950 Republic of Colombia
+Caracas 10.48 -66.9: 1812-03-01 Republic of Venezuela; 1813 Spanish Empire; 1813-10-01 Republic of Venezuela; 1816 Spanish Empire; 1825 Gran Colombia; 1900 Venezuela
+Cusco -13.53 -71.97: 1500 Inca Empire; 1700 Spanish Empire; 1823 Spanish Empire; 1825 Republic of Peru; 1900 Republic of Peru
 Lima -12.05 -77: 1700 Spanish Empire; 1838 Peru-Bolivian Confederation; 1882 Republic of Chile; 1950 Republic of Peru
 La Paz -16.5 -68.15: 1830 Bolivia; 1950 Bolivia
 Antofagasta -23.6 -70.3: 1870 Bolivia; 1900 Republic of Chile
 Buenos Aires -34.62 -58.45: 1790 Spanish Empire; 1820 Río de la Plata; 1900 Argentine Republic
 Montevideo -34.87 -56.15: 1825 Empire of Brazil; 1900 Oriental Republic of Uruguay
 Rio de Janeiro -22.9 -43.3: 1700 Portuguese Empire; 1850 Empire of Brazil; 1900 Brazilian Republic
+Hattusa 40.02 34.62: 1250 BCE Hittites; 1190 BCE Hittites; 1170 BCE no one
+Xianyang 34.35 108.72: 360 BCE Qin; 300 BCE Qin; 210 BCE Qin Dynasty
+Daliang 34.8 114.31: 360 BCE Wei; 230 BCE Wei; 224 BCE Qin
+Handan 36.6 114.48: 360 BCE Zhao; 230 BCE Zhao; 227 BCE Qin
+Xinzheng 34.4 113.73: 360 BCE Han; 228 BCE Qin
+Ying 30.42 112.18: 360 BCE Chu; 260 BCE Qin
+Linzi 36.83 118.3: 360 BCE Qi; 222 BCE Qi; 220 BCE Qin Dynasty
+Jicheng 39.9 116.38: 360 BCE Yan; 228 BCE Yan; 225 BCE Qin
+Panyu 23.13 113.26: 220 BCE no one; 212 BCE Qin Dynasty; 205 BCE Nanyue
+Jianye 32.06 118.78: 200 Han Dynasty; 221 Eastern Wu; 279 Eastern Wu; 281 Western Jin
+Hampi 15.33 76.46: 1526 Vijayanagara Empire; 1560 Vijayanagara Empire
+Gaur 24.9 88.1: 1540 Sur Empire; 1560 Sultanate of Bengal; 1577 Mughal Empire
+Agra 27.2 78: 1525 Lodi Dynasty; 1527 Mughal Empire; 1541 Sur Empire; 1557 Mughal Empire
+Santo Domingo 18.55 -69.95: 1799 Spanish Empire; 1801-06-01 Saint-Domingue; 1802-06-01 French Consulate; 1810 Spanish Empire; 1823 Republic of Haiti
+Cap-Haitien 19.7 -72.2: 1790 First French colonial empire; 1810 Kingdom of Haiti; 1821 Republic of Haiti
+Quito -0.2 -78.5: 1809 Spanish Empire; 1821-12-01 Spanish Empire; 1822-08-01 Gran Colombia
+Santiago -33.45 -70.66: 1809 Spanish Empire; 1816 Spanish Empire; 1817-06-01 Republic of Chile
 Asuncion -25.3 -57.6: 1850 Paraguay
 `

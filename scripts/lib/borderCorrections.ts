@@ -895,6 +895,8 @@ const portuguese = inTurn(PORTUGUESE_REGIMES)
 const swiss = inTurn(SWISS_REGIMES)
 
 const TRIMS: Trim[] = [
+  // The Hittite empire didn't outlive its capital, abandoned about 1180 BCE
+  { name: 'Hittites', from: bc(1180), until: bc(1151) + 1, only: null },
   {
     name: 'Achaemenid Empire',
     from: month(331, 11),
@@ -924,6 +926,13 @@ const TRIMS: Trim[] = [
 ]
 
 const RENAMES: Rename[] = [
+  // Cliopatria has the names of Wei, round Daliang, and its northern neighbour Zhao the wrong way
+  // round ('State of Zhao' gets its short name back in `respelled`)
+  { name: 'Wei', to: 'State of Zhao', from: bc(404), until: bc(222) },
+  { name: 'Zhao', to: 'Wei', from: bc(404), until: bc(225) },
+  { name: 'Qin', to: 'Qin Dynasty', from: bc(221), until: bc(218) },
+  // Babur's Kabul was already the Mughals' when he won Delhi
+  { name: 'Timurid Empire', to: 'Mughal Empire', from: 1526, until: 1529 },
   // The ancient world
   { name: 'Assyrian Egypt', to: 'Neo-Assyrian Empire', from: bc(650), until: bc(615) },
   { name: 'Ptolemaic Kingdom', to: 'Macedonian Empire', from: bc(331), until: bc(323) },
@@ -1683,6 +1692,99 @@ const ARKANSAS: Area = { outline: [
   [-89.7, 36], [-89.5, 36.6],
 ] }
 const HOLDS: Hold[] = [
+  // Qin took Zhao in 228 BCE, before Wei, and Jin took Wu in the spring of 280
+  { shape: [['Wei', bc(230)]], as: 'Qin', from: bc(228), until: bc(222) },
+  // …Hattusa fell about 1180 BCE, and princes of its royal house kept Carchemish (see TRIMS)
+  { shape: [['Neo-Hittite states', bc(1120)]], from: bc(1180), until: bc(1150) },
+  // The outlines of the ancient world are rough, and leave capitals out of their own states
+  { shape: box(33, 39.2, 37, 41), as: 'Hittites', from: bc(1300), until: bc(1180) },
+  { shape: box(106.5, 33.8, 110.2, 35.6), as: 'Qin', from: bc(404), until: bc(221) },
+  { shape: box(113.6, 36.1, 115.6, 37.6), as: 'State of Zhao', from: bc(404), until: bc(228) },
+  { shape: box(113.6, 36.1, 115.6, 37.6), as: 'Qin', from: bc(228), until: bc(221) },
+  { shape: box(114, 34.4, 115, 35.6), as: 'Wei', from: bc(404), until: bc(225) },
+  { shape: box(114, 34.4, 115, 35.6), as: 'Qin', from: bc(225), until: bc(221) },
+  { shape: box(112.8, 33.7, 114, 34.7), as: 'Han', from: bc(375), until: bc(230) },
+  { shape: box(112.8, 33.7, 114, 34.7), as: 'Qin', from: bc(230), until: bc(221) },
+  { shape: box(115.7, 39.2, 117.5, 40.4), as: 'Yan', from: bc(404), until: bc(226) },
+  { shape: box(115.7, 39.2, 117.5, 40.4), as: 'Qin', from: bc(226), until: bc(221) },
+  { shape: box(110.5, 29.5, 112.9, 32), as: 'Qin', from: bc(278), until: bc(221) },
+  // Qi fell in 221 BCE, which made the king of Qin emperor; the far south was taken by 214
+  { shape: [['Qi', bc(230)]], as: 'Qin Dynasty', from: bc(221), until: bc(218) },
+  { shape: [['Qin Dynasty', bc(209)]], from: bc(214), until: bc(209) },
+  // …Wu held the middle Yangtze and the far south when the Han fell
+  { shape: [['Eastern Wu', 250]], from: 220, until: 222 },
+  { shape: [['Western Jin', 285]], from: 280.3, until: 283 },
+  // India: Vijayanagara, whose outline Cliopatria spoils after 1533 so that its governors at Madurai
+  // seem to hold all of it, and Bengal, independent again from 1554 until Akbar's generals took it
+  { shape: [['Vijayanagara Empire', 1530]], from: 1534, until: 1572 },
+  { shape: [['Sultanate of Bengal', 1530]], from: 1554, until: '1576-07-22' },
+  // Hispaniola: the Spanish east under Toussaint Louverture, then under the French army; Haiti
+  // split in two from 1807 to 1820
+  {
+    shape: [['Spanish Empire', 1801]],
+    as: 'Saint-Domingue',
+    from: '1801-01-26',
+    until: '1802-02-20',
+    only: box(-71.9, 17.4, -68.2, 20.1),
+  },
+  {
+    shape: [['Spanish Empire', 1801]],
+    as: 'French Consulate',
+    from: '1802-02-20',
+    until: 1803,
+    only: box(-71.9, 17.4, -68.2, 20.1),
+  },
+  {
+    shape: [['Republic of Haiti', 1810]],
+    as: 'Kingdom of Haiti',
+    from: '1807-02-17',
+    until: '1820-10-20',
+    only: {
+      outline: [
+        [-73.6, 20.2],
+        [-71.4, 20.2],
+        [-71.4, 18.95],
+        [-72.2, 18.95],
+        [-72.75, 19.05],
+        [-73.6, 19.4],
+        [-73.6, 20.2],
+      ],
+    },
+  },
+  // Spanish America: Spain won back New Granada in 1816 and lost it at Boyacá; the insurgents of
+  // Mexico held only scattered hills after Morelos was shot; Chile was free from Chacabuco on; Quito
+  // fell at Pichincha; the viceroy held Peru's highlands until Ayacucho, and Upper Peru into 1825
+  { shape: [['New Granada', 1817]], as: 'Spanish Empire', from: '1816-05-06', until: '1819-08-10' },
+  { shape: [['Mexicans', 1817]], as: 'Spanish Empire', from: 1816, until: 1820 },
+  { shape: [['Republic of Chile', 1820]], from: '1817-02-12', until: '1818-02-12' },
+  { shape: [['Republic of Venezuela', 1811]], from: 1812, until: '1812-07-25' },
+  { shape: [['Republic of Venezuela', 1814]], from: '1813-08-06', until: 1814 },
+  {
+    shape: [['Republic of Ecuador', 1835]],
+    as: 'Spanish Empire',
+    from: '1821-06-24',
+    until: '1822-05-24',
+  },
+  { shape: [['Bolivia', 1826]], as: 'Spanish Empire', from: 1824, until: '1825-04-02' },
+  {
+    shape: [['Republic of Peru', 1828]],
+    as: 'Spanish Empire',
+    from: '1821-07-28',
+    until: '1824-12-09',
+    only: {
+      outline: [
+        [-76.1, -10.4],
+        [-75.9, -12.3],
+        [-75.2, -13.6],
+        [-75.5, -15.6],
+        [-74, -17],
+        [-71.5, -19],
+        [-69, -19],
+        [-67.5, -10.4],
+        [-76.1, -10.4],
+      ],
+    },
+  },
   // The United States: Virginia, Arkansas, North Carolina and Tennessee seceded two to four months
   // after the Confederacy was formed
   ...(
@@ -3755,6 +3857,8 @@ export const CORRECTIONS: Corrections = {
     },
   ],
   added: {
+    'State of Zhao': { wiki: 'Zhao (state)' },
+    'Kingdom of Haiti': { wiki: 'Kingdom of Haiti' },
     'Electorate of Bavaria': { wiki: 'Electorate of Bavaria' },
     'British Occupation Zone': { wiki: 'British occupation zone in Germany' },
     'American Occupation Zone': { wiki: 'American occupation zone in Germany' },
@@ -3852,6 +3956,7 @@ export const CORRECTIONS: Corrections = {
     'Free State of Fiume': { wiki: 'Free State of Fiume' },
   },
   respelled: {
+    'State of Zhao': { name: 'Zhao' },
     Taliban: { name: 'Islamic Emirate of Afghanistan' },
     'Federated Republic of Germany': { name: 'Germany' },
     'Republic of Brazil': { name: 'Federative Republic of Brazil' },
