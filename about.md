@@ -59,5 +59,6 @@ A map you can read through time. At any spot on the globe you should be able to:
 2. **Accounts:** optional sign-in with an email address, so saved Wikipedia articles and a notepad
    follow you to every device (in progress: built, to be released once tried on a real Firebase
    project).
-3. **Guided tours** through places and moments, once everything else is in place.
+3. **Stories**, guided tours through a series of events on the globe. The first, Alexander's conquests,
+   is there; more will follow.
 4. **Native apps** for iOS and Android.
