@@ -535,6 +535,9 @@ const taken = (when: number, ...satrapies: (keyof typeof SATRAPIES)[]): Hold[] =
     until: bc(326),
     only: SATRAPIES[name],
   }))
+/** Asia Minor, and Greece across the Aegean from it, which Mithridates of Pontus held for a while. */
+const ASIA_MINOR = box(25.9, 35.8, 41, 42.3)
+const AEGEAN_GREECE = box(20, 35.8, 25.9, 41.5)
 /** When Alexander died: 11 June 323 BCE in the Julian calendar. */
 const ALEXANDERS_DEATH = month(323, 6.4)
 
@@ -1656,6 +1659,46 @@ const CANADA: Rename[] = [
 const HOLDS: Hold[] = [
   // The ancient world: Egypt until Actium's aftermath, and Italy after its last emperor
   { shape: [['Ptolemaic Kingdom', bc(36)]], from: bc(31), until: bc(30) },
+  // …Mithridates' war with Rome: Asia Minor overrun early in 88, central Greece that autumn, which
+  // Sulla won back in 86; the rest returned by the treaty of Dardanus. Cliopatria leaves it all
+  // with Pontus from 87 to 77.
+  {
+    shape: [['Kingdom of Pontus', bc(87)]],
+    from: month(88, 3),
+    until: bc(87),
+    only: ASIA_MINOR,
+  },
+  {
+    shape: [['Kingdom of Pontus', bc(87)]],
+    from: month(88, 10),
+    until: bc(87),
+    only: AEGEAN_GREECE,
+  },
+  {
+    shape: [
+      ['Roman Republic', bc(77)],
+      ['Greek City-States', bc(91)],
+    ],
+    as: 'Roman Republic',
+    from: month(86, 11),
+    until: bc(77),
+    only: AEGEAN_GREECE,
+  },
+  ...(['Roman Republic', 'Kingdom of Bithynia', 'Kingdom of Cappadocia', 'Galatia'] as const).map(
+    (name): Hold => ({
+      shape: [[name, bc(77)]],
+      from: month(85, 9),
+      until: bc(77),
+      only: ASIA_MINOR,
+    }),
+  ),
+  // …and Massalia, an ally until Caesar's army took it
+  {
+    shape: [['Roman Republic', bc(46)]],
+    from: month(49, 10),
+    until: bc(46),
+    only: box(4, 42.8, 7.6, 44.2),
+  },
   { shape: [['Twenty-sixth Dynasty of Egypt', bc(540)]], from: bc(530), until: bc(525) },
   { shape: [['Kingdom of Judah', bc(750)]], from: bc(700), until: bc(587) },
   { shape: ROME, as: 'Roman Kingdom', from: bc(753), until: bc(509) },

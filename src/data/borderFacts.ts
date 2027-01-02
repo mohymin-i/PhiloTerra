@@ -15,11 +15,13 @@ Babylon 32.54 44.42: 1750 BCE Babylonia; 560 BCE Neo-Babylonian Empire; 400 BCE 
 Persepolis 29.93 52.89: 480 BCE Achaemenid Empire; 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire; 400 Sasanian Empire; 1600 Safavid Dynasty
 Tehran 35.69 51.39: 1850 Qajar Dynasty; 1944 Pahlavi Dynasty; 1970 Pahlavi Dynasty; 1980 Islamic Republic of Iran
 Kabul 34.53 69.17: 1930 Kingdom of Afghanistan; 1975 Republic of Afghanistan; 1985 Democratic Republic of Afghanistan; 1994 Islamic State of Afghanistan; 1999 Islamic Emirate of Afghanistan
-Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 323 BCE League of Corinth; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
+Athens 37.98 23.73: 440 BCE Delian League; 330 BCE League of Corinth; 323 BCE League of Corinth; 87 BCE Kingdom of Pontus; 85 BCE Roman Republic; 100 Roman Empire; 1000 Byzantine Empire; 1700 Ottoman Empire; 1850 Kingdom of Greece; 1930 Second Hellenic Republic; 1943 Kingdom of Italy; 1960 Kingdom of Greece; 1970 Greek junta; 1990 Third Hellenic Republic
 Pella 40.76 22.52: 350 BCE Kingdom of Macedon; 330 BCE Macedonian Empire
 Amphipolis 40.82 23.84: 356 BCE Kingdom of Macedon; 335 BCE Macedonian Empire
 Olynthus 40.3 23.35: 349 BCE Greek City-States; 347 BCE Kingdom of Macedon
 Sardis 38.49 28.04: 334 BCE Achaemenid Empire; 333 BCE Macedonian Empire
+Ephesus 37.94 27.34: 90 BCE Roman Republic; 87 BCE Kingdom of Pontus; 84 BCE Roman Republic; 70 BCE Roman Republic
+Nicomedia 40.77 29.9: 90 BCE Kingdom of Bithynia; 87 BCE Kingdom of Pontus; 84 BCE Kingdom of Bithynia
 Tarsus 36.92 34.9: 333 BCE Achaemenid Empire; 332 BCE Macedonian Empire
 Tyre 33.27 35.2: 332 BCE Achaemenid Empire; 331 BCE Macedonian Empire; 323 BCE Macedonian Empire
 Ecbatana 34.8 48.52: 330 BCE Achaemenid Empire; 329 BCE Macedonian Empire
