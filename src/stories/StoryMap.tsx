@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeoJSONSource, LayerSpecification, Map as MlMap, Popup } from 'maplibre-gl'
 import type { Feature, FeatureCollection } from 'geojson'
 import { MapLayerStatus } from '../components/ui'
@@ -24,6 +24,7 @@ import type { Stop, Story } from './types'
 
 const AREA_LAYERS = ['story-gained', 'story-gained-hatch', 'story-gained-edge']
 const HATCH = 'story-hatch'
+const ARROW = 'story-arrow'
 const PLACES_HIT = `${INTERACTIVE_PREFIX}story-places`
 const GOLD = '#f2b705'
 /** How long the army's line takes to reach the step's last stop. */
@@ -215,7 +216,49 @@ function partOf(stops: readonly Stop[], share: number): Stop[] {
   return out
 }
 
-/** The army's way: faint up to this step, and drawn on through it. */
+/** An arrowhead pointing right, which the map turns along the line it sits on. */
+function arrow() {
+  const size = 40
+  const data = new Uint8Array(size * size * 4)
+  // How far inside the arrowhead a point is, in px: its notched back, then its two sides.
+  const inside = (x: number, y: number) => {
+    const off = Math.abs(y - size / 2)
+    return Math.min(x - 6 - Math.max(0, 7 - off * 0.55), (36 - x) * 0.47 - off * 0.88)
+  }
+  const [line, edge] = [
+    [156, 28, 54],
+    [255, 248, 230],
+  ]
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = inside(x + 0.5, y + 0.5)
+      if (d <= -3) continue
+      const alpha = Math.min(1, d + 3)
+      const share = Math.min(1, Math.max(0, d + 0.5))
+      const color = line.map((c, i) => Math.round(c * share + edge[i] * (1 - share)))
+      data.set([...color, Math.round(alpha * 255)], (y * size + x) * 4)
+    }
+  return { width: size, height: size, data }
+}
+
+/** Arrowheads along a way, showing which way the army went. */
+const arrowLayer = (id: string, size: number, spacing: number, opacity: number) => ({
+  id,
+  type: 'symbol' as const,
+  layout: {
+    'symbol-placement': 'line' as const,
+    'symbol-spacing': spacing,
+    'icon-image': ARROW,
+    'icon-size': size,
+    'icon-rotation-alignment': 'map' as const,
+    // Always drawn, and never in the way of a name.
+    'icon-allow-overlap': true,
+    'icon-ignore-placement': true,
+  },
+  paint: { 'icon-opacity': opacity },
+})
+
+/** The army's way: faint up to this step, and drawn on through it, with arrows. */
 function useRoute(map: MlMap, story: Story, step: number) {
   const { behind, ahead } = useMemo(() => {
     const behind = story.steps.slice(0, step).flatMap((s) => s.march ?? [])
@@ -225,6 +268,12 @@ function useRoute(map: MlMap, story: Story, step: number) {
   const past = useMemo(() => line(behind), [behind])
   const whole = useMemo(() => line(ahead), [ahead])
   const casing = { 'line-join': 'round', 'line-cap': 'round' } as const
+  // The arrows appear once the line has been drawn to its end.
+  const [drawn, setDrawn] = useState<readonly Stop[] | null>(null)
+  // Before the layers that draw with it are added.
+  useEffect(() => {
+    if (!map.hasImage(ARROW)) map.addImage(ARROW, arrow(), { pixelRatio: 2 })
+  }, [map])
   useGeoJsonLayer(map, 'story-past', past, [
     {
       id: 'story-past',
@@ -232,6 +281,7 @@ function useRoute(map: MlMap, story: Story, step: number) {
       layout: casing,
       paint: { 'line-color': '#5b2130', 'line-width': 1.5, 'line-opacity': 0.55 },
     },
+    arrowLayer('story-past-arrows', 0.6, 140, 0.6),
   ])
   useGeoJsonLayer(map, 'story-march', whole, [
     {
@@ -247,16 +297,20 @@ function useRoute(map: MlMap, story: Story, step: number) {
       paint: { 'line-color': '#9c1c36', 'line-width': 3 },
     },
   ])
+  useGeoJsonLayer(map, 'story-march-arrows', drawn === ahead ? whole : EMPTY, [
+    arrowLayer('story-march-arrows', 1, 90, 1),
+  ])
   useEffect(() => {
-    if (ahead.length < 2 || reducedMotion()) return
+    if (ahead.length < 2) return
     const source = map.getSource<GeoJSONSource>('story-march')
     if (!source) return
     const start = performance.now()
     let frame = 0
     const draw = (now: number) => {
-      const t = Math.min(1, Math.max(0, now - start) / MARCH_MS)
+      const t = reducedMotion() ? 1 : Math.min(1, Math.max(0, now - start) / MARCH_MS)
       source.setData(t < 1 ? line(partOf(ahead, t)) : whole)
       if (t < 1) frame = requestAnimationFrame(draw)
+      else setDrawn(ahead)
     }
     draw(start)
     return () => cancelAnimationFrame(frame)
