@@ -9,7 +9,7 @@ import { articleUrl, commonsFile } from '../lib/wiki'
 import { stepMs } from './pace'
 import { PLACE_COLORS } from './placeColors'
 import { useStoryStore } from './store'
-import type { Story, StoryPicture } from './types'
+import { dotOf, type Story, type StoryPicture } from './types'
 
 /** How far a finger moves sideways, px, for a swipe to turn the step. */
 const SWIPE_PX = 60
@@ -72,7 +72,7 @@ export function StoryCard({ story, step }: { story: Story; step: number }) {
               </span>
             ))}
           </p>
-          <Key route={now.march !== undefined} note={story.routeNote} />
+          <Key story={story} step={step} />
         </div>
         {last && (
           <div className="story-end">
@@ -117,6 +117,10 @@ export function StoryCard({ story, step }: { story: Story; step: number }) {
   )
 }
 
+/** Commons gives some artists a paragraph, which the picture's page, a tap away, shows whole. */
+const shortCredit = (artist: string) =>
+  artist.length > 90 ? `${artist.slice(0, 80).replace(/\W+\w*$/, '')}…` : artist
+
 function Picture({ picture }: { picture: StoryPicture }) {
   const query = useQuery(`commons:${picture.file}`, () => commonsFile(picture.file))
   return (
@@ -133,7 +137,11 @@ function Picture({ picture }: { picture: StoryPicture }) {
         {query.data && (
           <span className="story-credit">
             {' '}
-            {[query.data.artist, query.data.license, 'Wikimedia Commons']
+            {[
+              query.data.artist && shortCredit(query.data.artist),
+              query.data.license,
+              'Wikimedia Commons',
+            ]
               .filter(Boolean)
               .join(' · ')}
           </span>
@@ -143,18 +151,26 @@ function Picture({ picture }: { picture: StoryPicture }) {
   )
 }
 
-/** What the dots and lines on the map mean. */
-function Key({ route, note }: { route: boolean; note: string }) {
-  const dot = (color: string) => (
-    <span className="story-dot" style={{ background: color }} aria-hidden="true" />
-  )
+/** What the dots, lines and stripes on the step's map mean. */
+function Key({ story, step }: { story: Story; step: number }) {
+  const { places, march, routes, states, wins = true } = story.steps[step]
+  const shown = places.map((id) => story.places[id])
+  const dots = new Map(shown.map((p) => [story.key[p.kind], PLACE_COLORS[dotOf(p.kind)]]))
+  const stripes = states
+    ? `Gold stripes mark ${states.label}.`
+    : story.follows && wins && step > 0 && 'Gold stripes mark land conquered in this step.'
   return (
     <p className="story-key muted small">
-      <span>{dot(PLACE_COLORS.fight)} Battle or siege</span>
-      <span>{dot(PLACE_COLORS.city)} City</span>
-      <span>{dot(PLACE_COLORS.event)} Event</span>
-      <span>Tap a place for a note. Gold stripes mark land conquered in this step.</span>
-      {route && <span>{note}</span>}
+      {[...dots].map(([label, color]) => (
+        <span key={label}>
+          <span className="story-dot" style={{ background: color }} aria-hidden="true" /> {label}
+        </span>
+      ))}
+      <span>Tap a place for a note.</span>
+      {stripes && <span>{stripes}</span>}
+      {step > 0 && story.lingers && <span>{story.lingers}</span>}
+      {shown.some((p) => p.people) && <span>{story.peopleNote}</span>}
+      {(march || routes) && <span>{story.routeNote}</span>}
     </p>
   )
 }

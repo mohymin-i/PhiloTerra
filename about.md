@@ -59,6 +59,7 @@ A map you can read through time. At any spot on the globe you should be able to:
 2. **Accounts:** optional sign-in with an email address, so saved Wikipedia articles and a notepad
    follow you to every device (in progress: built, to be released once tried on a real Firebase
    project).
-3. **Stories**, guided tours through a series of events on the globe. The first, Alexander's conquests,
-   is there; more will follow.
+3. **Stories**, guided tours through a series of events on the globe. Alexander's
+   conquests, the Black Death, the Atlantic slave trade and the civil rights movement are there; more
+   will follow.
 4. **Native apps** for iOS and Android.

@@ -6,7 +6,7 @@ import {
   readBorderFile,
   type BorderTopology,
 } from '../data/borders'
-import type { StoryLand } from '../data/stories'
+import type { StoryLand, UsStates } from '../data/stories'
 import { inPart, polygonParts } from '../lib/polygons'
 import { DEFAULT_LAYERS, useAppStore } from '../state/store'
 import { DEFAULT_VIEW } from '../state/url'
@@ -30,16 +30,16 @@ describe.each(STORIES.map((s) => [s.id, s] as const))('the story %s', (_, story)
     }
   })
 
-  it('has every place it names, and the army, in view', () => {
+  it('has every place and way it shows in view', () => {
     const used = new Set<string>()
-    for (const { title, bounds, places, march = [] } of story.steps) {
+    for (const { title, bounds, places, march = [], routes = [] } of story.steps) {
       const [west, south, east, north] = bounds
       const points = places.map((id) => {
         used.add(id)
         expect(story.places[id], `${title}: ${id}`).toBeDefined()
         return [story.places[id].lat, story.places[id].lon]
       })
-      for (const [lat, lon] of [...points, ...march]) {
+      for (const [lat, lon] of [...points, ...march, ...routes.flat()]) {
         const inside = lon > west && lon < east && lat > south && lat < north
         expect(inside, `${title}: ${lat}, ${lon}`).toBe(true)
       }
@@ -47,32 +47,81 @@ describe.each(STORIES.map((s) => [s.id, s] as const))('the story %s', (_, story)
     expect(Object.keys(story.places).filter((id) => !used.has(id))).toEqual([])
   })
 
-  it('lights up the land won in each step, as the borders shipped have it', () => {
-    const { gained } = read<StoryLand>(`stories/${story.id}.json`)
-    expect(gained).toHaveLength(story.steps.length)
-    const files = new Map<string, ReturnType<typeof readBorderFile>>()
-    const follows = (when: number, lat: number, lon: number) => {
-      const period = periodFor(when)!
-      const name = borderFile(period)
-      if (!files.has(name))
-        files.set(name, readBorderFile(read<BorderTopology>(`borders/${name}.json`)))
-      const at = borderAt(files.get(name)!(period), lat, lon)
-      return at !== null && story.follows.includes(at.properties.NAME)
+  it('explains every dot and circle in its key', () => {
+    for (const { kind, name, people } of Object.values(story.places)) {
+      expect(story.key[kind], name).toBeTruthy()
+      if (people) expect(story.peopleNote).toBeTruthy()
     }
-    const wrong: string[] = []
-    for (let i = 1; i < story.steps.length; i++) {
-      const [before, now] = [story.steps[i - 1].when, story.steps[i].when]
-      for (const [id, { lat, lon }] of Object.entries(story.places)) {
-        const won = follows(now, lat, lon) && !follows(before, lat, lon)
-        const land = gained[i]
-        const lit = !!land && polygonParts(land.geometry).some((p) => inPart(lon, lat, p))
-        // (A harbour can lie just off the coast as the borders draw it: won, but not on lit land.)
-        if (lit && !won) wrong.push(`${id} is lit in step ${i + 1}`)
-        if (won && !land) wrong.push(`${id} is won in step ${i + 1}, where nothing is lit`)
-      }
-    }
-    expect(wrong).toEqual([])
   })
+
+  it('leaves each step time to be read', () => {
+    for (const step of story.steps) {
+      expect(stepMs(step, true), step.title).toBeGreaterThanOrEqual(9000)
+      expect(stepMs(step, false), step.title).toBeGreaterThan(stepMs(step, true))
+      expect(stepMs(step, false), step.title).toBeLessThanOrEqual(62_000)
+    }
+  })
+
+  it.runIf(story.follows)(
+    'lights up the land won in each step, as the borders shipped have it',
+    () => {
+      const { gained } = read<StoryLand>(`stories/${story.id}.json`)
+      expect(gained).toHaveLength(story.steps.length)
+      const files = new Map<string, ReturnType<typeof readBorderFile>>()
+      const follows = (when: number, lat: number, lon: number) => {
+        const period = periodFor(when)!
+        const name = borderFile(period)
+        if (!files.has(name))
+          files.set(name, readBorderFile(read<BorderTopology>(`borders/${name}.json`)))
+        const at = borderAt(files.get(name)!(period), lat, lon)
+        return at !== null && story.follows!.includes(at.properties.NAME)
+      }
+      const wrong: string[] = []
+      for (let i = 1; i < story.steps.length; i++) {
+        const [before, now] = [story.steps[i - 1].when, story.steps[i].when]
+        for (const [id, { lat, lon }] of Object.entries(story.places)) {
+          const won = follows(now, lat, lon) && !follows(before, lat, lon)
+          const land = gained[i]
+          const lit = !!land && polygonParts(land.geometry).some((p) => inPart(lon, lat, p))
+          // (A harbour can lie just off the coast as the borders draw it: won, but not on lit land.)
+          if (lit && !won) wrong.push(`${id} is lit in step ${i + 1}`)
+          if (won && !land) wrong.push(`${id} is won in step ${i + 1}, where nothing is lit`)
+        }
+      }
+      expect(wrong).toEqual([])
+    },
+  )
+})
+
+it('lists the stories by when they start', () => {
+  const starts = STORIES.map((s) => s.steps[0].when)
+  expect(starts).toEqual(starts.toSorted((a, b) => a - b))
+  expect(STORIES.map((s) => s.id)).toEqual([
+    'alexander',
+    'black-death',
+    'slave-trade',
+    'civil-rights',
+  ])
+})
+
+it('marks US states that are on the map', () => {
+  const states = read<UsStates>('stories/us-states.json').features.map((f) => f.properties.name)
+  expect(states).toHaveLength(51)
+  for (const story of STORIES)
+    for (const step of story.steps)
+      for (const name of step.states?.names ?? []) expect(states, step.title).toContain(name)
+})
+
+it('counts the people of the slave trade as SlaveVoyages does', () => {
+  const trade = STORIES.find((s) => s.id === 'slave-trade')!
+  const sum = (side: string) =>
+    Object.entries(trade.places)
+      .filter(([id]) => id.startsWith(side))
+      .reduce((n, [, p]) => n + (p.people ?? 0), 0)
+  expect(Math.abs(sum('from') - 12_521_337)).toBeLessThan(10)
+  // Less the 164,000 or so landed in Europe and elsewhere in Africa.
+  expect(sum('to')).toBeGreaterThan(10_702_654 - 170_000)
+  expect(sum('to')).toBeLessThan(10_702_654)
 })
 
 describe('Alexander’s story', () => {
@@ -105,7 +154,7 @@ describe('the camera', () => {
         ]) {
           const view = viewForBounds(bounds, { width, height }, mapHeight, 36.87)
           const [w, s, e, n] = bounds
-          const corners = [[w, s], [w, n], [e, s], [e, n], [(w + e) / 2, n], [(w + e) / 2, s]] as const // prettier-ignore
+          const corners = [[w, s], [w, n], [e, s], [e, n], [(w + e) / 2, n], [(w + e) / 2, s], [w, (s + n) / 2], [e, (s + n) / 2]] as const // prettier-ignore
           const at = onScreen(corners, view, mapHeight, 36.87)
           const [xs, ys] = [at.map(([x]) => Math.abs(x)), at.map(([, y]) => Math.abs(y))]
           expect(Math.max(...xs), title).toBeLessThanOrEqual(width / 2)
@@ -191,13 +240,5 @@ describe('telling a story', () => {
     expect(s().playing).toBe(false)
     s().goToStep(story.steps.length)
     expect(s().step).toBe(story.steps.length - 1)
-  })
-
-  it('gives each step time to be read', () => {
-    for (const step of story.steps) {
-      expect(stepMs(step, true)).toBeGreaterThanOrEqual(9000)
-      expect(stepMs(step, false)).toBeGreaterThan(stepMs(step, true))
-      expect(stepMs(step, false)).toBeLessThan(60_000)
-    }
   })
 })

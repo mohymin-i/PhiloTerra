@@ -50,6 +50,17 @@ export const CREDITS: Credit[] = [
     ],
   },
   {
+    what: 'Stories',
+    sources: [
+      {
+        name: 'SlaveVoyages',
+        url: 'https://www.slavevoyages.org/assessment/estimates',
+        note: 'estimates of the Atlantic slave trade',
+      },
+      { name: 'Natural Earth', url: 'https://www.naturalearthdata.com', note: 'US states' },
+    ],
+  },
+  {
     what: 'Weather and climate',
     sources: [
       { name: 'Open-Meteo', url: 'https://open-meteo.com', note: 'CC BY 4.0' },

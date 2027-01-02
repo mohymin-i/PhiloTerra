@@ -15,6 +15,7 @@ export const ALEXANDER: Story = {
   blurb:
     'How Macedon grew from a kingdom on the edge of Greece into an empire reaching India, and how it came apart. 359 to 301 BCE.',
   follows: ['Kingdom of Macedon', 'Macedonian Empire', 'League of Corinth'],
+  key: { battle: 'Battle or siege', siege: 'Battle or siege', city: 'City', event: 'Event' },
   routeNote:
     'The line joins places the army is known to have passed, and its arrows show the direction of travel. The path between those places is approximate.',
   explore: {
