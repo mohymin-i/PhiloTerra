@@ -103,12 +103,16 @@ it('lists the stories by when they start', () => {
     'alexander',
     'sulla',
     'caesar',
+    'rome',
     'black-death',
     'slave-trade',
     'silver',
     'industry',
+    'american-revolution',
+    'civil-war-prelude',
     'votes-for-women',
     'civil-rights',
+    'great-migration',
   ])
 })
 
